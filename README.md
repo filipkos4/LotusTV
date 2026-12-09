@@ -1,36 +1,23 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LotusTV
 
-## Getting Started
+Aplikacija za gledanje kineskih drama (C-drama) iz **legalnih izvora**: službenih YouTube kanala studija i licenciranih platformi. Podaci o dramama dolaze s TMDB-a.
 
-First, run the development server:
+Plan izrade je u [PLAN.md](PLAN.md).
+
+## Pokretanje
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # upiši ključeve (od faze 2)
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Napredak
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- [x] Faza 1: temelj (tema, navigacija, početna, stranica drame)
+- [ ] Faza 2: katalog s TMDB-a
+- [ ] Faza 3: gledanje (player, izvori, „Gdje gledati”)
+- [ ] Faza 4: korisnici (prijava, moja lista, nastavi gledati)
+- [ ] Faza 5: PWA, brzina, objava
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+![Početna](docs/screenshots/faza1-pocetna.png)
