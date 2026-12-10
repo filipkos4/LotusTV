@@ -1,5 +1,14 @@
-import { ComingSoon } from "@/components/ComingSoon";
+import { Suspense } from "react";
+import { SearchClient } from "./SearchClient";
+
 export const metadata = { title: "Pretraga" };
+
 export default function SearchPage() {
-  return <ComingSoon title="Pretraga" phase="fazi 2 (katalog s TMDB-a)" />;
+  return (
+    <div className="pt-24">
+      <Suspense>
+        <SearchClient />
+      </Suspense>
+    </div>
+  );
 }

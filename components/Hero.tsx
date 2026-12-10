@@ -17,11 +17,11 @@ export function Hero({ drama }: { drama: Drama }) {
         </p>
         <p className="mt-4 max-w-xl text-base text-fg/90 md:text-lg">{drama.overview}</p>
         <div className="mt-6 flex gap-3">
-          <Link href={`/drama/${drama.id}`} className="flex items-center gap-2 rounded-md bg-fg px-6 py-2.5 font-semibold text-bg hover:bg-fg/85">
+          <Link href={`/search?q=${encodeURIComponent(drama.title)}`} className="flex items-center gap-2 rounded-md bg-fg px-6 py-2.5 font-semibold text-bg hover:bg-fg/85">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
             Gledaj
           </Link>
-          <Link href={`/drama/${drama.id}`} className="rounded-md bg-surface-2/80 px-6 py-2.5 font-semibold hover:bg-surface-2">
+          <Link href={`/search?q=${encodeURIComponent(drama.title)}`} className="rounded-md bg-surface-2/80 px-6 py-2.5 font-semibold hover:bg-surface-2">
             Više informacija
           </Link>
         </div>

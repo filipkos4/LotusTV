@@ -8,5 +8,6 @@ export const siteConfig = {
     { href: "/", label: "Početna" },
     { href: "/search", label: "Pretraga" },
     { href: "/my-list", label: "Moja lista" },
+    { href: "/addons", label: "Addoni" },
   ],
 };

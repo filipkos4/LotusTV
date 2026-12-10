@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# osobni podaci: popis addona (AIOStreams URL sadrži tvoje ključeve!)
+/data
