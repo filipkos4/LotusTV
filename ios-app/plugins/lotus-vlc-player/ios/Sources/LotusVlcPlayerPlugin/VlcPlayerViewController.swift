@@ -165,7 +165,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .allButUpsideDown }
+    /// iPad: player prati kako držiš uređaj (bez prisilnog okretanja)
+    private var isPad: Bool { traitCollection.userInterfaceIdiom == .pad }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { isPad ? .all : .allButUpsideDown }
 
     // MARK: Životni ciklus
 
@@ -217,6 +219,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     private func requestOrientation(_ mask: UIInterfaceOrientationMask) {
+        guard !isPad else { return }
         if #available(iOS 16.0, *) {
             setNeedsUpdateOfSupportedInterfaceOrientations()
             view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
