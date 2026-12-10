@@ -1,53 +1,74 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { MetaRow } from "@/components/MetaCard";
-import type { MetaPreview } from "@/lib/addons/types";
+import { useEffect, useRef, useState } from "react";
+import { PersonCard, PosterCard, PosterGrid, type PersonItem, type PosterItem } from "@/components/cards";
+import { Rail } from "@/components/Rail";
 
-type Group = { addon: string; title: string; items: MetaPreview[] };
+type Result = { dramas: PosterItem[]; people: PersonItem[]; addons: { title: string; items: PosterItem[] }[] };
 
 export function SearchClient() {
   const router = useRouter();
   const params = useSearchParams();
   const q = params.get("q") ?? "";
   const [input, setInput] = useState(q);
-  const [groups, setGroups] = useState<Group[] | null>(null);
+  const [res, setRes] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    setInput(q);
-    if (!q) return setGroups(null);
+    if (!q) return setRes(null);
     setLoading(true);
     fetch(`/api/search?q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
-      .then(setGroups)
-      .catch(() => setGroups([]))
+      .then(setRes)
+      .catch(() => setRes({ dramas: [], people: [], addons: [] }))
       .finally(() => setLoading(false));
   }, [q]);
 
+  // pretraga dok tipkaš
+  const onChange = (v: string) => {
+    setInput(v);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => router.replace(`/search?q=${encodeURIComponent(v.trim())}`), 400);
+  };
+
+  const empty = res && !res.dramas.length && !res.people.length && !res.addons.length;
+
   return (
-    <div className="space-y-8">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          router.push(`/search?q=${encodeURIComponent(input.trim())}`);
-        }}
-        className="mx-auto max-w-7xl px-4 md:px-8"
-      >
-        <input
-          autoFocus
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Traži dramu, npr. Nirvana in Fire…"
-          className="w-full rounded-lg border border-border bg-surface px-5 py-3 text-lg outline-none focus:border-accent"
-        />
-      </form>
-      {loading && <p className="px-4 text-muted md:px-8 mx-auto max-w-7xl">Tražim…</p>}
-      {!loading && groups?.length === 0 && (
-        <p className="mx-auto max-w-7xl px-4 text-muted md:px-8">Nema rezultata. Provjeri jesu li addoni s katalogom (npr. Cinemeta) uključeni.</p>
+    <div className="space-y-10">
+      <div className="mx-auto max-w-[1600px] px-4 md:px-10">
+        <div className="relative">
+          <svg viewBox="0 0 24 24" className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" />
+          </svg>
+          <input
+            autoFocus
+            value={input}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="Drame, glumci…"
+            className="w-full rounded-2xl border border-white/10 bg-surface py-4 pl-12 pr-4 text-lg outline-none transition focus:border-accent/70 focus:bg-surface-2"
+          />
+        </div>
+      </div>
+      {loading && <p className="mx-auto max-w-[1600px] px-4 text-muted md:px-10">Tražim…</p>}
+      {!loading && empty && <p className="mx-auto max-w-[1600px] px-4 text-muted md:px-10">Nema rezultata za „{q}”.</p>}
+      {!loading && res && (
+        <>
+          {res.people.length > 0 && (
+            <Rail title="Glumci">{res.people.map((p) => <PersonCard key={p.href} p={p} />)}</Rail>
+          )}
+          {res.dramas.length > 0 && (
+            <section className="mx-auto max-w-[1600px] px-4 md:px-10">
+              <h2 className="mb-4 text-lg font-bold md:text-2xl">Drame</h2>
+              <PosterGrid items={res.dramas} />
+            </section>
+          )}
+          {res.addons.map((g) => (
+            <Rail key={g.title} title={g.title}>{g.items.map((m) => <PosterCard key={m.href} item={m} />)}</Rail>
+          ))}
+        </>
       )}
-      {!loading && groups?.map((g) => <MetaRow key={g.title} title={g.title} items={g.items} />)}
     </div>
   );
 }

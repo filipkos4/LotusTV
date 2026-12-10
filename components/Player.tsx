@@ -124,6 +124,17 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   }
 
   const m3uHref = url ? `/api/m3u?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}` : undefined;
+  const [ios, setIos] = useState(false);
+  useEffect(() => setIos(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)), []);
+  const enc = url ? encodeURIComponent(url) : "";
+  const externalApps = url
+    ? ios
+      ? [
+          { label: "VLC", href: `vlc-x-callback://x-callback-url/stream?url=${enc}` },
+          { label: "Infuse", href: `infuse://x-callback-url/play?url=${enc}` },
+        ]
+      : [{ label: "VLC / mpv", href: m3uHref! }]
+    : [];
 
   if (stream.ytId) {
     return (
@@ -142,7 +153,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   return (
     <div>
       <style>{`.lotus-video::cue{font-size:${size}%;background:rgba(0,0,0,.55);line-height:1.3}`}</style>
-      <div className="relative overflow-hidden rounded-xl bg-black ring-1 ring-border">
+      <div className="relative overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-white/10">
         <video
           ref={videoRef}
           className="lotus-video aspect-video w-full bg-black"
@@ -166,7 +177,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             onEnded?.();
           }}
           onError={() =>
-            setError("Preglednik ne može pustiti ovaj izvor (najčešće MKV, HEVC ili DTS zvuk). Probaj drugi izvor ili ga otvori u VLC-u.")
+            setError("Preglednik ne može pustiti ovaj izvor (najčešće MKV, HEVC ili DTS zvuk). Probaj drugi izvor ili ga otvori u vanjskom playeru.")
           }
         >
           {sub && (
@@ -184,9 +195,11 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center">
             <p className="max-w-md">{error}</p>
-            {m3uHref && (
-              <a href={m3uHref} className="rounded-md bg-accent px-5 py-2 font-semibold">Otvori u VLC-u</a>
-            )}
+            <div className="flex gap-2">
+              {externalApps.map((a) => (
+                <a key={a.label} href={a.href} className="rounded-full bg-accent px-5 py-2 font-semibold">Otvori u: {a.label}</a>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -239,9 +252,11 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
           >A+</button>
         </div>
 
-        {m3uHref && (
+        {url && (
           <>
-            <a href={m3uHref} className="ml-auto rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border">VLC / mpv</a>
+            {externalApps.map((a, i) => (
+              <a key={a.label} href={a.href} className={`${i === 0 ? "ml-auto" : ""} rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border`}>{a.label}</a>
+            ))}
             <button onClick={() => navigator.clipboard.writeText(url!)} className="rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border">
               Kopiraj link
             </button>

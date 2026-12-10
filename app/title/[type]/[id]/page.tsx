@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { findByImdb, hasTmdb } from "@/lib/tmdb";
 import { getMeta } from "@/lib/addons/catalog";
 import type { Video } from "@/lib/addons/types";
 import { ResumeButton } from "./ResumeButton";
@@ -19,6 +20,11 @@ export default async function TitlePage({
 }) {
   const { type, id } = await params;
   const { s } = await searchParams;
+  const realId = decodeURIComponent(id);
+  if (hasTmdb() && realId.startsWith("tt")) {
+    const tmdbId = await findByImdb(realId).catch(() => null);
+    if (tmdbId) redirect(`/drama/${tmdbId}`);
+  }
   const meta = await getMeta(decodeURIComponent(type), decodeURIComponent(id));
   if (!meta) notFound();
 

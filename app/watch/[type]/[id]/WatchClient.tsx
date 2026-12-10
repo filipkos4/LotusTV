@@ -16,6 +16,7 @@ interface Props {
   poster?: string;
   label?: string;
   episodeTitle?: string;
+  backHref: string;
   next?: { videoId: string; label: string };
 }
 
@@ -102,14 +103,14 @@ export function WatchClient(p: Props) {
   const failed = (groups ?? []).filter((g) => g.error);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-20 md:px-8">
+    <div className="mx-auto max-w-[1400px] px-4 pt-[calc(env(safe-area-inset-top)+4.5rem)] md:px-10 md:pt-24">
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
-        <Link href={`/title/${encodeURIComponent(p.type)}/${encodeURIComponent(p.metaId)}`} className="text-2xl font-bold hover:text-accent-soft">
+        <Link href={p.backHref} className="text-xl font-black tracking-tight hover:text-accent-soft md:text-3xl">
           {p.name}
         </Link>
         {p.label && <span className="text-muted">{p.label}{p.episodeTitle ? ` · ${p.episodeTitle}` : ""}</span>}
         {p.next && (
-          <Link href={watchHref(p.type, p.metaId, p.next.videoId)} className="ml-auto rounded-md bg-surface-2 px-3 py-1.5 text-sm hover:bg-border">
+          <Link href={watchHref(p.type, p.metaId, p.next.videoId)} className="ml-auto rounded-full bg-white/10 px-4 py-1.5 text-sm font-medium hover:bg-white/20">
             Sljedeća: {p.next.label} →
           </Link>
         )}
@@ -126,7 +127,7 @@ export function WatchClient(p: Props) {
           onEnded={onEnded}
         />
       ) : (
-        <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-surface ring-1 ring-border">
+        <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-surface ring-1 ring-white/10">
           {p.poster && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
@@ -167,8 +168,8 @@ export function WatchClient(p: Props) {
                 <button
                   onClick={() => choose(e)}
                   disabled={kind === "torrent"}
-                  className={`flex w-full gap-3 rounded-lg border p-3 text-left transition ${
-                    active ? "border-accent bg-accent/10" : "border-border bg-surface hover:border-muted"
+                  className={`flex w-full gap-3 rounded-xl border p-3 text-left transition ${
+                    active ? "border-accent bg-accent/10" : "border-white/5 bg-surface hover:border-white/20"
                   } disabled:cursor-not-allowed disabled:opacity-50`}
                 >
                   <span className="w-14 shrink-0 rounded bg-surface-2 py-1 text-center text-xs font-bold">
