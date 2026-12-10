@@ -3,7 +3,20 @@
 LotusTV je **samostalna iOS aplikacija**: ne treba nikakav server ni računalo.
 iPhone sam dohvaća TMDB (posteri, glumci), addone (AIOStreams…) i titlove (OpenSubtitles).
 
-## Instalacija na iPhone (jednom, s Maca)
+## Instalacija preko Feathera (bez Maca) ⭐
+GitHub sam gradi **nepotpisani `LotusTV.ipa`** nakon svake promjene koda (Actions → „iOS IPA”).
+
+1. Na iPhoneu otvori **Feather** → **Library** → **+** → **Import from URL** i zalijepi:
+   ```
+   https://github.com/filipkos4/LotusTV/releases/download/latest/LotusTV.ipa
+   ```
+   (ili preuzmi datoteku u Safariju i otvori je u Featheru).
+2. Odaberi LotusTV → **Sign** svojim certifikatom → **Install**.
+3. Za novu verziju ponovi isto. Podaci (TMDB ključ, addoni, napredak) ostaju ako je bundle ID isti (`hr.lotustv.app`).
+
+Ručna izrada nove verzije: GitHub → **Actions** → **iOS IPA** → **Run workflow** (oko 3–5 minuta).
+
+## Instalacija s Maca (Xcode)
 
 ### Što treba
 - Mac s instaliranim **Xcodeom** (besplatan, App Store)

@@ -2,7 +2,7 @@
 
 Osobni media centar za kineske drame (C-drama) s podrškom za **Stremio addone**: AIOStreams, OpenSubtitles, Cinemeta i druge.
 
-**Samostalna iOS aplikacija**: radi sama na iPhoneu, bez servera. Upute za instalaciju su u [docs/IOS.md](docs/IOS.md).
+**Samostalna iOS aplikacija**: radi sama na iPhoneu, bez servera. Upute za instalaciju su u [docs/IOS.md](docs/IOS.md). Nepotpisani IPA za Feather: [Releases → latest](https://github.com/filipkos4/LotusTV/releases/download/latest/LotusTV.ipa).
 
 Plan izrade je u [PLAN.md](PLAN.md).
 
