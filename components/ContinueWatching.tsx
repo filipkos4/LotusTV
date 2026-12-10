@@ -7,6 +7,7 @@ import { continueWatching, markWatched, onProgressChange, removeProgress, remove
 import { useSettings } from "@/lib/settings";
 import { titleHref, watchHref } from "@/lib/mappers";
 import { Rail } from "./Rail";
+import { tap } from "@/lib/haptics";
 
 const mins = (s: number) => Math.max(1, Math.round(s / 60));
 
@@ -30,7 +31,7 @@ export function ContinueWatching() {
           const pct = e.duration > 0 ? Math.min(100, (e.time / e.duration) * 100) : 0;
           return (
             <div key={e.metaId} className="relative w-[80vw] max-w-[360px] shrink-0 snap-start sm:w-80">
-              <Link href={watchHref(e.type, e.metaId, e.videoId)} className="group block transition active:scale-[0.98]">
+              <Link href={watchHref(e.type, e.metaId, e.videoId, true)} onClick={() => tap("medium")} className="group block transition active:scale-[0.98]">
                 <div className="relative aspect-[16/9.4] overflow-hidden rounded-[1.4rem] bg-surface-2 shadow-xl shadow-black/50 ring-1 ring-white/10 transition group-hover:ring-accent/70">
                   {e.poster && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -66,7 +67,7 @@ export function ContinueWatching() {
 
       {menu && (
         <ActionSheet title={menu.name} subtitle={menu.label} onClose={() => setMenu(null)}>
-          <SheetLink href={watchHref(menu.type, menu.metaId, menu.videoId)}>▶ {menu.time > 0 ? "Nastavi gledati" : "Pusti"}</SheetLink>
+          <SheetLink href={watchHref(menu.type, menu.metaId, menu.videoId, true)}>▶ {menu.time > 0 ? "Nastavi gledati" : "Pusti"}</SheetLink>
           <SheetLink href={titleHref(menu.type, menu.metaId)}>Otvori seriju</SheetLink>
           {!menu.isNext && (
             <SheetButton onClick={() => { markWatched(menu.videoId); setMenu(null); }}>

@@ -67,9 +67,9 @@ export const getSubPref = () => (typeof window !== "undefined" ? localStorage.ge
 export const setSubPref = (lang: string | null) => localStorage.setItem(SUB_PREF_KEY, lang ? lang.toLowerCase() : "off");
 
 /** Odaberi titl: zadnji jezik koji si koristio, zatim redoslijed iz Postavki */
-export function pickSubtitle<T extends Subtitle>(subs: T[]): T | null {
+export function pickSubtitle<T extends Subtitle>(subs: T[], seriesLang?: string): T | null {
   if (!getSettings().subAuto) return null;
-  const saved = getSubPref();
+  const saved = seriesLang ?? getSubPref();
   if (saved === "off") return null;
   const base = subLangOrder();
   const order = saved ? [saved, ...base] : base;
@@ -95,4 +95,21 @@ export function labelSubtitles<T extends Subtitle>(subs: T[]): (T & { label: str
       counts[k] = (counts[k] ?? 0) + 1;
       return { ...s, label: `${langName(s.lang)} #${counts[k]}` };
     });
+}
+
+/** Najbolji izvor za "Pusti jednim dodirom": isti addon i kvaliteta kao zadnji put za ovu seriju, inače željena kvaliteta */
+export function pickBest<T extends { stream: Stream; addon: string }>(
+  entries: T[],
+  pref: { addon?: string; quality?: string; bingeGroup?: string },
+  preferredQuality: string,
+): T | null {
+  const direct = entries.filter((e) => playKind(e.stream) === "direct");
+  if (!direct.length) return null;
+  return (
+    (pref.bingeGroup && direct.find((e) => e.stream.behaviorHints?.bingeGroup === pref.bingeGroup)) ||
+    (pref.addon && pref.quality && direct.find((e) => e.addon === pref.addon && quality(e.stream) === pref.quality)) ||
+    direct.find((e) => quality(e.stream) === (pref.quality ?? preferredQuality)) ||
+    direct.find((e) => quality(e.stream) === preferredQuality) ||
+    direct[0]
+  );
 }

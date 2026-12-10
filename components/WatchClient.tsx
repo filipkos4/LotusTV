@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AddonResult, Stream, Subtitle } from "@/lib/addons/types";
-import { browserWarning, labelSubtitles, pickSubtitle, playKind, quality, setSubPref, sortStreams, type Quality } from "@/lib/streams";
+import { browserWarning, labelSubtitles, pickBest, pickSubtitle, playKind, quality, setSubPref, sortStreams, type Quality } from "@/lib/streams";
+import { forgetIntro, getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
+import { tap } from "@/lib/haptics";
 import { hasNativePlayer, needsVlc, VlcPlayer, vlcPrefs } from "@/lib/native";
 import { getSettings, useSettings } from "@/lib/settings";
 import { readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
 import { watchHref } from "@/lib/mappers";
-import { getStreams, getSubtitles } from "@/lib/addons/api";
+import { getStreams, getSubtitles, prefetchStreams } from "@/lib/addons/api";
 
 interface Props {
   type: string;
@@ -23,6 +25,8 @@ interface Props {
   episodeTitle?: string;
   backHref: string;
   next?: { videoId: string; label: string };
+  /** došao s "▶ Pusti": odmah pokreni najbolji izvor */
+  auto?: boolean;
 }
 
 type Entry = { stream: Stream; addon: string; key: string };
@@ -41,7 +45,6 @@ function resumeTime(videoId: string) {
   if (!e || !e.duration || e.time / e.duration > getSettings().cwWatchedAt / 100) return 0;
   return e.time;
 }
-const BINGE_KEY = "lotus:binge";
 
 
 export function WatchClient(p: Props) {
@@ -65,6 +68,13 @@ export function WatchClient(p: Props) {
     autoChosen.current = false;
     getStreams(p.type, p.videoId).then(setGroups).catch(() => setGroups([]));
   }, [p.type, p.videoId]);
+
+  // sljedeća epizoda: izvori se traže unaprijed, pa krene odmah
+  useEffect(() => {
+    if (!groups || !p.next) return;
+    const t = setTimeout(() => prefetchStreams(p.type, p.next!.videoId), 4000);
+    return () => clearTimeout(t);
+  }, [groups, p.type, p.next]);
 
   const entries: Entry[] = useMemo(
     () =>
@@ -101,7 +111,8 @@ export function WatchClient(p: Props) {
       if (bh?.videoSize) extra.videoSize = String(bh.videoSize);
       const fromAddons = await getSubtitles(p.type, p.videoId, extra).then((g) => g.flatMap((x) => x.items)).catch(() => []);
       const labeled = labelSubtitles([...(e.stream.subtitles ?? []), ...fromAddons]).slice(0, 40);
-      const pick = pickSubtitle(labeled);
+      const sp = getSeriesPrefs(p.metaId);
+      const pick = pickSubtitle(labeled, sp.subLang);
       await VlcPlayer.play({
         url: e.stream.url,
         title: p.name,
@@ -111,9 +122,10 @@ export function WatchClient(p: Props) {
         selectedSubtitle: pick ? labeled.indexOf(pick) : undefined,
         nextLabel: p.next?.label,
         prefs: vlcPrefs(getSettings()),
+        series: { introStart: sp.introStart, introEnd: sp.introEnd, subDelayMs: sp.subDelayMs, audioName: sp.audioName },
       });
     },
-    [p.type, p.videoId, p.name, p.label, p.episodeTitle, p.next?.label],
+    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label],
   );
 
   const choose = useCallback(
@@ -121,35 +133,26 @@ export function WatchClient(p: Props) {
       const kind = playKind(e.stream);
       if (kind === "external") return void window.open(e.stream.externalUrl, "_blank", "noopener");
       if (kind === "torrent") return;
-      if (e.stream.behaviorHints?.bingeGroup) sessionStorage.setItem(BINGE_KEY, e.stream.behaviorHints.bingeGroup);
+      tap();
+      if (kind === "direct") setSeriesPrefs(p.metaId, { addon: e.addon, quality: quality(e.stream), bingeGroup: e.stream.behaviorHints?.bingeGroup });
       if (kind === "direct" && goesToVlc(e.stream)) return void launchNative(e);
       setNativeEntry(null);
       setSelected(e);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [launchNative],
+    [launchNative, p.metaId],
   );
 
-  // 2) binge: ako je prošla epizoda gledana iz iste "bingeGroup", automatski je pusti
+  // 2) "▶ Pusti jednim dodirom": odmah najbolji izvor (isti addon/kvaliteta kao zadnji put za ovu seriju)
+  const wantsAuto = !!p.auto || settings.autoPickSource;
   useEffect(() => {
-    if (!entries.length || autoChosen.current) return;
-    const bg = sessionStorage.getItem(BINGE_KEY);
-    const match = bg && entries.find((e) => e.stream.behaviorHints?.bingeGroup === bg && playKind(e.stream) === "direct");
-    if (match) {
+    if (!entries.length || autoChosen.current || !wantsAuto) return;
+    const best = pickBest(entries, getSeriesPrefs(p.metaId), getSettings().preferredQuality);
+    if (best) {
       autoChosen.current = true;
-      return choose(match);
+      choose(best);
     }
-    // automatski odabir najboljeg izvora u željenoj kvaliteti (Postavke → Reprodukcija)
-    const st = getSettings();
-    if (st.autoPickSource && groups !== null) {
-      const direct = entries.filter((e) => playKind(e.stream) === "direct");
-      const best = direct.find((e) => quality(e.stream) === st.preferredQuality) ?? direct[0];
-      if (best) {
-        autoChosen.current = true;
-        choose(best);
-      }
-    }
-  }, [entries, choose, groups]);
+  }, [entries, choose, wantsAuto, p.metaId]);
 
   const startAt = useMemo(() => resumeTime(p.videoId), [p.videoId]);
 
@@ -163,12 +166,14 @@ export function WatchClient(p: Props) {
   );
 
   const onEnded = useCallback(() => {
-    if (p.next) router.push(watchHref(p.type, p.metaId, p.next.videoId));
+    if (p.next) router.push(watchHref(p.type, p.metaId, p.next.videoId, true));
   }, [p.next, p.type, p.metaId, router]);
 
   // Događaji iz nativnog playera: napredak, zatvaranje, sljedeća epizoda, jezik titla
   const progressRef = useRef(onProgress);
   const endedRef = useRef(onEnded);
+  const metaRef = useRef(p.metaId);
+  metaRef.current = p.metaId;
   progressRef.current = onProgress;
   endedRef.current = onEnded;
   useEffect(() => {
@@ -177,7 +182,14 @@ export function WatchClient(p: Props) {
       VlcPlayer.addListener("progress", (d) => progressRef.current(d.time, d.duration)),
       VlcPlayer.addListener("closed", (d) => { if (d.duration > 0) progressRef.current(d.time, d.duration); }),
       VlcPlayer.addListener("next", () => endedRef.current()),
-      VlcPlayer.addListener("subtitle", (d) => setSubPref(d.lang === "off" ? null : d.lang)),
+      VlcPlayer.addListener("subtitle", (d) => {
+        setSubPref(d.lang === "off" ? null : d.lang);
+        setSeriesPrefs(metaRef.current, { subLang: d.lang === "off" ? "off" : d.lang.toLowerCase() });
+      }),
+      VlcPlayer.addListener("series", (d) => {
+        if (d.introEnd === -1) forgetIntro(metaRef.current);
+        else setSeriesPrefs(metaRef.current, d);
+      }),
     ];
     return () => { handles.forEach((h) => h.then((x) => x.remove())); };
   }, []);
@@ -221,6 +233,7 @@ export function WatchClient(p: Props) {
           onEnded={onEnded}
           onNativePlay={native && selected.stream.url ? () => launchNative(selected) : undefined}
           nextLabel={p.next?.label}
+          metaId={p.metaId}
         />
       ) : (
         <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-surface ring-1 ring-white/10">
@@ -228,7 +241,12 @@ export function WatchClient(p: Props) {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
           )}
-          <p className="relative text-lg text-muted">{groups === null ? "Tražim izvore u addonima…" : "Odaberi izvor ispod"}</p>
+          <p className="relative flex items-center gap-3 text-lg text-muted">
+            {(groups === null || (wantsAuto && !autoChosen.current && entries.length > 0)) && (
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+            )}
+            {groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore u addonima…") : entries.length ? "Odaberi izvor ispod" : "Nema izvora"}
+          </p>
         </div>
       )}
 

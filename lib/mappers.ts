@@ -6,8 +6,8 @@ import type { MetaPreview } from "./addons/types";
 export const dramaHref = (id: number | string) => `/drama/?id=${id}`;
 export const personHref = (id: number | string) => `/person/?id=${id}`;
 export const titleHref = (type: string, id: string) => `/title/?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`;
-export const watchHref = (type: string, metaId: string, videoId: string) =>
-  `/watch/?type=${encodeURIComponent(type)}&id=${encodeURIComponent(metaId)}&v=${encodeURIComponent(videoId)}`;
+export const watchHref = (type: string, metaId: string, videoId: string, auto = false) =>
+  `/watch/?type=${encodeURIComponent(type)}&id=${encodeURIComponent(metaId)}&v=${encodeURIComponent(videoId)}${auto ? "&auto=1" : ""}`;
 
 export function tvToPoster(t: TvListItem, sub?: string): PosterItem {
   return {

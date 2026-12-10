@@ -2,8 +2,27 @@ import { callResource, fanOut, supports } from "./client";
 import { addonKey, getEnabledAddons } from "./store";
 import type { AddonResult, Stream, Subtitle } from "./types";
 
-/** Izvori iz svih addona za epizodu/film */
-export async function getStreams(type: string, id: string): Promise<AddonResult<Stream>[]> {
+const streamCache = new Map<string, { at: number; p: Promise<AddonResult<Stream>[]> }>();
+const STREAM_TTL = 15 * 60 * 1000; // debrid linkovi vrijede neko vrijeme
+
+/** Izvori iz svih addona (s predmemorijom, pa sljedeća epizoda krene odmah) */
+export function getStreams(type: string, id: string): Promise<AddonResult<Stream>[]> {
+  const key = `${type}|${id}`;
+  const hit = streamCache.get(key);
+  if (hit && Date.now() - hit.at < STREAM_TTL) return hit.p;
+  const p = fetchStreams(type, id);
+  streamCache.set(key, { at: Date.now(), p });
+  // ako nijedan addon nije odgovorio, ne pamti
+  p.then((r) => { if (r.every((g) => g.error || !g.items.length)) streamCache.delete(key); }, () => streamCache.delete(key));
+  return p;
+}
+
+/** Unaprijed dohvati izvore (npr. za sljedeću epizodu dok gledaš ovu) */
+export function prefetchStreams(type: string, id: string) {
+  getStreams(type, id).catch(() => {});
+}
+
+async function fetchStreams(type: string, id: string): Promise<AddonResult<Stream>[]> {
   const addons = getEnabledAddons().filter((a) => supports(a, "stream", type, id));
   const results = await fanOut(addons, (a) => callResource<{ streams?: Stream[] }>(a, "stream", type, id));
   return results.map((r) => ({ addon: r.addon.manifest.name, addonId: addonKey(r.addon), items: r.value?.streams ?? [], error: r.error }));

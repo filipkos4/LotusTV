@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import type { Stream, Subtitle } from "@/lib/addons/types";
 import { langName, langPriority, pickSubtitle, setSubPref } from "@/lib/streams";
 import { useSettings } from "@/lib/settings";
+import { getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
+import { tap } from "@/lib/haptics";
 import { subtitleBlobUrl } from "@/lib/subtitles";
 
 interface Props {
@@ -17,11 +19,15 @@ interface Props {
   /** U iOS aplikaciji: otvori isti izvor u nativnom VLC playeru */
   onNativePlay?: () => void;
   nextLabel?: string;
+  metaId?: string;
 }
 
 const btn = "flex shrink-0 items-center whitespace-nowrap gap-1.5 rounded-full bg-white/[0.07] px-3.5 py-2 font-semibold ring-1 ring-white/10 transition hover:bg-white/15 active:scale-95";
 
-export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEnded, onNativePlay, nextLabel }: Props) {
+export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEnded, onNativePlay, nextLabel, metaId }: Props) {
+  const series = useMemo(() => (metaId ? getSeriesPrefs(metaId) : {}), [metaId]);
+  const [now, setNow] = useState(0);
+  const introSkipped = useRef(false);
   const [settings, set] = useSettings();
   const [countdown, setCountdown] = useState<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -32,7 +38,13 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   const [error, setError] = useState<string | null>(null);
   const [sub, setSub] = useState<Subtitle | null>(null);
   const [userPicked, setUserPicked] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffsetState] = useState(() => (series.subDelayMs ?? 0) / 1000);
+  const setOffset = (f: (o: number) => number) =>
+    setOffsetState((o) => {
+      const n = f(o);
+      if (metaId) setSeriesPrefs(metaId, { subDelayMs: Math.round(n * 1000) });
+      return n;
+    });
   const [showSubMenu, setShowSubMenu] = useState(false);
   const [subSrc, setSubSrc] = useState<string | null>(null);
   const [subErr, setSubErr] = useState(false);
@@ -84,8 +96,8 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   };
   // Automatski odaberi titl kad stignu (dok korisnik sam ne odabere)
   useEffect(() => {
-    if (!userPicked) setSub(pickSubtitle(subtitles));
-  }, [subtitles, userPicked]);
+    if (!userPicked) setSub(pickSubtitle(subtitles, series.subLang));
+  }, [subtitles, userPicked, series.subLang]);
 
   // Preuzmi odabrani titl (SRT → VTT) i napravi lokalni URL za <track>
   useEffect(() => {
@@ -137,8 +149,8 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   function chooseSub(s: Subtitle | null) {
     setUserPicked(true);
     setSub(s);
-    setOffset(0);
     setSubPref(s ? s.lang : null);
+    if (metaId) setSeriesPrefs(metaId, { subLang: s ? s.lang.toLowerCase() : "off" });
     setShowSubMenu(false);
   }
 
@@ -192,6 +204,12 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
           }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
+            setNow(v.currentTime);
+            // automatski preskoči zapamćeni uvod
+            if (!introSkipped.current && settings.introAutoSkip && series.introEnd && v.currentTime >= (series.introStart ?? 0) && v.currentTime < series.introEnd - 1) {
+              introSkipped.current = true;
+              v.currentTime = series.introEnd;
+            }
             if (Date.now() - lastSave.current > 5000 && v.duration) {
               lastSave.current = Date.now();
               onProgress?.(v.currentTime, v.duration);
@@ -218,6 +236,26 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             />
           )}
         </video>
+        {/* Preskoči uvod: zapamćen za seriju, ili u prvih 6 minuta (preskače zadanih 90 s) */}
+        {!error && countdown === null && (series.introEnd ? now >= (series.introStart ?? 0) && now < series.introEnd - 1 : now > 5 && now < 360) && (
+          <button
+            onClick={() => {
+              const v = videoRef.current;
+              if (!v) return;
+              tap("medium");
+              introSkipped.current = true;
+              if (series.introEnd) v.currentTime = series.introEnd;
+              else {
+                const end = v.currentTime + settings.introDefault;
+                if (metaId) setSeriesPrefs(metaId, { introStart: Math.max(0, v.currentTime - 2), introEnd: end });
+                v.currentTime = end;
+              }
+            }}
+            className="glass absolute bottom-16 right-4 z-10 rounded-full px-5 py-2.5 text-sm font-bold shadow-xl active:scale-95"
+          >
+            Preskoči uvod ⏭
+          </button>
+        )}
         {countdown !== null && nextLabel && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 p-6 text-center backdrop-blur-sm">
             <p className="text-sm font-semibold uppercase tracking-widest text-muted">Sljedeća epizoda</p>

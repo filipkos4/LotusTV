@@ -21,6 +21,16 @@ struct VlcPrefs {
     var subBg = 0
     var subBold = false
     var subOutline = true
+    var introAutoSkip = true
+    var introDefault = 90
+}
+
+/// Zapamćeno za ovu seriju (iz aplikacije)
+struct VlcSeries {
+    var introStart: Double?
+    var introEnd: Double?
+    var subDelayMs = 0
+    var audioName: String?
 }
 
 struct VlcPlayerConfig {
@@ -32,6 +42,7 @@ struct VlcPlayerConfig {
     let selectedSubtitle: Int?
     let nextLabel: String?
     let prefs: VlcPrefs
+    let series: VlcSeries
 }
 
 /// Pogled koji propušta dodire kroz prazna mjesta (da dodir na video uvijek stigne do gesta)
@@ -57,6 +68,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     var onClose: ((Double, Double, Bool) -> Void)?
     var onNext: (() -> Void)?
     var onSubtitleChosen: ((String?) -> Void)?
+    /// pamćenje po seriji: ključevi subDelayMs, audioName, introStart, introEnd (-1 = zaboravi)
+    var onSeries: (([String: Any]) -> Void)?
 
     private let config: VlcPlayerConfig
     private var prefs: VlcPrefs
@@ -92,6 +105,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private let unlockButton = UIButton(type: .system)
     private let countdownView = UIView()
     private let countdownLabel = UILabel()
+    private let skipIntroButton = UIButton(type: .system)
+    private let moreButton = UIButton(type: .system)
+    private let haptic = UIImpactFeedbackGenerator(style: .light)
 
     // MARK: Stanje
     private var hideTimer: Timer?
@@ -106,10 +122,14 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private var tempFiles: [URL] = []
     private var activeExternal: Int?
     private var lastVideoSize = CGSize.zero
+    private var series: VlcSeries
+    private var introSkipped = false
+    private var startedOnce = false
 
     init(config: VlcPlayerConfig) {
         self.config = config
         self.prefs = config.prefs
+        self.series = config.series
         // Izgled titlova postavlja se pri stvaranju VLC-a (freetype)
         let p = config.prefs
         let rel = max(8, min(30, Int((16.0 * 100.0 / Double(max(p.subSize, 40))).rounded())))
@@ -164,8 +184,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         if let i = config.selectedSubtitle, i >= 0, i < config.subtitles.count {
             loadExternalSubtitle(i)
         }
+        if series.subDelayMs != 0 { setDelay(series.subDelayMs, report: false) }
         spinner.startAnimating()
         setControls(visible: true)
+        haptic.prepare()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -291,7 +313,12 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let top = stack([closeButton, titles, spacer, speedButton, fitButton, lockButton], spacing: 12)
+        circle(moreButton, "ellipsis", size: 15, diameter: 42)
+        moreButton.showsMenuAsPrimaryAction = true
+        moreButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
+            done(self?.moreMenu() ?? [])
+        }])
+        let top = stack([closeButton, titles, spacer, speedButton, fitButton, lockButton, moreButton], spacing: 12)
         top.setCustomSpacing(14, after: closeButton)
         overlay.addSubview(top)
 
@@ -382,6 +409,11 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         unlockButton.alpha = 0
         view.addSubview(unlockButton)
 
+        pill(skipIntroButton, "Preskoči uvod", symbol: "forward.fill", filled: true)
+        skipIntroButton.addTarget(self, action: #selector(skipIntroTapped), for: .touchUpInside)
+        skipIntroButton.isHidden = true
+        view.addSubview(skipIntroButton)
+
         buildCountdown()
 
         let g = view.safeAreaLayoutGuide
@@ -421,6 +453,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             seekHud.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             seekHud.widthAnchor.constraint(equalToConstant: 120),
             seekHud.heightAnchor.constraint(equalToConstant: 72),
+
+            skipIntroButton.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -22),
+            skipIntroButton.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -110),
 
             unlockButton.topAnchor.constraint(equalTo: g.topAnchor, constant: 14),
             unlockButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -542,6 +577,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     private func seek(_ seconds: Int) {
+        haptic.impactOccurred()
         if seconds < 0 { player.jumpBackward(Int32(-seconds)) } else { player.jumpForward(Int32(seconds)) }
         seekHud.text = seconds < 0 ? "« \(-seconds) s" : "\(seconds) s »"
         seekHudX?.constant = (seconds < 0 ? -1 : 1) * view.bounds.width / 4
@@ -552,6 +588,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     @objc private func playTapped() {
+        haptic.impactOccurred()
         if player.isPlaying { player.pause() } else { player.play() }
         scheduleHide()
     }
@@ -617,11 +654,111 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     @objc private func delayMinus() { setDelay(subDelayMs - 500) }
     @objc private func delayPlus() { setDelay(subDelayMs + 500) }
 
-    private func setDelay(_ ms: Int) {
+    private func setDelay(_ ms: Int, report: Bool = true) {
         subDelayMs = ms
         player.currentVideoSubTitleDelay = ms * 1000 // mikrosekunde
         delayLabel.text = String(format: "Titl %@%.1f s", ms > 0 ? "+" : "", Double(ms) / 1000)
-        scheduleHide()
+        if report {
+            haptic.impactOccurred()
+            onSeries?(["subDelayMs": ms])
+            scheduleHide()
+        }
+    }
+
+    // MARK: Uvod
+
+    private func jump(to seconds: Double) {
+        player.time = VLCTime(int: Int32(max(0, seconds) * 1000))
+    }
+
+    private func flash(_ text: String) {
+        seekHud.text = text
+        seekHudX?.constant = 0
+        view.layoutIfNeeded()
+        seekHud.alpha = 1
+        UIView.animate(withDuration: 0.4, delay: 1.2, options: []) { self.seekHud.alpha = 0 }
+    }
+
+    @objc private func skipIntroTapped() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        introSkipped = true
+        skipIntroButton.isHidden = true
+        if let end = series.introEnd {
+            jump(to: end)
+        } else {
+            let t = currentSeconds()
+            let end = t + Double(prefs.introDefault)
+            series.introStart = max(0, t - 2)
+            series.introEnd = end
+            onSeries?(["introStart": max(0, t - 2), "introEnd": end])
+            jump(to: end)
+        }
+    }
+
+    private func updateIntro(_ t: Double) {
+        guard countdownView.isHidden else { return }
+        if let end = series.introEnd {
+            let start = series.introStart ?? 0
+            let inIntro = t >= start && t < end - 1
+            if inIntro && prefs.introAutoSkip && !introSkipped {
+                introSkipped = true
+                jump(to: end)
+                flash("Uvod preskočen")
+                return
+            }
+            skipIntroButton.isHidden = !inIntro || introSkipped
+        } else {
+            skipIntroButton.isHidden = !(t > 5 && t < 360) || introSkipped
+        }
+    }
+
+    /// MKV često ima poglavlje "Opening"/"Intro": iz njega znamo točan uvod
+    private func detectIntroChapter() {
+        guard series.introEnd == nil else { return }
+        let chapters = (player.chapterDescriptions(ofTitle: player.currentTitleIndex) as? [[AnyHashable: Any]]) ?? []
+        for c in chapters {
+            let name = (c[VLCChapterDescriptionName] as? String ?? "").lowercased()
+            guard name.range(of: "intro|opening|^op$|^op |片头|片頭|オープニング", options: .regularExpression) != nil else { continue }
+            let offset = ((c[VLCChapterDescriptionTimeOffset] as? NSNumber)?.doubleValue ?? 0) / 1000
+            let duration = ((c[VLCChapterDescriptionDuration] as? NSNumber)?.doubleValue ?? 0) / 1000
+            guard duration > 10 else { continue }
+            series.introStart = offset
+            series.introEnd = offset + duration
+            onSeries?(["introStart": offset, "introEnd": offset + duration])
+            return
+        }
+    }
+
+    private func moreMenu() -> [UIMenuElement] {
+        let t = currentSeconds()
+        var items: [UIMenuElement] = [
+            UIAction(title: "Uvod počinje ovdje (\(format(t)))", image: UIImage(systemName: "flag")) { [weak self] _ in
+                guard let self = self else { return }
+                self.series.introStart = t
+                if let e = self.series.introEnd, e <= t { self.series.introEnd = nil }
+                self.onSeries?(["introStart": t, "introEnd": self.series.introEnd ?? t + Double(self.prefs.introDefault)])
+                if self.series.introEnd == nil { self.series.introEnd = t + Double(self.prefs.introDefault) }
+                self.flash("Početak uvoda zapamćen")
+            },
+            UIAction(title: "Uvod završava ovdje (\(format(t)))", image: UIImage(systemName: "flag.checkered")) { [weak self] _ in
+                guard let self = self else { return }
+                let start = min(self.series.introStart ?? max(0, t - Double(self.prefs.introDefault)), t)
+                self.series.introStart = start
+                self.series.introEnd = t
+                self.introSkipped = true
+                self.onSeries?(["introStart": start, "introEnd": t])
+                self.flash("Kraj uvoda zapamćen")
+            }
+        ]
+        if series.introEnd != nil {
+            items.append(UIAction(title: "Zaboravi uvod za ovu seriju", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
+                self?.series.introStart = nil
+                self?.series.introEnd = nil
+                self?.introSkipped = false
+                self?.onSeries?(["introStart": -1, "introEnd": -1])
+            })
+        }
+        return [UIMenu(title: "Uvod (pamti se za cijelu seriju)", options: .displayInline, children: items)]
     }
 
     @objc private func nextTapped() {
@@ -735,6 +872,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         let items: [UIMenuElement] = zip(indexes, names).filter { $0.0 != -1 }.map { idx, name in
             UIAction(title: name, state: idx == current ? .on : .off) { [weak self] _ in
                 self?.player.currentAudioTrackIndex = idx
+                self?.series.audioName = name
+                self?.onSeries?(["audioName": name])
             }
         }
         return items.isEmpty ? [UIAction(title: "Nema drugih zapisa", attributes: .disabled) { _ in }] : items
@@ -794,6 +933,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 self.spinner.stopAnimating()
                 self.messageLabel.isHidden = true
                 self.scheduleHide()
+                if !self.startedOnce {
+                    self.startedOnce = true
+                    self.restoreSeriesState()
+                }
             case .paused:
                 self.setControls(visible: true)
                 self.hideTimer?.invalidate()
@@ -811,6 +954,18 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
+    /// Vrati zapamćeni zvučni zapis i pronađi uvod u poglavljima
+    private func restoreSeriesState() {
+        if let wanted = series.audioName {
+            let names = (player.audioTrackNames as? [String]) ?? []
+            let indexes = ((player.audioTrackIndexes as? [NSNumber]) ?? []).map { $0.int32Value }
+            if let i = names.firstIndex(of: wanted), i < indexes.count {
+                player.currentAudioTrackIndex = indexes[i]
+            }
+        }
+        detectIntroChapter()
+    }
+
     func mediaPlayerTimeChanged(_ aNotification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
@@ -822,6 +977,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             }
             let t = self.currentSeconds()
             let d = self.durationSeconds()
+            self.updateIntro(t)
             if !self.isScrubbing {
                 self.timeLabel.text = self.format(t)
                 self.remainingLabel.text = d > 0 ? "-" + self.format(d - t) : "--:--"

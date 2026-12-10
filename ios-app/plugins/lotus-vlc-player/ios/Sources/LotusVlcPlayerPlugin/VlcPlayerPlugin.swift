@@ -42,6 +42,16 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             if let v = num("subBg") { prefs.subBg = Int(v) }
             if let v = o["subBold"] as? Bool { prefs.subBold = v }
             if let v = o["subOutline"] as? Bool { prefs.subOutline = v }
+            if let v = o["introAutoSkip"] as? Bool { prefs.introAutoSkip = v }
+            if let v = num("introDefault") { prefs.introDefault = Int(v) }
+        }
+        var series = VlcSeries()
+        if let o = call.getObject("series") {
+            func num(_ k: String) -> Double? { (o[k] as? NSNumber)?.doubleValue }
+            if let v = num("introStart"), v >= 0 { series.introStart = v }
+            if let v = num("introEnd"), v > 0 { series.introEnd = v }
+            if let v = num("subDelayMs") { series.subDelayMs = Int(v) }
+            if let v = o["audioName"] as? String { series.audioName = v }
         }
         let config = VlcPlayerConfig(
             url: url,
@@ -51,7 +61,8 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             subtitles: subtitles,
             selectedSubtitle: call.getInt("selectedSubtitle"),
             nextLabel: call.getString("nextLabel"),
-            prefs: prefs
+            prefs: prefs,
+            series: series
         )
 
         DispatchQueue.main.async { [weak self] in
@@ -71,6 +82,9 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             vc.onSubtitleChosen = { [weak self] lang in
                 self?.notifyListeners("subtitle", data: ["lang": lang ?? "off"])
+            }
+            vc.onSeries = { [weak self] data in
+                self?.notifyListeners("series", data: data)
             }
             vc.modalPresentationStyle = .fullScreen
             presenter.present(vc, animated: true)

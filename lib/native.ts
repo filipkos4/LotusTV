@@ -16,6 +16,7 @@ export interface VlcPlayOptions {
   selectedSubtitle?: number;
   nextLabel?: string;
   prefs?: VlcPrefs;
+  series?: { introStart?: number; introEnd?: number; subDelayMs?: number; audioName?: string };
 }
 /** Postavke za VLC player (iz Postavki aplikacije) */
 export interface VlcPrefs {
@@ -31,6 +32,8 @@ export interface VlcPrefs {
   subBg: number; // 0–255
   subBold: boolean;
   subOutline: boolean;
+  introAutoSkip: boolean;
+  introDefault: number;
 }
 interface VlcPlayerPlugin {
   play(options: VlcPlayOptions): Promise<void>;
@@ -38,6 +41,8 @@ interface VlcPlayerPlugin {
   addListener(event: "closed", cb: (d: { time: number; duration: number; ended: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(event: "next", cb: () => void): Promise<PluginListenerHandle>;
   addListener(event: "subtitle", cb: (d: { lang: string }) => void): Promise<PluginListenerHandle>;
+  /** pamćenje po seriji: pomak titla, zvuk, uvod */
+  addListener(event: "series", cb: (d: { subDelayMs?: number; audioName?: string; introStart?: number; introEnd?: number }) => void): Promise<PluginListenerHandle>;
 }
 
 export const VlcPlayer = registerPlugin<VlcPlayerPlugin>("VlcPlayer");
@@ -66,5 +71,7 @@ export function vlcPrefs(s: Settings): VlcPrefs {
     subBg: Math.round((s.subBg / 100) * 255),
     subBold: s.subBold,
     subOutline: s.subOutline,
+    introAutoSkip: s.introAutoSkip,
+    introDefault: s.introDefault,
   };
 }

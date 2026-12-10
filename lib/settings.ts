@@ -16,6 +16,11 @@ export interface Settings {
   autoPickSource: boolean;
   preferredQuality: "4K" | "1080p" | "720p";
   hideUnplayable: boolean;
+  introAutoSkip: boolean;
+  introDefault: number; // s, koliko preskočiti kad uvod još nije zapamćen
+  // Obavijesti
+  notifyNew: boolean;
+  notifyHour: number;
   // Titlovi
   subAuto: boolean;
   subLangs: string[]; // redoslijed jezika
@@ -30,6 +35,8 @@ export interface Settings {
   accent: string;
   descLang: "hr" | "en";
   heroAutoplay: boolean;
+  heroTrailer: boolean;
+  haptics: boolean;
   hiddenRows: string[];
   // Nastavi gledati
   cwShow: boolean;
@@ -50,6 +57,10 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPickSource: false,
   preferredQuality: "1080p",
   hideUnplayable: false,
+  introAutoSkip: true,
+  introDefault: 90,
+  notifyNew: true,
+  notifyHour: 18,
   subAuto: true,
   subLangs: ["hrv", "bos", "srp", "eng"],
   subSize: 100,
@@ -61,6 +72,8 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: "#e11d48",
   descLang: "hr",
   heroAutoplay: true,
+  heroTrailer: true,
+  haptics: true,
   hiddenRows: [],
   cwShow: true,
   cwWatchedAt: 92,

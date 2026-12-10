@@ -105,7 +105,7 @@ export function DramaClient() {
             </div>
 
             <div className="mt-6 flex flex-wrap gap-3">
-              <ResumeButton metaId={metaId} fallbackHref={first?.href ?? "#"} label={first ? "Gledaj E1" : "Gledaj"} />
+              <ResumeButton metaId={metaId} fallbackHref={first?.href ?? "#"} label={first ? "Pusti E1" : "Pusti"} />
               <MyListButton item={{ id: tv.id, title: tv.name, poster: img(tv.poster_path, "w342"), year, rating: tv.vote_average }} />
             </div>
 
