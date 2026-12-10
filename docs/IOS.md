@@ -71,11 +71,14 @@ LotusTV ima **ugrađeni VLC player** (VLCKit), pa sve radi unutar aplikacije:
 - **MP4 / HLS / WebM**: pušta se u običnom playeru. Gumb **▶ VLC player** prebacuje istu epizodu u VLC player.
 - **MKV, AVI, DTS, AC3, TrueHD…**: automatski se otvara ugrađeni VLC player (izvor je označen zeleno s „▶ VLC player”).
 
-U VLC playeru:
+U VLC playeru (dodir na ekran prikazuje/sakriva kontrole):
 - **Titlovi**: ugrađeni u video i svi iz addona (OpenSubtitles…). Hrvatski se bira automatski. Pomak titla je ±0,5 s.
 - **Audio**: izbor zvučnog zapisa (npr. mandarinski ili kantonski).
 - −10 s / +10 s, dupli dodir lijevo ili desno, i klizač.
-- **Sljedeća epizoda**: kad epizoda završi, sama se pokreće iduća.
+- **Sljedeća epizoda**: kad epizoda završi, odbrojava pa pokreće iduću (Profil → Reprodukcija).
+- **Lokot**: zaključa ekran da slučajno ne dodirneš kontrole.
+- **Popuni / prilagodi** sliku (gumb gore ili štipanje s dva prsta) i **brzina** 0,5×–2×.
+- Izgled titla (veličina, boja, pozadina) i željeni zvuk mijenjaju se u **Profil**.
 - Napredak se sprema u **Nastavi gledati**.
 
 Infuse (ako ga imaš) i dalje se nudi kao vanjska opcija.

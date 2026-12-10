@@ -39,10 +39,12 @@ Sve se sprema samo na uređaju.
 - [x] iPhone: instalacija na početni zaslon, VLC/Infuse
 - [x] Samostalna iOS aplikacija (Capacitor): radi bez servera
 - [x] Ugrađeni VLCKit player: MKV, DTS, ugrađeni titlovi i izbor zvuka
+- [x] Postavke po kategorijama (reprodukcija, titlovi, zvuk, izgled, povijest, kopija podataka)
+- [x] Biblioteka (Gledam / Želim gledati / Pogledano) i Otkrij s filtrima
 - [ ] Faza 3: gledanje (player, izvori, „Gdje gledati”)
 - [ ] Faza 4: korisnici (prijava, moja lista, nastavi gledati)
 - [ ] Faza 5: PWA, brzina, objava
 
 ![Početna](docs/screenshots/v2-pocetna.png)
 
-<p><img src="docs/screenshots/ios-pocetna.png" width="240"> <img src="docs/screenshots/ios-drama.png" width="240"> <img src="docs/screenshots/ios-player.png" width="240"></p>
+<p><img src="docs/screenshots/v3-pocetna.png" width="200"> <img src="docs/screenshots/v3-nastavi.png" width="200"> <img src="docs/screenshots/v3-pretraga.png" width="200"> <img src="docs/screenshots/v3-biblioteka.png" width="200"> <img src="docs/screenshots/v3-postavke.png" width="200"> <img src="docs/screenshots/v3-titlovi.png" width="200"></p>
