@@ -43,6 +43,8 @@ export interface Settings {
   cwWatchedAt: number; // % nakon kojeg je epizoda "pogledana"
   cwMax: number;
   cwShowNext: boolean;
+  mdlTrack: boolean; // popis promjena za MyDramaList u Biblioteci
+  mdlUser: string; // korisničko ime na MyDramaList
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -79,6 +81,8 @@ export const DEFAULT_SETTINGS: Settings = {
   cwWatchedAt: 92,
   cwMax: 20,
   cwShowNext: true,
+  mdlTrack: true,
+  mdlUser: "",
 };
 
 const KEY = "lotus:settings";

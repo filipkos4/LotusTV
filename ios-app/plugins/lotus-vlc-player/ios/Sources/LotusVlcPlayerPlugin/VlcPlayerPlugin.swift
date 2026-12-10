@@ -37,6 +37,7 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             if let v = o["videoFit"] as? String { prefs.fill = v == "fill" }
             if let v = num("networkCache") { prefs.networkCache = Int(v) }
             if let v = o["audioLang"] as? String { prefs.audioLang = v }
+            if let v = o["subLang"] as? String { prefs.subLang = v }
             if let v = num("subSize") { prefs.subSize = Int(v) }
             if let v = num("subColor") { prefs.subColor = Int(v) }
             if let v = num("subBg") { prefs.subBg = Int(v) }
@@ -52,6 +53,7 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             if let v = num("introEnd"), v > 0 { series.introEnd = v }
             if let v = num("subDelayMs") { series.subDelayMs = Int(v) }
             if let v = o["audioName"] as? String { series.audioName = v }
+            if let v = num("outroFromEnd"), v > 0 { series.outroFromEnd = v }
         }
         let config = VlcPlayerConfig(
             url: url,

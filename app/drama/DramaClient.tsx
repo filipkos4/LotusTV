@@ -11,7 +11,7 @@ import { Rail } from "@/components/Rail";
 import { NoTmdb } from "@/components/NoTmdb";
 import { ReadMore } from "@/components/ReadMore";
 import { ResumeButton } from "@/components/ResumeButton";
-import { MyListButton } from "@/components/MyListButton";
+import { TrackButton } from "@/components/TrackButton";
 import { EpisodeGrid, type EpisodeCardData } from "@/components/EpisodeGrid";
 import { PageSkeleton } from "@/components/Skeleton";
 
@@ -106,7 +106,12 @@ export function DramaClient() {
 
             <div className="mt-6 flex flex-wrap gap-3">
               <ResumeButton metaId={metaId} fallbackHref={first?.href ?? "#"} label={first ? "Pusti E1" : "Pusti"} />
-              <MyListButton item={{ id: tv.id, title: tv.name, poster: img(tv.poster_path, "w342"), year, rating: tv.vote_average }} />
+              <TrackButton
+                info={{
+                  tmdbId: tv.id, metaId, title: tv.name, originalTitle: tv.original_name, poster: img(tv.poster_path, "w342"),
+                  backdrop: img(tv.backdrop_path, "w780"), year, total: tv.number_of_episodes || undefined,
+                }}
+              />
             </div>
 
             {tv.overview && (

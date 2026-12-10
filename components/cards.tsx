@@ -20,7 +20,7 @@ export function PosterCard({ item, wide = false }: { item: PosterItem; wide?: bo
           <div className="flex h-full items-end bg-gradient-to-br from-accent/30 via-surface-2 to-surface p-3 text-sm font-bold">{item.title}</div>
         )}
         {item.rating ? (
-          <span className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-gold backdrop-blur">
+          <span className="absolute left-2 top-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-gold">
             ★ {item.rating.toFixed(1)}
           </span>
         ) : null}

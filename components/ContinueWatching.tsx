@@ -38,7 +38,7 @@ export function ContinueWatching() {
                     <FadeImg src={e.poster} alt="" className="h-full w-full object-cover duration-500 group-hover:scale-105" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 via-50% to-transparent" />
-                  <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold tracking-wide ${e.isNext ? "bg-accent shadow-lg" : "glass"}`}>
+                  <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold tracking-wide ${e.isNext ? "bg-accent shadow-lg" : "glass-lite"}`}>
                     {e.isNext ? "Sljedeća" : pct >= 1 ? `${Math.round(pct)}% pogledano` : "Započeto"}
                   </span>
                   <div className="absolute inset-x-4 bottom-3">
@@ -55,7 +55,7 @@ export function ContinueWatching() {
               </Link>
               <button
                 onClick={() => setMenu(e)}
-                className="glass absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-base leading-none active:scale-90 transition"
+                className="glass-lite absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-base leading-none active:scale-90 transition"
                 aria-label="Više opcija"
               >
                 ⋯

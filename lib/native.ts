@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type { Stream } from "./addons/types";
 import { streamText } from "./streams";
-import type { Settings } from "./settings";
+import { LANG_ALIASES, type Settings } from "./settings";
 
 // Nativni VLC player (VLCKit) u iOS aplikaciji: ios-app/plugins/lotus-vlc-player
 export interface VlcSubtitleInput { url: string; lang: string; label: string }
@@ -16,7 +16,7 @@ export interface VlcPlayOptions {
   selectedSubtitle?: number;
   nextLabel?: string;
   prefs?: VlcPrefs;
-  series?: { introStart?: number; introEnd?: number; subDelayMs?: number; audioName?: string };
+  series?: { introStart?: number; introEnd?: number; subDelayMs?: number; audioName?: string; outroFromEnd?: number };
 }
 /** Postavke za VLC player (iz Postavki aplikacije) */
 export interface VlcPrefs {
@@ -27,6 +27,7 @@ export interface VlcPrefs {
   videoFit: "fit" | "fill";
   networkCache: number;
   audioLang: string;
+  subLang: string; // VLC --sub-language (ugrađeni titlovi)
   subSize: number;
   subColor: number; // 0xRRGGBB
   subBg: number; // 0–255
@@ -42,7 +43,7 @@ interface VlcPlayerPlugin {
   addListener(event: "next", cb: () => void): Promise<PluginListenerHandle>;
   addListener(event: "subtitle", cb: (d: { lang: string }) => void): Promise<PluginListenerHandle>;
   /** pamćenje po seriji: pomak titla, zvuk, uvod */
-  addListener(event: "series", cb: (d: { subDelayMs?: number; audioName?: string; introStart?: number; introEnd?: number }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "series", cb: (d: { subDelayMs?: number; audioName?: string; introStart?: number; introEnd?: number; outroFromEnd?: number }) => void): Promise<PluginListenerHandle>;
 }
 
 export const VlcPlayer = registerPlugin<VlcPlayerPlugin>("VlcPlayer");
@@ -66,6 +67,7 @@ export function vlcPrefs(s: Settings): VlcPrefs {
     videoFit: s.videoFit,
     networkCache: s.networkCache,
     audioLang: AUDIO_CODES[s.audioLang] ?? "",
+    subLang: s.subAuto ? s.subLangs.flatMap((l) => LANG_ALIASES[l] ?? [l]).join(",") : "",
     subSize: s.subSize,
     subColor: parseInt(s.subColor.replace("#", ""), 16) || 0xffffff,
     subBg: Math.round((s.subBg / 100) * 255),

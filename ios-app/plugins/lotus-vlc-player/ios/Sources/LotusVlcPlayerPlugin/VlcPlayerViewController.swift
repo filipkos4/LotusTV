@@ -16,6 +16,7 @@ struct VlcPrefs {
     var fill = false
     var networkCache = 3000
     var audioLang = ""
+    var subLang = ""
     var subSize = 100
     var subColor = 0xFFFFFF
     var subBg = 0
@@ -31,6 +32,8 @@ struct VlcSeries {
     var introEnd: Double?
     var subDelayMs = 0
     var audioName: String?
+    /// koliko sekundi prije kraja počinje odjavna špica
+    var outroFromEnd: Double?
 }
 
 struct VlcPlayerConfig {
@@ -121,6 +124,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private var subDelayMs = 0
     private var tempFiles: [URL] = []
     private var activeExternal: Int?
+    /// titl preuzet prije nego je video krenuo: dodaje se tek kad krene reprodukcija
+    private var pendingSlave: URL?
+    private var outroChapterAt: Double?
+    private var slaveTimer: Timer?
     private var lastVideoSize = CGSize.zero
     private var series: VlcSeries
     private var introSkipped = false
@@ -152,6 +159,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         hideTimer?.invalidate()
         unlockTimer?.invalidate()
         countdownTimer?.invalidate()
+        slaveTimer?.invalidate()
         for f in tempFiles { try? FileManager.default.removeItem(at: f) }
     }
 
@@ -173,6 +181,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         media.addOption(":network-caching=\(prefs.networkCache)")
         if !prefs.audioLang.isEmpty {
             media.addOption(":audio-language=\(prefs.audioLang)")
+        }
+        if !prefs.subLang.isEmpty {
+            // ugrađeni titlovi (MKV) na željenom jeziku biraju se sami
+            media.addOption(":sub-language=\(prefs.subLang)")
         }
         if config.startTime > 5 {
             media.addOption(":start-time=\(Int(config.startTime))")
@@ -369,11 +381,6 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         let delay = stack([delayMinusButton, delayLabel, delayPlusButton], spacing: 6)
 
         var buttons: [UIView] = [subsButton, audioButton, delay, UIView()]
-        if let next = config.nextLabel {
-            pill(nextButton, "Sljedeća: \(next)", symbol: "forward.end.fill", filled: true)
-            nextButton.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
-            buttons.append(nextButton)
-        }
         let buttonRow = stack(buttons, spacing: 10)
         let bottom = stack([timeRow, buttonRow], axis: .vertical, spacing: 12)
         bottom.alignment = .fill
@@ -413,6 +420,15 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         skipIntroButton.addTarget(self, action: #selector(skipIntroTapped), for: .touchUpInside)
         skipIntroButton.isHidden = true
         view.addSubview(skipIntroButton)
+
+        // "Sljedeća" se pojavi tek kad krene odjavna špica
+        if let next = config.nextLabel {
+            pill(nextButton, "Sljedeća: \(next)", symbol: "forward.end.fill", filled: true)
+            nextButton.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
+        }
+        nextButton.isHidden = true
+        nextButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(nextButton)
 
         buildCountdown()
 
@@ -456,6 +472,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
             skipIntroButton.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -22),
             skipIntroButton.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -110),
+            nextButton.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -22),
+            nextButton.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -110),
 
             unlockButton.topAnchor.constraint(equalTo: g.topAnchor, constant: 14),
             unlockButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -695,6 +713,22 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
+    /// trenutak kad počinje odjavna špica (poglavlje, zapamćeno za seriju ili zadnje 2 minute)
+    private func outroStart(_ d: Double) -> Double {
+        if let c = outroChapterAt { return c }
+        if let f = series.outroFromEnd, f > 0 { return d - f }
+        return d - (d > 1200 ? 120 : 45)
+    }
+
+    private func updateOutro(_ t: Double, _ d: Double) {
+        guard config.nextLabel != nil, d > 60, countdownView.isHidden else { nextButton.isHidden = true; return }
+        let show = t >= outroStart(d)
+        if show == nextButton.isHidden {
+            nextButton.isHidden = !show
+            if show { haptic.impactOccurred() }
+        }
+    }
+
     private func updateIntro(_ t: Double) {
         guard countdownView.isHidden else { return }
         if let end = series.introEnd {
@@ -729,6 +763,17 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
+    /// poglavlje "Ending"/"Credits": točan početak odjavne špice
+    private func detectOutroChapter() {
+        let chapters = (player.chapterDescriptions(ofTitle: player.currentTitleIndex) as? [[AnyHashable: Any]]) ?? []
+        for c in chapters {
+            let name = (c[VLCChapterDescriptionName] as? String ?? "").lowercased()
+            guard name.range(of: "ending|outro|credits|^ed$|^ed |片尾|エンディング", options: .regularExpression) != nil else { continue }
+            let offset = ((c[VLCChapterDescriptionTimeOffset] as? NSNumber)?.doubleValue ?? 0) / 1000
+            if offset > 60 { outroChapterAt = offset; return }
+        }
+    }
+
     private func moreMenu() -> [UIMenuElement] {
         let t = currentSeconds()
         var items: [UIMenuElement] = [
@@ -758,7 +803,21 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 self?.onSeries?(["introStart": -1, "introEnd": -1])
             })
         }
-        return [UIMenu(title: "Uvod (pamti se za cijelu seriju)", options: .displayInline, children: items)]
+        let d = durationSeconds()
+        var outro: [UIMenuElement] = []
+        if d > 60, config.nextLabel != nil {
+            outro.append(UIAction(title: "Odjavna špica počinje ovdje (\(format(t)))", image: UIImage(systemName: "forward.end")) { [weak self] _ in
+                guard let self = self else { return }
+                self.outroChapterAt = nil
+                self.series.outroFromEnd = d - t
+                self.onSeries?(["outroFromEnd": d - t])
+                self.flash("Odjavna špica zapamćena")
+            })
+        }
+        return [
+            UIMenu(title: "Uvod (pamti se za cijelu seriju)", options: .displayInline, children: items),
+            UIMenu(title: "Kraj epizode", options: .displayInline, children: outro),
+        ]
     }
 
     @objc private func nextTapped() {
@@ -897,10 +956,29 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             } catch { return }
             DispatchQueue.main.async {
                 self.tempFiles.append(file)
-                _ = self.player.addPlaybackSlave(file, type: .subtitle, enforce: true)
-                if self.subDelayMs != 0 { self.player.currentVideoSubTitleDelay = self.subDelayMs * 1000 }
+                if self.startedOnce { self.attachSubtitle(file) } else { self.pendingSlave = file }
             }
         }.resume()
+    }
+
+    /// Dodaj titl i izričito ga odaberi čim ga VLC učita (enforce sam po sebi nije pouzdan)
+    private func attachSubtitle(_ file: URL) {
+        let before = Set(((player.videoSubTitlesIndexes as? [NSNumber]) ?? []).map { $0.int32Value })
+        _ = player.addPlaybackSlave(file, type: .subtitle, enforce: true)
+        slaveTimer?.invalidate()
+        var tries = 0
+        slaveTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] t in
+            guard let self = self else { t.invalidate(); return }
+            tries += 1
+            let now = ((self.player.videoSubTitlesIndexes as? [NSNumber]) ?? []).map { $0.int32Value }
+            if let added = now.last(where: { $0 >= 0 && !before.contains($0) }) {
+                self.player.currentVideoSubTitleIndex = added
+                if self.subDelayMs != 0 { self.player.currentVideoSubTitleDelay = self.subDelayMs * 1000 }
+                t.invalidate()
+            } else if tries > 30 {
+                t.invalidate()
+            }
+        }
     }
 
     // MARK: Vrijeme
@@ -936,6 +1014,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 if !self.startedOnce {
                     self.startedOnce = true
                     self.restoreSeriesState()
+                    if let f = self.pendingSlave { self.pendingSlave = nil; self.attachSubtitle(f) }
                 }
             case .paused:
                 self.setControls(visible: true)
@@ -964,6 +1043,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             }
         }
         detectIntroChapter()
+        detectOutroChapter()
     }
 
     func mediaPlayerTimeChanged(_ aNotification: Notification) {
@@ -978,6 +1058,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             let t = self.currentSeconds()
             let d = self.durationSeconds()
             self.updateIntro(t)
+            self.updateOutro(t, d)
             if !self.isScrubbing {
                 self.timeLabel.text = self.format(t)
                 self.remainingLabel.text = d > 0 ? "-" + self.format(d - t) : "--:--"

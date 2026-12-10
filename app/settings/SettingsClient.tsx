@@ -12,7 +12,8 @@ import { HOME_ROW_TITLES, hasTmdb } from "@/lib/tmdb";
 import { getAddons } from "@/lib/addons/store";
 import { langName } from "@/lib/streams";
 import { hasNativePlayer } from "@/lib/native";
-import { titleHref } from "@/lib/mappers";
+import { dramaHref, titleHref, watchHref } from "@/lib/mappers";
+import { library, markMdlSynced } from "@/lib/tracking";
 import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
 
 type Cat = { id: string; title: string; desc: string; color: string; icon: string };
@@ -24,11 +25,12 @@ const CATS: Cat[] = [
   { id: "obavijesti", title: "Obavijesti", desc: "Nove epizode serija koje pratiš", color: "#ea580c", icon: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" },
   { id: "izgled", title: "Izgled i početna", desc: "Boja, opisi, redovi na početnoj", color: "#7c3aed", icon: "M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.5 0-1-.8-1.2-.8-2.2 0-.8.7-1.3 1.5-1.3H17a4 4 0 004-4c0-5-4-9-9-9z" },
   { id: "povijest", title: "Nastavi gledati", desc: "Kada je epizoda pogledana, povijest", color: "#db2777", icon: "M12 7v5l3 2M21 12a9 9 0 11-9-9" },
+  { id: "mdl", title: "MyDramaList", desc: "Praćenje, status, ocjene", color: "#1e5aa8", icon: "M4 5h16v14H4zM8 9v6M8 9l2 3 2-3v6M16 9v6" },
   { id: "podaci", title: "Podaci i kopija", desc: "Izvoz, uvoz, brisanje", color: "#0891b2", icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" },
   { id: "info", title: "O aplikaciji", desc: "Verzija i stanje", color: "#6b7280", icon: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z" },
 ];
 
-const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "obavijesti"], ["podaci", "info"]];
+const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "mdl", "obavijesti"], ["podaci", "info"]];
 
 function Icon({ cat, size = 44, color = false }: { cat: Cat; size?: number; color?: boolean }) {
   return (
@@ -111,6 +113,7 @@ function Panel({ id, s, set }: P & { id: string }) {
     case "povijest": return <History s={s} set={set} />;
     case "podaci": return <Data />;
     case "obavijesti": return <Notifications s={s} set={set} />;
+    case "mdl": return <Mdl s={s} set={set} />;
     default: return <About />;
   }
 }
@@ -336,6 +339,44 @@ function Looks({ s, set }: P) {
             <Toggle checked={!s.hiddenRows.includes(t)} onChange={(on) => toggleRow(t, on)} />
           </Row>
         ))}
+      </Group>
+    </>
+  );
+}
+
+// ---------- MyDramaList ----------
+function Mdl({ s, set }: P) {
+  const [user, setUser] = useState(s.mdlUser);
+  const [msg, setMsg] = useState("");
+  const markAll = () => {
+    const all = library({ drama: dramaHref, title: titleHref, watch: watchHref }).filter((e) => e.mdlPending);
+    all.forEach(markMdlSynced);
+    setMsg(`✓ Označeno ${all.length} serija`);
+  };
+  return (
+    <>
+      <Group title="Praćenje" footer="Status, epizode i ocjenu postavljaš na stranici serije („Dodaj u listu”) ili u Biblioteci. Gledanje se bilježi samo od sebe.">
+        <Row label="Popis „Za MyDramaList”" desc="U Biblioteci pokazuje što se promijenilo otkad si zadnji put upisao na MDL">
+          <Toggle checked={s.mdlTrack} onChange={(v) => set({ mdlTrack: v })} />
+        </Row>
+        <Row label="Sve je već upisano" desc="Počni ispočetka: trenutno stanje označi kao upisano na MDL">
+          <button onClick={markAll} className="rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-semibold">Označi</button>
+        </Row>
+        {msg && <p className="px-4 pb-3 text-sm text-accent-soft">{msg}</p>}
+      </Group>
+      <Group title="Moj profil" footer="MyDramaList nema javni API za upis u listu, pa aplikacija ne može sama mijenjati tvoj MDL račun. Zato vodi popis promjena i otvara svaku seriju izravno na MDL-u (u aplikaciji MDL ako je instalirana).">
+        <Row label="Korisničko ime" stack>
+          <div className="flex gap-2">
+            <input value={user} onChange={(e) => setUser(e.target.value)} placeholder="npr. lotusfan" autoCapitalize="off" autoCorrect="off"
+              className="min-w-0 flex-1 rounded-xl bg-black/40 px-3 py-2.5 outline-none ring-1 ring-white/10 focus:ring-accent/60" />
+            <button onClick={() => set({ mdlUser: user.trim() })} className="rounded-xl bg-white/10 px-4 font-semibold">Spremi</button>
+          </div>
+        </Row>
+        {s.mdlUser && (
+          <a href={`https://mydramalist.com/dramalist/${encodeURIComponent(s.mdlUser)}`} target="_blank" rel="noreferrer" className="flex items-center justify-between px-4 py-3.5 font-medium text-accent-soft">
+            Otvori moj popis na MyDramaList <span>↗</span>
+          </a>
+        )}
       </Group>
     </>
   );

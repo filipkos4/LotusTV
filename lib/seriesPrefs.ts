@@ -10,6 +10,7 @@ export interface SeriesPrefs {
   audioName?: string; // naziv zvučnog zapisa u VLC-u
   introStart?: number; // s
   introEnd?: number; // s
+  outroFromEnd?: number; // s prije kraja (odjavna špica)
 }
 
 const KEY = "lotus:series";

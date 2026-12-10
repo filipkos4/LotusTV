@@ -8,6 +8,7 @@ export function FadeImg({ className = "", ...props }: React.ImgHTMLAttributes<HT
   return (
     // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
     <img
+      decoding="async"
       {...props}
       ref={(el) => { if (el?.complete && el.naturalWidth && !loaded) setLoaded(true); }}
       onLoad={(e) => { setLoaded(true); props.onLoad?.(e); }}

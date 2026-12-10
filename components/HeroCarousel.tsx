@@ -36,19 +36,26 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
     m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
+  // dok je naslovna izvan ekrana: bez trailera i bez listanja (glatko skrolanje)
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const f = () => setInView(window.scrollY < window.innerHeight * 0.6);
+    window.addEventListener("scroll", f, { passive: true });
+    return () => window.removeEventListener("scroll", f);
+  }, []);
   const cur = slides[i];
   // trailer krene 2,5 s nakon što se slajd pojavi; dok traje, nema automatskog listanja
   useEffect(() => {
     setTrailerOn(false);
-    if (!heroTrailer || !cur?.trailer) return;
+    if (!heroTrailer || !cur?.trailer || !inView) return;
     const t = setTimeout(() => setTrailerOn(true), 2500);
     return () => clearTimeout(t);
-  }, [i, heroTrailer, cur?.trailer]);
+  }, [i, heroTrailer, cur?.trailer, inView]);
   useEffect(() => {
-    if (slides.length < 2 || !heroAutoplay || trailerOn) return;
+    if (slides.length < 2 || !heroAutoplay || trailerOn || !inView) return;
     const t = setInterval(() => setI((x) => (x + 1) % slides.length), 8000);
     return () => clearInterval(t);
-  }, [slides.length, heroAutoplay, trailerOn]);
+  }, [slides.length, heroAutoplay, trailerOn, inView]);
   const touch = useRef<number | null>(null);
   if (!slides.length) return null;
   const s = slides[i];
@@ -162,7 +169,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             {s.rating ? <span className="rounded bg-gold px-1.5 py-0.5 text-xs font-black text-black">★ {s.rating.toFixed(1)}</span> : null}
             {s.year && <span className="text-fg/80">{s.year}</span>}
             {s.genres?.map((g) => (
-              <span key={g} className="rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 text-xs backdrop-blur">{g}</span>
+              <span key={g} className="rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 text-xs">{g}</span>
             ))}
           </div>
           {s.overview && <p className="mt-4 line-clamp-3 text-sm text-fg/85 md:text-lg">{s.overview}</p>}

@@ -122,7 +122,7 @@ export function WatchClient(p: Props) {
         selectedSubtitle: pick ? labeled.indexOf(pick) : undefined,
         nextLabel: p.next?.label,
         prefs: vlcPrefs(getSettings()),
-        series: { introStart: sp.introStart, introEnd: sp.introEnd, subDelayMs: sp.subDelayMs, audioName: sp.audioName },
+        series: { introStart: sp.introStart, introEnd: sp.introEnd, subDelayMs: sp.subDelayMs, audioName: sp.audioName, outroFromEnd: sp.outroFromEnd },
       });
     },
     [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label],
@@ -206,11 +206,6 @@ export function WatchClient(p: Props) {
           {p.name}
         </Link>
         {p.label && <span className="text-muted">{p.label}{p.episodeTitle ? ` · ${p.episodeTitle}` : ""}</span>}
-        {p.next && (
-          <Link href={watchHref(p.type, p.metaId, p.next.videoId)} className="ml-auto rounded-full bg-white/10 px-4 py-1.5 text-sm font-medium hover:bg-white/20">
-            Sljedeća: {p.next.label} →
-          </Link>
-        )}
       </div>
 
       {nativeEntry && !selected ? (

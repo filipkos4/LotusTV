@@ -89,3 +89,9 @@ Infuse (ako ga imaš) i dalje se nudi kao vanjska opcija.
 - **Pamćenje po seriji**: jezik titla, pomak titla, zvučni zapis, addon i kvaliteta pamte se posebno za svaku seriju.
 - **Obavijesti**: „Nova epizoda” za serije koje gledaš ili su u Mojoj listi. Obavijest za epizodu koja tek izlazi zakazuje se unaprijed. Raspored je u Biblioteci („Nove epizode”, „Uskoro izlazi”). Uključuje se u Profil → Obavijesti.
 - **Izgled**: staklena (Liquid Glass) traka s karticama, trailer u pozadini naslovne (YouTube, bez zvuka), haptika i povuci-za-osvježi na početnoj.
+
+## Praćenje i MyDramaList
+- Na stranici serije **„Dodaj u listu”** otvara status kao na MDL-u: Gledam, Pogledano, Želim gledati, Na čekanju i Odustao, pogledane epizode i ocjena 1–10.
+- **Biblioteka** ima statistiku, kartice po statusu i popis/rešetku. Gledanje se bilježi samo od sebe.
+- MyDramaList nema javni API za upis u listu. Zato Biblioteka vodi popis **„Za MyDramaList”** s promjenama od zadnjeg upisa. „Otvori ↗” vodi na seriju na MDL-u (ili u MDL aplikaciju), a ✓ označava da je upisano. Poveznicu na seriju možeš spremiti da se otvara izravno.
+- **Sljedeća epizoda**: gumb se pojavi tek na odjavnoj špici (poglavlje „Ending/Credits” ili zadnje 2 minute). Točno mjesto označiš preko ⋯ → „Odjavna špica počinje ovdje”.

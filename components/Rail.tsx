@@ -9,7 +9,7 @@ export function Rail({ title, href, children }: { title: string; href?: string; 
   const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.85, behavior: "smooth" });
 
   return (
-    <section className="group/rail relative mx-auto max-w-[1600px]">
+    <section className="group/rail relative mx-auto max-w-[1600px] [content-visibility:auto] [contain-intrinsic-size:auto_340px]">
       <div className="mb-3 flex items-end justify-between px-4 md:px-10">
         <h2 className="text-[22px] font-extrabold tracking-tight md:text-2xl">{title}</h2>
         {href && (
@@ -22,7 +22,7 @@ export function Rail({ title, href, children }: { title: string; href?: string; 
           aria-label="Lijevo"
           className="absolute inset-y-0 left-0 z-10 hidden w-10 items-center justify-center bg-gradient-to-r from-bg to-transparent text-3xl opacity-0 transition group-hover/rail:opacity-100 md:flex"
         >‹</button>
-        <div ref={ref} className="no-scrollbar flex snap-x scroll-px-4 gap-3 overflow-x-auto scroll-smooth px-4 pb-2 md:scroll-px-10 md:gap-4 md:px-10">
+        <div ref={ref} className="no-scrollbar flex snap-x overscroll-x-contain scroll-px-4 gap-3 overflow-x-auto scroll-smooth px-4 pb-2 md:scroll-px-10 md:gap-4 md:px-10">
           {children}
         </div>
         <button

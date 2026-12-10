@@ -256,6 +256,21 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             Preskoči uvod ⏭
           </button>
         )}
+        {/* Sljedeća epizoda: tek kad krene odjavna špica (zapamćena za seriju ili zadnje 2 min) */}
+        {(() => {
+          const dur = videoRef.current?.duration ?? 0;
+          if (error || countdown !== null || !nextLabel || !isFinite(dur) || dur < 60) return null;
+          const outroAt = series.outroFromEnd ? dur - series.outroFromEnd : dur - (dur > 1200 ? 120 : 45);
+          if (now < outroAt) return null;
+          return (
+            <button
+              onClick={() => { tap("medium"); onEnded?.(); }}
+              className="absolute bottom-16 right-4 z-10 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black shadow-xl active:scale-95"
+            >
+              Sljedeća: {nextLabel} ⏭
+            </button>
+          );
+        })()}
         {countdown !== null && nextLabel && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 p-6 text-center backdrop-blur-sm">
             <p className="text-sm font-semibold uppercase tracking-widest text-muted">Sljedeća epizoda</p>
