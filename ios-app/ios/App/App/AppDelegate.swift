@@ -55,6 +55,8 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ExternalAppsPlugin())
         bridge?.registerPluginInstance(TabBarPlugin())
         webView?.allowsBackForwardNavigationGestures = true
+        // dugi pritisak otvara naš izbornik, ne Safarijev pregled poveznice
+        webView?.allowsLinkPreview = false
         webView?.scrollView.contentInsetAdjustmentBehavior = .never
     }
 }

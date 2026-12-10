@@ -10,8 +10,46 @@ import { titleHref, watchHref } from "@/lib/mappers";
 import { Rail } from "./Rail";
 import { tap } from "@/lib/haptics";
 import { FadeImg } from "./FadeImg";
+import { useLongPress } from "@/lib/useLongPress";
 
 const mins = (s: number) => Math.max(1, Math.round(s / 60));
+
+/** Kartica: dodir nastavlja gledanje, dugi pritisak otvara izbornik */
+function CwCard({ e, onMenu }: { e: ContinueItem; onMenu: () => void }) {
+  const { handlers, pressing } = useLongPress(onMenu);
+  const pct = e.duration > 0 ? Math.min(100, (e.time / e.duration) * 100) : 0;
+  return (
+    <div className="relative w-[80vw] max-w-[360px] shrink-0 snap-start sm:w-80">
+      <Link
+        href={watchHref(e.type, e.metaId, e.videoId, true)}
+        onClick={() => tap("medium")}
+        {...handlers}
+        draggable={false}
+        className={`group block ease-out ${pressing ? "scale-[0.95] duration-[450ms]" : "duration-200 active:scale-[0.98]"} transition-transform`}
+      >
+        <div className="relative aspect-[16/9.4] overflow-hidden rounded-[1.4rem] bg-surface-2 shadow-xl shadow-black/50 ring-1 ring-white/10 transition group-hover:ring-accent/70">
+          {e.poster && (
+            <FadeImg src={e.poster} alt="" draggable={false} className="pointer-events-none h-full w-full object-cover duration-500 group-hover:scale-105" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 via-50% to-transparent" />
+          <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold tracking-wide ${e.isNext ? "bg-accent shadow-lg" : "glass-lite"}`}>
+            {e.isNext ? "Sljedeća" : pct >= 1 ? `${Math.round(pct)}% pogledano` : "Započeto"}
+          </span>
+          <div className="absolute inset-x-4 bottom-3">
+            <p className="text-[12px] font-extrabold tracking-wide text-fg/90">{e.label}</p>
+            <p className="line-clamp-1 text-lg font-extrabold leading-tight">{e.name}</p>
+            <p className="line-clamp-1 text-[13px] font-semibold text-fg/60">
+              {e.episodeTitle ?? (e.duration > 0 && e.time > 0 ? `još ${mins(e.duration - e.time)} min` : "Nova epizoda")}
+            </p>
+            <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/15">
+              <div className="h-full rounded-full bg-fg" style={{ width: `${Math.max(pct, e.isNext ? 0 : 3)}%` }} />
+            </div>
+          </div>
+        </div>
+      </Link>
+    </div>
+  );
+}
 
 export function ContinueWatching() {
   const [settings] = useSettings();
@@ -29,41 +67,7 @@ export function ContinueWatching() {
   return (
     <>
       <Rail title="Nastavi gledati">
-        {items.map((e) => {
-          const pct = e.duration > 0 ? Math.min(100, (e.time / e.duration) * 100) : 0;
-          return (
-            <div key={e.metaId} className="relative w-[80vw] max-w-[360px] shrink-0 snap-start sm:w-80">
-              <Link href={watchHref(e.type, e.metaId, e.videoId, true)} onClick={() => tap("medium")} className="group block transition active:scale-[0.98]">
-                <div className="relative aspect-[16/9.4] overflow-hidden rounded-[1.4rem] bg-surface-2 shadow-xl shadow-black/50 ring-1 ring-white/10 transition group-hover:ring-accent/70">
-                  {e.poster && (
-                    <FadeImg src={e.poster} alt="" className="h-full w-full object-cover duration-500 group-hover:scale-105" />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 via-50% to-transparent" />
-                  <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold tracking-wide ${e.isNext ? "bg-accent shadow-lg" : "glass-lite"}`}>
-                    {e.isNext ? "Sljedeća" : pct >= 1 ? `${Math.round(pct)}% pogledano` : "Započeto"}
-                  </span>
-                  <div className="absolute inset-x-4 bottom-3">
-                    <p className="text-[12px] font-extrabold tracking-wide text-fg/90">{e.label}</p>
-                    <p className="line-clamp-1 text-lg font-extrabold leading-tight">{e.name}</p>
-                    <p className="line-clamp-1 text-[13px] font-semibold text-fg/60">
-                      {e.episodeTitle ?? (e.duration > 0 && e.time > 0 ? `još ${mins(e.duration - e.time)} min` : "Nova epizoda")}
-                    </p>
-                    <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/15">
-                      <div className="h-full rounded-full bg-fg" style={{ width: `${Math.max(pct, e.isNext ? 0 : 3)}%` }} />
-                    </div>
-                  </div>
-                </div>
-              </Link>
-              <button
-                onClick={() => setMenu(e)}
-                className="glass-lite absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-base leading-none active:scale-90 transition"
-                aria-label="Više opcija"
-              >
-                ⋯
-              </button>
-            </div>
-          );
-        })}
+        {items.map((e) => <CwCard key={e.metaId} e={e} onMenu={() => setMenu(e)} />)}
       </Rail>
 
       {menu && (
