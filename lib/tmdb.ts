@@ -1,29 +1,39 @@
-import "server-only";
+import { cached, getJson } from "./http";
 
 // TMDB: posteri, opisi, glumci s fotografijama, epizode sa slikama.
-// Ključ: TMDB_API_KEY u .env.local (radi i "API Key" i "API Read Access Token").
-const KEY = process.env.TMDB_API_KEY?.trim();
-const BASE = process.env.TMDB_API_BASE ?? "https://api.themoviedb.org/3";
-const IMG = process.env.TMDB_IMAGE_BASE ?? "https://image.tmdb.org/t/p";
+// Ključ: upiše se u aplikaciji (Postavke) ili pri izradi u .env.local kao NEXT_PUBLIC_TMDB_API_KEY.
+// Radi i "API Key" i "API Read Access Token".
+const BASE = process.env.NEXT_PUBLIC_TMDB_API_BASE ?? "https://api.themoviedb.org/3";
+const IMG = process.env.NEXT_PUBLIC_TMDB_IMAGE_BASE ?? "https://image.tmdb.org/t/p";
+const KEY_STORAGE = "lotus:tmdbKey";
 
-export const hasTmdb = () => Boolean(KEY);
+export function tmdbKey(): string | undefined {
+  const local = typeof window !== "undefined" ? localStorage.getItem(KEY_STORAGE)?.trim() : undefined;
+  return local || process.env.NEXT_PUBLIC_TMDB_API_KEY?.trim() || undefined;
+}
+export function setTmdbKey(key: string) {
+  if (key.trim()) localStorage.setItem(KEY_STORAGE, key.trim());
+  else localStorage.removeItem(KEY_STORAGE);
+}
+export const hasTmdb = () => Boolean(tmdbKey());
 
 export type ImgSize = "w92" | "w185" | "w300" | "w342" | "w500" | "w780" | "w1280" | "original" | "h632";
 export const img = (path: string | null | undefined, size: ImgSize = "w342") => (path ? `${IMG}/${size}${path}` : undefined);
 
-async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}, revalidate = 21600): Promise<T> {
-  if (!KEY) throw new Error("TMDB_API_KEY nije postavljen");
+async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}, ttlSec = 21600): Promise<T> {
+  const key = tmdbKey();
+  if (!key) throw new Error("TMDB ključ nije postavljen");
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
-  const bearer = KEY.startsWith("eyJ");
-  if (!bearer) url.searchParams.set("api_key", KEY);
-  const res = await fetch(url, {
-    headers: bearer ? { Authorization: `Bearer ${KEY}`, Accept: "application/json" } : { Accept: "application/json" },
-    next: { revalidate },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`TMDB ${res.status} ${path}`);
-  return res.json() as Promise<T>;
+  const bearer = key.startsWith("eyJ");
+  if (!bearer) url.searchParams.set("api_key", key);
+  const u = url.toString();
+  return cached(u, ttlSec * 1000, () => getJson<T>(u, bearer ? { Authorization: `Bearer ${key}` } : {}));
+}
+
+/** Provjera ključa (za Postavke) */
+export async function testTmdb(): Promise<boolean> {
+  try { await tmdb("/configuration", {}, 1); return true; } catch { return false; }
 }
 
 // ---------- tipovi (samo polja koja koristimo) ----------

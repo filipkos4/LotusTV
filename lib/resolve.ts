@@ -1,6 +1,6 @@
-import "server-only";
 import { getMeta } from "./addons/catalog";
 import { findByImdb, getSeason, getTv, hasTmdb, img } from "./tmdb";
+import { dramaHref, titleHref } from "./mappers";
 
 export interface WatchInfo {
   name: string;
@@ -30,7 +30,7 @@ export async function resolveWatch(type: string, metaId: string, videoId: string
           backdrop: img(ep?.still_path, "w1280") ?? img(tv.backdrop_path, "w1280"),
           label: Number.isFinite(s) && Number.isFinite(e) ? `S${s} E${e}` : undefined,
           episodeTitle: ep?.name && !/^Episode \d+$/i.test(ep.name) ? ep.name : undefined,
-          backHref: `/drama/${tmdbId}`,
+          backHref: dramaHref(tmdbId),
           next,
         };
       } catch { /* pada na addone */ }
@@ -51,7 +51,7 @@ export async function resolveWatch(type: string, metaId: string, videoId: string
     backdrop: meta.background ?? meta.poster,
     label: cur ? `S${cur.season} E${cur.episode}` : undefined,
     episodeTitle: t && !/^episode \d+$/i.test(t) ? t : undefined,
-    backHref: `/title/${encodeURIComponent(type)}/${encodeURIComponent(metaId)}`,
+    backHref: titleHref(type, metaId),
     next: nx ? { videoId: nx.id, label: `S${nx.season} E${nx.episode}` } : undefined,
   };
 }

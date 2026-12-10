@@ -9,10 +9,12 @@ const NAV = [
   { href: "/", label: "Početna", icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
   { href: "/search", label: "Pretraga", icon: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" },
   { href: "/my-list", label: "Moja lista", icon: "M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" },
-  { href: "/addons", label: "Addoni", icon: "M4 7h10M4 17h6m4 0h6M18 7h2M14 4v6m-4 4v6" },
+  { href: "/settings", label: "Postavke", icon: "M4 7h10M4 17h6m4 0h6M18 7h2M14 4v6m-4 4v6" },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+// rute s kosom crtom na kraju (statični izvoz)
+const to = (href: string) => (href === "/" ? "/" : href + "/");
 
 export function Navbar() {
   const pathname = usePathname();
@@ -39,7 +41,7 @@ export function Navbar() {
               {NAV.map((n) => (
                 <li key={n.href}>
                   <Link
-                    href={n.href}
+                    href={to(n.href)}
                     className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
                       isActive(pathname, n.href) ? "bg-white/10 text-fg" : "text-muted hover:text-fg"
                     }`}
@@ -50,7 +52,7 @@ export function Navbar() {
               ))}
             </ul>
           </div>
-          <Link href="/search" aria-label="Pretraga" className="rounded-full p-2 text-fg/80 hover:bg-white/10 md:hidden">
+          <Link href="/search/" aria-label="Pretraga" className="rounded-full p-2 text-fg/80 hover:bg-white/10 md:hidden">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={NAV[1].icon} /></svg>
           </Link>
         </nav>
@@ -63,8 +65,8 @@ export function Navbar() {
             const active = isActive(pathname, n.href);
             return (
               <li key={n.href}>
-                <Link href={n.href} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${active ? "text-accent" : "text-muted"}`}>
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill={active && n.href !== "/search" && n.href !== "/addons" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <Link href={to(n.href)} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${active ? "text-accent" : "text-muted"}`}>
+                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill={active && n.href !== "/search" && n.href !== "/settings" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d={n.icon} />
                   </svg>
                   {n.label}

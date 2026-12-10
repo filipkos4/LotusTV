@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Stream, Subtitle } from "@/lib/addons/types";
 import { DEFAULT_SUB_LANGS, langName } from "@/lib/streams";
+import { subtitleBlobUrl } from "@/lib/subtitles";
 
 interface Props {
   stream: Stream;
@@ -40,6 +41,8 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   const [offset, setOffset] = useState(0);
   const [size, setSize] = useState(100);
   const [showSubMenu, setShowSubMenu] = useState(false);
+  const [subSrc, setSubSrc] = useState<string | null>(null);
+  const [subErr, setSubErr] = useState(false);
 
   const url = stream.url;
 
@@ -78,6 +81,20 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
     if (!userPicked) setSub(pickDefault(subtitles));
   }, [subtitles, userPicked]);
 
+  // Preuzmi odabrani titl (SRT → VTT) i napravi lokalni URL za <track>
+  useEffect(() => {
+    setSubSrc(null);
+    setSubErr(false);
+    if (!sub) return;
+    let alive = true;
+    let made: string | null = null;
+    subtitleBlobUrl(sub.url).then(
+      (u) => { made = u; if (alive) setSubSrc(u); else URL.revokeObjectURL(u); },
+      () => alive && setSubErr(true),
+    );
+    return () => { alive = false; if (made) URL.revokeObjectURL(made); };
+  }, [sub]);
+
   // Kad se titl učita: uključi ga i zapamti originalna vremena (za pomak)
   useEffect(() => {
     const el = trackRef.current;
@@ -91,7 +108,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
     if (el.readyState === 2) onLoad();
     return () => el.removeEventListener("load", onLoad);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sub]);
+  }, [subSrc]);
 
   function applyOffset(o: number) {
     for (const { cue, start, end } of origCues.current) {
@@ -123,17 +140,21 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
     setShowSubMenu(false);
   }
 
-  const m3uHref = url ? `/api/m3u?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}` : undefined;
+  // Playlista za VLC/mpv na računalu
+  const m3uHref = useMemo(
+    () => (url ? URL.createObjectURL(new Blob([`#EXTM3U\n#EXTINF:-1,${title}\n${url}\n`], { type: "audio/x-mpegurl" })) : undefined),
+    [url, title],
+  );
   const [ios, setIos] = useState(false);
   useEffect(() => setIos(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)), []);
   const enc = url ? encodeURIComponent(url) : "";
   const externalApps = url
     ? ios
       ? [
-          { label: "VLC", href: `vlc-x-callback://x-callback-url/stream?url=${enc}` },
-          { label: "Infuse", href: `infuse://x-callback-url/play?url=${enc}` },
+          { label: "VLC", href: `vlc-x-callback://x-callback-url/stream?url=${enc}`, download: undefined },
+          { label: "Infuse", href: `infuse://x-callback-url/play?url=${enc}`, download: undefined },
         ]
-      : [{ label: "VLC / mpv", href: m3uHref! }]
+      : [{ label: "VLC / mpv", href: m3uHref!, download: `${title}.m3u` }]
     : [];
 
   if (stream.ytId) {
@@ -180,12 +201,12 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             setError("Preglednik ne može pustiti ovaj izvor (najčešće MKV, HEVC ili DTS zvuk). Probaj drugi izvor ili ga otvori u vanjskom playeru.")
           }
         >
-          {sub && (
+          {sub && subSrc && (
             <track
-              key={sub.url}
+              key={subSrc}
               ref={trackRef}
               kind="subtitles"
-              src={`/api/subtitle?url=${encodeURIComponent(sub.url)}`}
+              src={subSrc}
               srcLang={sub.lang}
               label={langName(sub.lang)}
               default
@@ -197,7 +218,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             <p className="max-w-md">{error}</p>
             <div className="flex gap-2">
               {externalApps.map((a) => (
-                <a key={a.label} href={a.href} className="rounded-full bg-accent px-5 py-2 font-semibold">Otvori u: {a.label}</a>
+                <a key={a.label} href={a.href} download={a.download} className="rounded-full bg-accent px-5 py-2 font-semibold">Otvori u: {a.label}</a>
               ))}
             </div>
           </div>
@@ -208,7 +229,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         <div className="relative">
           <button onClick={() => setShowSubMenu((v) => !v)} className="rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border">
-            Titlovi: {sub ? langName(sub.lang) : "isključeni"} <span className="text-muted">({subtitles.length})</span>
+            Titlovi: {sub ? langName(sub.lang) : "isključeni"}{subErr ? " ⚠" : ""} <span className="text-muted">({subtitles.length})</span>
           </button>
           {showSubMenu && (
             <div className="absolute left-0 top-full z-20 mt-1 max-h-80 w-72 overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-xl">
@@ -255,7 +276,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
         {url && (
           <>
             {externalApps.map((a, i) => (
-              <a key={a.label} href={a.href} className={`${i === 0 ? "ml-auto" : ""} rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border`}>{a.label}</a>
+              <a key={a.label} href={a.href} download={a.download} className={`${i === 0 ? "ml-auto" : ""} rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border`}>{a.label}</a>
             ))}
             <button onClick={() => navigator.clipboard.writeText(url!)} className="rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border">
               Kopiraj link

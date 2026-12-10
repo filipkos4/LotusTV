@@ -1,11 +1,10 @@
-import "server-only";
 import { callResource, fanOut, supports } from "./client";
 import { getEnabledAddons } from "./store";
 import type { Meta, MetaPreview } from "./types";
 
 /** Pretraga kroz sve addone koji imaju katalog sa "search" opcijom */
 export async function search(query: string): Promise<{ addon: string; title: string; items: MetaPreview[] }[]> {
-  const addons = await getEnabledAddons();
+  const addons = getEnabledAddons();
   const jobs: { addon: (typeof addons)[number]; type: string; id: string; title: string }[] = [];
   for (const a of addons) {
     for (const c of a.manifest.catalogs ?? []) {
@@ -27,7 +26,7 @@ export async function search(query: string): Promise<{ addon: string; title: str
 
 /** Katalozi za početnu stranicu (samo addoni s uključenom opcijom "showCatalogs") */
 export async function homeCatalogs(): Promise<{ title: string; items: MetaPreview[] }[]> {
-  const addons = (await getEnabledAddons()).filter((a) => a.showCatalogs);
+  const addons = getEnabledAddons().filter((a) => a.showCatalogs);
   const jobs = addons.flatMap((a) =>
     (a.manifest.catalogs ?? [])
       .filter((c) => !c.extra?.some((e) => e.isRequired) && !(c.extraRequired?.length))
@@ -46,7 +45,7 @@ export async function homeCatalogs(): Promise<{ title: string; items: MetaPrevie
 
 /** Detalji naslova: prvi addon koji ima "meta" za taj ID */
 export async function getMeta(type: string, id: string): Promise<Meta | null> {
-  const addons = (await getEnabledAddons()).filter((a) => supports(a, "meta", type, id));
+  const addons = getEnabledAddons().filter((a) => supports(a, "meta", type, id));
   const results = await fanOut(addons, (a) => callResource<{ meta?: Meta }>(a, "meta", type, id));
   return results.find((r) => r.value?.meta)?.value?.meta ?? null;
 }

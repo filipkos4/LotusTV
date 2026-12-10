@@ -4,10 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { continueWatching, removeProgress, type ProgressEntry } from "@/lib/progress";
 import { Rail } from "./Rail";
+import { watchHref } from "@/lib/mappers";
 
-export function watchHref(type: string, metaId: string, videoId: string) {
-  return `/watch/${encodeURIComponent(type)}/${encodeURIComponent(metaId)}?v=${encodeURIComponent(videoId)}`;
-}
 
 export function ContinueWatching() {
   const [items, setItems] = useState<ProgressEntry[]>([]);

@@ -1,19 +1,21 @@
 {
-  "name": "cdrama-app",
+  "name": "lotustv",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build --turbopack",
-    "start": "next start",
-    "lint": "eslint"
+    "build": "next build",
+    "start": "npx serve out",
+    "lint": "eslint",
+    "ios": "next build && cd ios-app && npx cap sync ios && npx cap open ios",
+    "ios:sync": "next build && cd ios-app && npx cap sync ios"
   },
   "dependencies": {
+    "@capacitor/core": "^8.6.3",
     "hls.js": "^1.7.5",
     "next": "15.5.29",
     "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "server-only": "^0.0.1"
+    "react-dom": "19.1.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

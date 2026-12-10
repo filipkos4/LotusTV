@@ -1,0 +1,68 @@
+"use client";
+
+import { HeroCarousel, type HeroSlide } from "@/components/HeroCarousel";
+import { Rail } from "@/components/Rail";
+import { PosterCard } from "@/components/cards";
+import { ContinueWatching } from "@/components/ContinueWatching";
+import { NoTmdb } from "@/components/NoTmdb";
+import { RailSkeleton } from "@/components/Skeleton";
+import { homeCatalogs } from "@/lib/addons/catalog";
+import { getTv, hasTmdb, homeRows, img, TV_GENRES } from "@/lib/tmdb";
+import { dramaHref, metaToPoster, tvToPoster } from "@/lib/mappers";
+import { useAsync } from "@/lib/useAsync";
+
+async function loadHome() {
+  const tmdb = hasTmdb();
+  const [rows, catalogs] = await Promise.all([
+    tmdb ? homeRows().catch(() => []) : Promise.resolve([]),
+    homeCatalogs().catch(() => []),
+  ]);
+  // Hero: 6 najpopularnijih s pozadinskom slikom, s logom i prijevodom opisa
+  const top = (rows[0]?.items ?? []).filter((t) => t.backdrop_path).slice(0, 6);
+  const details = await Promise.all(top.map((t) => getTv(t.id).catch(() => null)));
+  const slides: HeroSlide[] = top.map((t, i) => ({
+    href: dramaHref(t.id),
+    title: t.name,
+    backdrop: img(t.backdrop_path, "original"),
+    logo: img(details[i]?.logo, "w500"),
+    overview: details[i]?.overview ?? t.overview,
+    year: t.first_air_date?.slice(0, 4),
+    rating: t.vote_average,
+    genres: (t.genre_ids ?? []).slice(0, 3).map((g) => TV_GENRES[g]).filter(Boolean),
+  }));
+  return { tmdb, rows, catalogs, slides };
+}
+
+export function HomeClient() {
+  const { data, loading } = useAsync(loadHome, []);
+
+  if (loading || !data) {
+    return (
+      <>
+        <div className="h-[78vh] min-h-[520px] animate-pulse bg-gradient-to-b from-surface to-bg md:h-[88vh]" />
+        <div className="-mt-10 space-y-10"><RailSkeleton /><RailSkeleton /></div>
+      </>
+    );
+  }
+
+  const { tmdb, rows, catalogs, slides } = data;
+  return (
+    <>
+      {slides.length > 0 ? <HeroCarousel slides={slides} /> : <div className="h-20" />}
+      {!tmdb && <NoTmdb />}
+      <div className={`relative z-10 space-y-10 md:space-y-14 ${slides.length ? "-mt-10" : "mt-6"}`}>
+        <ContinueWatching />
+        {rows.map((r) => (
+          <Rail key={r.title} title={r.title}>
+            {r.items.map((t) => <PosterCard key={t.id} item={tvToPoster(t)} />)}
+          </Rail>
+        ))}
+        {catalogs.map((c) => (
+          <Rail key={c.title} title={c.title}>
+            {c.items.map((m) => <PosterCard key={m.id} item={metaToPoster(m)} />)}
+          </Rail>
+        ))}
+      </div>
+    </>
+  );
+}

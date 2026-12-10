@@ -1,13 +1,10 @@
-import "server-only";
-import { promises as fs } from "fs";
-import path from "path";
 import type { InstalledAddon } from "./types";
 
-// Addoni se spremaju lokalno u data/addons.json (ta mapa se NE šalje na GitHub).
-const FILE = path.join(process.cwd(), "data", "addons.json");
+// Addoni se spremaju na uređaju (localStorage): na iPhoneu u aplikaciji, na računalu u pregledniku.
+const KEY = "lotus:addons";
 
-// Ugrađeni addoni: Cinemeta (Stremiov službeni katalog i podaci) i OpenSubtitles (titlovi).
-const DEFAULTS: InstalledAddon[] = [
+// Ugrađeni: Cinemeta (Stremiov službeni katalog i podaci) i OpenSubtitles (titlovi).
+export const DEFAULT_ADDONS: InstalledAddon[] = [
   {
     manifestUrl: "https://v3-cinemeta.strem.io/manifest.json",
     enabled: true,
@@ -19,7 +16,7 @@ const DEFAULTS: InstalledAddon[] = [
       description: "Podaci o filmovima i serijama (IMDb)",
       types: ["movie", "series"],
       idPrefixes: ["tt"],
-      resources: ["catalog", "meta", "addon_catalog"],
+      resources: ["catalog", "meta"],
       catalogs: [
         { type: "movie", id: "top", extra: [{ name: "search" }, { name: "genre" }, { name: "skip" }] },
         { type: "series", id: "top", extra: [{ name: "search" }, { name: "genre" }, { name: "skip" }] },
@@ -43,24 +40,29 @@ const DEFAULTS: InstalledAddon[] = [
   },
 ];
 
-export async function getAddons(): Promise<InstalledAddon[]> {
+export function getAddons(): InstalledAddon[] {
+  if (typeof window === "undefined") return DEFAULT_ADDONS;
   try {
-    return JSON.parse(await fs.readFile(FILE, "utf8")) as InstalledAddon[];
+    const raw = localStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as InstalledAddon[]) : DEFAULT_ADDONS;
   } catch {
-    return DEFAULTS;
+    return DEFAULT_ADDONS;
   }
 }
 
-export async function getEnabledAddons() {
-  return (await getAddons()).filter((a) => a.enabled);
+export const getEnabledAddons = () => getAddons().filter((a) => a.enabled);
+
+export function saveAddons(addons: InstalledAddon[]) {
+  localStorage.setItem(KEY, JSON.stringify(addons));
 }
 
-export async function saveAddons(addons: InstalledAddon[]) {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(addons, null, 2), "utf8");
-}
-
-/** Kratki ID za prikaz (ne otkriva cijeli URL s ključevima) */
+/** Kratki stabilni ID addona */
 export function addonKey(a: InstalledAddon) {
-  return a.manifest.id + "@" + Buffer.from(a.manifestUrl).toString("base64url").slice(-10);
+  let h = 0;
+  for (const c of a.manifestUrl) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return `${a.manifest.id}@${(h >>> 0).toString(36)}`;
 }
+
+export const addonHost = (a: InstalledAddon) => {
+  try { return new URL(a.manifestUrl).host; } catch { return ""; }
+};

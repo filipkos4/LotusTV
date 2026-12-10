@@ -1,7 +1,5 @@
-import "server-only";
+import { getJson } from "../http";
 import type { InstalledAddon, Manifest, ManifestResource } from "./types";
-
-const TIMEOUT_MS = 15_000;
 
 /** "https://x.com/abc/manifest.json" → "https://x.com/abc" (podržava i stremio:// linkove) */
 export function addonBase(manifestUrl: string): string {
@@ -15,16 +13,6 @@ export function normalizeManifestUrl(input: string): string {
   if (!/^https?:\/\//.test(url)) throw new Error("URL mora počinjati s http://, https:// ili stremio://");
   if (!/\/manifest\.json(\?.*)?$/.test(url)) url = url.replace(/\/+$/, "") + "/manifest.json";
   return url;
-}
-
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as T;
 }
 
 export async function fetchManifest(manifestUrl: string): Promise<Manifest> {

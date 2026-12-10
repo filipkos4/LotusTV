@@ -1,22 +1,23 @@
 # LotusTV
 
 Osobni media centar za kineske drame (C-drama) s podrškom za **Stremio addone**: AIOStreams, OpenSubtitles, Cinemeta i druge.
-Aplikacija je za lokalnu upotrebu i ne objavljuje se na internetu.
+
+**Samostalna iOS aplikacija**: radi sama na iPhoneu, bez servera. Upute za instalaciju su u [docs/IOS.md](docs/IOS.md).
 
 Plan izrade je u [PLAN.md](PLAN.md).
 
 ## Pokretanje
 
+**iPhone:** `npm run ios` otvara Xcode (vidi [docs/IOS.md](docs/IOS.md)).
+
+**Na računalu (za razvoj):**
 ```bash
 npm install
-cp .env.example .env.local   # upiši TMDB token (za postere, opise i glumce)
-npm run build && npm start   # http://localhost:3000
+npm run dev        # http://localhost:3000
 ```
 
-**iPhone/iPad:** vidi [docs/IOS.md](docs/IOS.md).
-
-Zatim otvori **Addoni** i zalijepi manifest URL svog AIOStreams addona.
-Addoni se spremaju u `data/addons.json`, koji se ne šalje na GitHub.
+U aplikaciji otvori **Postavke**: zalijepi TMDB token i manifest URL svog AIOStreamsa.
+Sve se sprema samo na uređaju.
 
 ## Kako radi
 
@@ -25,7 +26,7 @@ Addoni se spremaju u `data/addons.json`, koji se ne šalje na GitHub.
 | TMDB | Posteri, pozadine, sinopsis (hr ako postoji), glumci s fotografijama, slike epizoda, slične drame |
 | Glumci | Klik na glumca otvara njegovu stranicu sa svim njegovim kineskim dramama (ili svim serijama) |
 | Addoni | Bilo koji Stremio addon: izvori (`stream`), titlovi (`subtitles`), katalozi i podaci (`catalog`, `meta`) |
-| Player | MP4/WebM/HLS u pregledniku, a za MKV/HEVC/DTS gumb za VLC ili mpv |
+| Player | MP4/HLS izravno, a MKV/DTS na iPhoneu u VLC-u ili Infuseu |
 | Titlovi | Sami se uključuju (hr → bs → sr → en), SRT se pretvara u VTT, podešavaju se pomak i veličina |
 | Binge | Sljedeća epizoda automatski koristi isti izvor (`bingeGroup`) |
 | Nastavi gledati | Pamti gdje si stao (lokalno u pregledniku) |
@@ -36,10 +37,11 @@ Addoni se spremaju u `data/addons.json`, koji se ne šalje na GitHub.
 - [x] Stremio addoni (AIOStreams, OpenSubtitles), player, titlovi, nastavi gledati
 - [x] Katalog C-drama s TMDB-a, glumci, novo sučelje, Moja lista
 - [x] iPhone: instalacija na početni zaslon, VLC/Infuse
-- [ ] Prava iOS aplikacija (Capacitor)
+- [x] Samostalna iOS aplikacija (Capacitor): radi bez servera
 - [ ] Faza 3: gledanje (player, izvori, „Gdje gledati”)
 - [ ] Faza 4: korisnici (prijava, moja lista, nastavi gledati)
 - [ ] Faza 5: PWA, brzina, objava
 
 ![Početna](docs/screenshots/v2-pocetna.png)
-![Drama](docs/screenshots/v2-drama.png)
+
+<p><img src="docs/screenshots/ios-pocetna.png" width="240"> <img src="docs/screenshots/ios-drama.png" width="240"> <img src="docs/screenshots/ios-player.png" width="240"></p>

@@ -1,0 +1,30 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { resolveWatch } from "@/lib/resolve";
+import { useAsync } from "@/lib/useAsync";
+import { WatchClient } from "@/components/WatchClient";
+
+export function WatchPageClient() {
+  const sp = useSearchParams();
+  const type = sp.get("type") ?? "series";
+  const metaId = sp.get("id") ?? "";
+  const videoId = sp.get("v") ?? metaId;
+  const { data: info, loading } = useAsync(() => resolveWatch(type, metaId, videoId).catch(() => null), [type, metaId, videoId]);
+
+  if (loading) return <div className="mx-auto mt-24 aspect-video max-w-[1400px] animate-pulse rounded-2xl bg-surface md:mx-10" />;
+
+  return (
+    <WatchClient
+      type={type}
+      metaId={metaId}
+      videoId={videoId}
+      name={info?.name ?? "LotusTV"}
+      poster={info?.backdrop}
+      label={info?.label}
+      episodeTitle={info?.episodeTitle}
+      backHref={info?.backHref ?? "/"}
+      next={info?.next}
+    />
+  );
+}

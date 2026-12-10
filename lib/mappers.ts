@@ -2,8 +2,12 @@ import { img, TV_GENRES, type TvListItem } from "./tmdb";
 import type { PosterItem } from "@/components/cards";
 import type { MetaPreview } from "./addons/types";
 
-export const dramaHref = (id: number) => `/drama/${id}`;
-export const personHref = (id: number) => `/person/${id}`;
+// Sve rute koriste ?parametre, pa se aplikacija može izvesti kao statični paket (iOS)
+export const dramaHref = (id: number | string) => `/drama/?id=${id}`;
+export const personHref = (id: number | string) => `/person/?id=${id}`;
+export const titleHref = (type: string, id: string) => `/title/?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`;
+export const watchHref = (type: string, metaId: string, videoId: string) =>
+  `/watch/?type=${encodeURIComponent(type)}&id=${encodeURIComponent(metaId)}&v=${encodeURIComponent(videoId)}`;
 
 export function tvToPoster(t: TvListItem, sub?: string): PosterItem {
   return {
@@ -18,7 +22,7 @@ export function tvToPoster(t: TvListItem, sub?: string): PosterItem {
 
 export function metaToPoster(m: MetaPreview): PosterItem {
   return {
-    href: `/title/${encodeURIComponent(m.type)}/${encodeURIComponent(m.id)}`,
+    href: titleHref(m.type, m.id),
     title: m.name,
     poster: m.poster,
     year: m.releaseInfo,

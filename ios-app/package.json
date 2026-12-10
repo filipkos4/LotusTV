@@ -1,0 +1,17 @@
+{
+  "name": "lotustv-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "LotusTV iOS aplikacija (Capacitor ljuska koja se spaja na tvoj LotusTV server)",
+  "scripts": {
+    "sync": "cap sync ios",
+    "open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3"
+  }
+}

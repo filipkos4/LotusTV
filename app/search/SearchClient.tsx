@@ -4,8 +4,26 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { PersonCard, PosterCard, PosterGrid, type PersonItem, type PosterItem } from "@/components/cards";
 import { Rail } from "@/components/Rail";
+import { search } from "@/lib/addons/catalog";
+import { hasTmdb, img, searchPeople, searchTv } from "@/lib/tmdb";
+import { metaToPoster, personHref, tvToPoster } from "@/lib/mappers";
 
 type Result = { dramas: PosterItem[]; people: PersonItem[]; addons: { title: string; items: PosterItem[] }[] };
+
+async function runSearch(q: string): Promise<Result> {
+  const tmdb = hasTmdb();
+  const [tv, people, addons] = await Promise.all([
+    tmdb ? searchTv(q).catch(() => []) : [],
+    tmdb ? searchPeople(q).catch(() => []) : [],
+    // bez TMDB-a pretražujemo kroz addone (Cinemeta…)
+    tmdb ? Promise.resolve([]) : search(q).catch(() => []),
+  ]);
+  return {
+    dramas: tv.map((t) => tvToPoster(t)),
+    people: people.slice(0, 20).map((p) => ({ href: personHref(p.id), name: p.name, photo: img(p.profile_path, "w185") })),
+    addons: addons.map((g) => ({ title: g.title, items: g.items.map(metaToPoster) })),
+  };
+}
 
 export function SearchClient() {
   const router = useRouter();
@@ -19,8 +37,7 @@ export function SearchClient() {
   useEffect(() => {
     if (!q) return setRes(null);
     setLoading(true);
-    fetch(`/api/search?q=${encodeURIComponent(q)}`)
-      .then((r) => r.json())
+    runSearch(q)
       .then(setRes)
       .catch(() => setRes({ dramas: [], people: [], addons: [] }))
       .finally(() => setLoading(false));
@@ -30,7 +47,7 @@ export function SearchClient() {
   const onChange = (v: string) => {
     setInput(v);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => router.replace(`/search?q=${encodeURIComponent(v.trim())}`), 400);
+    timer.current = setTimeout(() => router.replace(`/search/?q=${encodeURIComponent(v.trim())}`), 400);
   };
 
   const empty = res && !res.dramas.length && !res.people.length && !res.addons.length;
