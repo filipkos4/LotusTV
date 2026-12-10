@@ -85,6 +85,9 @@ export interface TvDetails extends TvListItem {
   similar?: { results: TvListItem[] };
   translations?: { translations: Translation[] };
   images?: { logos: { file_path: string; iso_639_1: string | null }[] };
+  videos?: { results: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
+  next_episode_to_air?: { season_number: number; episode_number: number; air_date?: string; name?: string } | null;
+  last_episode_to_air?: { season_number: number; episode_number: number; air_date?: string; name?: string } | null;
 }
 
 export interface Episode {
@@ -132,6 +135,12 @@ function translated(t: Translation[] | undefined, field: "overview" | "biography
   return undefined;
 }
 
+/** YouTube trailer: službeni trailer, pa teaser, pa bilo koji */
+function pickTrailer(v?: { key: string; site: string; type: string; official?: boolean }[]) {
+  const yt = (v ?? []).filter((x) => x.site === "YouTube");
+  return (yt.find((x) => x.type === "Trailer" && x.official) ?? yt.find((x) => x.type === "Trailer") ?? yt.find((x) => x.type === "Teaser") ?? yt[0])?.key;
+}
+
 // ---------- API ----------
 /** Redovi na početnoj (u Postavkama se mogu sakriti) */
 export const HOME_ROW_TITLES = ["Popularno sada", "Nove drame", "Najbolje ocijenjene", "Fantastika i xianxia", "Akcija i wuxia", "Misterij i krimi", "Komedija"];
@@ -176,13 +185,15 @@ export async function homeRows() {
 export async function getTv(id: number | string) {
   const tv = await tmdb<TvDetails>(`/tv/${id}`, {
     language: "en-US",
-    append_to_response: "aggregate_credits,external_ids,recommendations,similar,translations,images",
+    append_to_response: "aggregate_credits,external_ids,recommendations,similar,translations,images,videos",
     include_image_language: "en,zh,null",
+    include_video_language: "en,zh,null",
   });
   return {
     ...tv,
     overview: translated(tv.translations?.translations, "overview") || tv.overview,
     logo: tv.images?.logos.find((l) => l.iso_639_1 === "en")?.file_path ?? tv.images?.logos[0]?.file_path,
+    trailer: pickTrailer(tv.videos?.results),
   };
 }
 

@@ -82,3 +82,10 @@ U VLC playeru (dodir na ekran prikazuje/sakriva kontrole):
 - Napredak se sprema u **Nastavi gledati**.
 
 Infuse (ako ga imaš) i dalje se nudi kao vanjska opcija.
+
+## Pametne stvari
+- **Pusti jednim dodirom**: „▶ Pusti” na početnoj, u seriji i u „Nastavi gledati” odmah pokreće najbolji izvor. Bira isti addon i kvalitetu kao zadnji put za tu seriju, bez popisa izvora. Izvori sljedeće epizode traže se unaprijed, pa iduća epizoda krene odmah.
+- **Preskoči uvod**: ako video ima poglavlje „Intro/Opening”, uvod se sam preskače. Inače dodirni „Preskoči uvod”. Aplikacija zapamti gdje je uvod za tu seriju i ubuduće ga preskače sama. Ručno ga označiš u VLC playeru preko ⋯ → „Uvod počinje / završava ovdje”.
+- **Pamćenje po seriji**: jezik titla, pomak titla, zvučni zapis, addon i kvaliteta pamte se posebno za svaku seriju.
+- **Obavijesti**: „Nova epizoda” za serije koje gledaš ili su u Mojoj listi. Obavijest za epizodu koja tek izlazi zakazuje se unaprijed. Raspored je u Biblioteci („Nove epizode”, „Uskoro izlazi”). Uključuje se u Profil → Obavijesti.
+- **Izgled**: staklena (Liquid Glass) traka s karticama, trailer u pozadini naslovne (YouTube, bez zvuka), haptika i povuci-za-osvježi na početnoj.

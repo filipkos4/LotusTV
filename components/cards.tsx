@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FadeImg } from "./FadeImg";
 
 export interface PosterItem {
   href: string;
@@ -12,10 +13,9 @@ export interface PosterItem {
 export function PosterCard({ item, wide = false }: { item: PosterItem; wide?: boolean }) {
   return (
     <Link href={item.href} className={`group block shrink-0 snap-start ${wide ? "w-full" : "w-[34vw] max-w-[200px] sm:w-40 md:w-48"}`}>
-      <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-surface-2 shadow-lg shadow-black/40 ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:ring-accent/70">
+      <div className="shimmer relative aspect-[2/3] overflow-hidden rounded-2xl shadow-lg shadow-black/40 ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:ring-accent/70">
         {item.poster ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.poster} alt={item.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+          <FadeImg src={item.poster} alt={item.title} loading="lazy" className="h-full w-full object-cover duration-500 group-hover:scale-105" />
         ) : (
           <div className="flex h-full items-end bg-gradient-to-br from-accent/30 via-surface-2 to-surface p-3 text-sm font-bold">{item.title}</div>
         )}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "./Logo";
+import { selection } from "@/lib/haptics";
 
 const NAV = [
   { href: "/", label: "Početna", icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
@@ -18,6 +19,7 @@ const to = (href: string) => (href === "/" ? "/" : href + "/");
 
 export function Navbar() {
   const pathname = usePathname();
+  const activeIndex = NAV.findIndex((n) => isActive(pathname, n.href));
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -58,26 +60,36 @@ export function Navbar() {
         </nav>
       </header>
 
-      {/* Plutajuća donja traka na mobitelu */}
+      {/* Plutajuća "Liquid Glass" traka na mobitelu: staklena leća klizi do odabrane kartice */}
       <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[calc(env(safe-area-inset-bottom)+0.4rem)] md:hidden">
-        <ul className="pointer-events-auto mx-auto grid max-w-md grid-cols-4 gap-1 rounded-[2rem] border border-white/10 bg-[#1c1c20]/80 p-1.5 shadow-2xl shadow-black/70 backdrop-blur-2xl backdrop-saturate-150">
-          {NAV.map((n) => {
-            const active = isActive(pathname, n.href);
-            return (
-              <li key={n.href}>
-                <Link
-                  href={to(n.href)}
-                  className={`flex flex-col items-center gap-0.5 rounded-[1.6rem] py-2 text-[11px] font-semibold transition ${active ? "bg-black/60 text-fg shadow-inner" : "text-fg/70 active:bg-white/5"}`}
-                >
-                  <svg viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill={active && n.href !== "/search" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d={n.icon} />
-                  </svg>
-                  {n.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="glass glass-shine pointer-events-auto relative mx-auto max-w-md rounded-[2rem] p-1.5">
+          {activeIndex >= 0 && (
+            <span
+              aria-hidden
+              className="glass-lens absolute bottom-1.5 top-1.5 rounded-[1.6rem] transition-all duration-500 ease-[cubic-bezier(.3,1.4,.5,1)]"
+              style={{ left: `calc(0.375rem + ${activeIndex} * (100% - 0.75rem) / 4)`, width: "calc((100% - 0.75rem) / 4)" }}
+            />
+          )}
+          <ul className="relative grid grid-cols-4">
+            {NAV.map((n) => {
+              const active = isActive(pathname, n.href);
+              return (
+                <li key={n.href}>
+                  <Link
+                    href={to(n.href)}
+                    onClick={() => selection()}
+                    className={`flex flex-col items-center gap-0.5 rounded-[1.6rem] py-2 text-[11px] font-semibold transition active:scale-90 ${active ? "text-fg" : "text-fg/65"}`}
+                  >
+                    <svg viewBox="0 0 24 24" className={`h-[26px] w-[26px] transition-transform duration-300 ${active ? "scale-110" : ""}`} fill={active && n.href !== "/search" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d={n.icon} />
+                    </svg>
+                    {n.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </nav>
     </>
   );

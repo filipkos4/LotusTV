@@ -7,6 +7,8 @@ import { Rail } from "@/components/Rail";
 import { readList, type ListItem } from "@/lib/mylist";
 import { isWatched, onProgressChange, readProgress, type ProgressEntry } from "@/lib/progress";
 import { dramaHref, titleHref, watchHref } from "@/lib/mappers";
+import { getSchedule, type ScheduleItem } from "@/lib/notify";
+import { FadeImg } from "@/components/FadeImg";
 
 type Sort = "recent" | "name" | "added";
 type Entry = PosterItem & { key: string; at: number };
@@ -26,6 +28,8 @@ export function MyListClient() {
   const [progress, setProgress] = useState<Record<string, ProgressEntry>>({});
   const [sort, setSort] = useState<Sort>("recent");
   const [grid, setGrid] = useState(false);
+  const [sched, setSched] = useState<{ upcoming: ScheduleItem[]; recent: ScheduleItem[] } | null>(null);
+  useEffect(() => { getSchedule().then(setSched).catch(() => setSched(null)); }, []);
 
   useEffect(() => {
     const load = () => { setList(readList()); setProgress(readProgress()); };
@@ -92,6 +96,12 @@ export function MyListClient() {
       </div>
 
       <div className="mt-7 space-y-9">
+        {sched && sched.recent.length > 0 && (
+          <Rail title="Nove epizode">{sched.recent.map((x) => <ScheduleCard key={`r${x.tvId}`} x={x} fresh />)}</Rail>
+        )}
+        {sched && sched.upcoming.length > 0 && (
+          <Rail title="Uskoro izlazi">{sched.upcoming.map((x) => <ScheduleCard key={`u${x.tvId}`} x={x} />)}</Rail>
+        )}
         {sections?.map((s) =>
           grid ? (
             <section key={s.title} className="mx-auto max-w-[1600px] px-4 md:px-10">
@@ -116,5 +126,34 @@ export function MyListClient() {
         </div>
       )}
     </div>
+  );
+}
+
+const DAYS = ["Ned", "Pon", "Uto", "Sri", "Čet", "Pet", "Sub"];
+function when(date: string) {
+  const d = new Date(`${date}T12:00:00`);
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const diff = Math.round((d.getTime() - today.getTime()) / 864e5);
+  if (diff === 0) return "Danas";
+  if (diff === 1) return "Sutra";
+  if (diff === -1) return "Jučer";
+  return `${DAYS[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`;
+}
+
+function ScheduleCard({ x, fresh }: { x: ScheduleItem; fresh?: boolean }) {
+  return (
+    <Link href={x.href} className="group relative block w-[64vw] max-w-[300px] shrink-0 snap-start active:scale-[0.98] transition sm:w-72">
+      <div className="shimmer relative aspect-video overflow-hidden rounded-[1.3rem] ring-1 ring-white/10">
+        {(x.backdrop ?? x.poster) && <FadeImg src={x.backdrop ?? x.poster} alt="" className="h-full w-full object-cover" />}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/20 to-transparent" />
+        <span className={`absolute left-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold ${fresh ? "bg-accent" : "glass"}`}>
+          {fresh ? `Novo · ${when(x.date)}` : when(x.date)}
+        </span>
+        <div className="absolute inset-x-3 bottom-2.5">
+          <p className="text-[12px] font-extrabold text-fg/85">S{x.season} E{x.episode}</p>
+          <p className="line-clamp-1 font-extrabold">{x.name}</p>
+        </div>
+      </div>
+    </Link>
   );
 }

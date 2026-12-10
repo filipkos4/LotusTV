@@ -10,12 +10,19 @@ export function WatchPageClient() {
   const type = sp.get("type") ?? "series";
   const metaId = sp.get("id") ?? "";
   const videoId = sp.get("v") ?? metaId;
-  const { data: info, loading } = useAsync(() => resolveWatch(type, metaId, videoId).catch(() => null), [type, metaId, videoId]);
+  const key = `${type}|${metaId}|${videoId}`;
+  const { data, loading } = useAsync(
+    () => resolveWatch(type, metaId, videoId).catch(() => null).then((info) => ({ key, info })),
+    [type, metaId, videoId],
+  );
+  const info = data?.info;
 
-  if (loading) return <div className="mx-auto mt-24 aspect-video max-w-[1400px] animate-pulse rounded-2xl bg-surface md:mx-10" />;
+  // podaci moraju pripadati ovoj epizodi (inače bi auto-start pokrenuo staru epizodu)
+  if (loading || data?.key !== key) return <div className="mx-auto mt-24 aspect-video max-w-[1400px] animate-pulse rounded-2xl bg-surface md:mx-10" />;
 
   return (
     <WatchClient
+      key={key}
       type={type}
       metaId={metaId}
       videoId={videoId}

@@ -8,6 +8,7 @@ import { useSettings } from "@/lib/settings";
 import { titleHref, watchHref } from "@/lib/mappers";
 import { Rail } from "./Rail";
 import { tap } from "@/lib/haptics";
+import { FadeImg } from "./FadeImg";
 
 const mins = (s: number) => Math.max(1, Math.round(s / 60));
 
@@ -34,11 +35,10 @@ export function ContinueWatching() {
               <Link href={watchHref(e.type, e.metaId, e.videoId, true)} onClick={() => tap("medium")} className="group block transition active:scale-[0.98]">
                 <div className="relative aspect-[16/9.4] overflow-hidden rounded-[1.4rem] bg-surface-2 shadow-xl shadow-black/50 ring-1 ring-white/10 transition group-hover:ring-accent/70">
                   {e.poster && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={e.poster} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                    <FadeImg src={e.poster} alt="" className="h-full w-full object-cover duration-500 group-hover:scale-105" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 via-50% to-transparent" />
-                  <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold tracking-wide backdrop-blur-md ${e.isNext ? "bg-accent" : "bg-black/55"}`}>
+                  <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold tracking-wide ${e.isNext ? "bg-accent shadow-lg" : "glass"}`}>
                     {e.isNext ? "Sljedeća" : pct >= 1 ? `${Math.round(pct)}% pogledano` : "Započeto"}
                   </span>
                   <div className="absolute inset-x-4 bottom-3">
@@ -55,7 +55,7 @@ export function ContinueWatching() {
               </Link>
               <button
                 onClick={() => setMenu(e)}
-                className="absolute left-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-base leading-none backdrop-blur-md active:bg-black/80"
+                className="glass absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-base leading-none active:scale-90 transition"
                 aria-label="Više opcija"
               >
                 ⋯

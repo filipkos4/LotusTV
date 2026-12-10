@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
+import { HeroTrailer } from "./HeroTrailer";
+import { ResumeButton } from "./ResumeButton";
+import { watchHref } from "@/lib/mappers";
+import { tap } from "@/lib/haptics";
 
 export interface HeroSlide {
   href: string;
@@ -15,20 +19,51 @@ export interface HeroSlide {
   genres?: string[];
   poster?: string;
   status?: string;
+  trailer?: string;
+  metaId?: string;
 }
 
 export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [i, setI] = useState(0);
-  const [{ heroAutoplay }] = useSettings();
+  const [{ heroAutoplay, heroTrailer }] = useSettings();
+  const [trailerOn, setTrailerOn] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [desk, setDesk] = useState<boolean | null>(null);
   useEffect(() => {
-    if (slides.length < 2 || !heroAutoplay) return;
+    const m = window.matchMedia("(min-width: 768px)");
+    const f = () => setDesk(m.matches);
+    f();
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  const cur = slides[i];
+  // trailer krene 2,5 s nakon što se slajd pojavi; dok traje, nema automatskog listanja
+  useEffect(() => {
+    setTrailerOn(false);
+    if (!heroTrailer || !cur?.trailer) return;
+    const t = setTimeout(() => setTrailerOn(true), 2500);
+    return () => clearTimeout(t);
+  }, [i, heroTrailer, cur?.trailer]);
+  useEffect(() => {
+    if (slides.length < 2 || !heroAutoplay || trailerOn) return;
     const t = setInterval(() => setI((x) => (x + 1) % slides.length), 8000);
     return () => clearInterval(t);
-  }, [slides.length, heroAutoplay]);
+  }, [slides.length, heroAutoplay, trailerOn]);
   const touch = useRef<number | null>(null);
   if (!slides.length) return null;
   const s = slides[i];
-  const go = (d: number) => setI((x) => (x + d + slides.length) % slides.length);
+  const go = (d: number) => { tap(); setI((x) => (x + d + slides.length) % slides.length); };
+  const trailer = trailerOn && s.trailer ? (
+    <HeroTrailer key={s.trailer} ytKey={s.trailer} muted={muted} onEnd={() => { setTrailerOn(false); if (slides.length > 1) setI((x) => (x + 1) % slides.length); }} />
+  ) : null;
+  const muteBtn = trailerOn && s.trailer ? (
+    <button onClick={() => { tap(); setMuted((m) => !m); }} aria-label={muted ? "Uključi zvuk" : "Isključi zvuk"} className="glass absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 flex h-10 w-10 items-center justify-center rounded-full md:right-10 md:top-24">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M5 10v4h3l5 4V6L8 10H5z" fill="currentColor" />
+        {muted ? <path d="m17 9 5 6m0-6-5 6" /> : <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}
+      </svg>
+    </button>
+  ) : null;
 
   return (
     <>
@@ -51,7 +86,9 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           )}
         </div>
       ))}
-      <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/40 via-35% to-transparent" />
+      {desk === false && trailer}
+      {desk === false && muteBtn}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg via-bg/40 via-35% to-transparent" />
       <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/50 to-transparent" />
 
       <div key={s.href} className="absolute inset-x-0 bottom-0 flex animate-fadeup flex-col items-center px-6 pb-8 text-center">
@@ -76,9 +113,12 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             </span>
           ) : null}
         </div>
-        <Link href={s.href} className="mt-5 rounded-full bg-fg px-9 py-3 text-[17px] font-bold text-bg shadow-xl active:scale-95 transition">
-          Detalji
-        </Link>
+        <div className="mt-5 flex items-center gap-3">
+          {s.metaId && <ResumeButton metaId={s.metaId} fallbackHref={watchHref("series", s.metaId, `${s.metaId}:1:1`)} label="Pusti" />}
+          <Link href={s.href} onClick={() => tap()} className="glass glass-shine rounded-full px-7 py-3 text-[17px] font-bold active:scale-95 transition">
+            Detalji
+          </Link>
+        </div>
         {slides.length > 1 && (
           <div className="mt-5 flex items-center gap-2">
             {slides.map((sl, n) => (
@@ -104,8 +144,10 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
           )}
         </div>
       ))}
-      <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/60 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-bg/40" />
+      {desk === true && trailer}
+      {desk === true && muteBtn}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-bg via-bg/60 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg via-transparent to-bg/40" />
 
       <div className="relative mx-auto flex h-full max-w-[1600px] flex-col justify-end px-4 pb-20 md:px-10 md:pb-28">
         <div key={s.href} className="max-w-2xl animate-fadeup">

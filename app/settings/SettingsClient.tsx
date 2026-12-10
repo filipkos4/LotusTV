@@ -13,6 +13,7 @@ import { getAddons } from "@/lib/addons/store";
 import { langName } from "@/lib/streams";
 import { hasNativePlayer } from "@/lib/native";
 import { titleHref } from "@/lib/mappers";
+import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
 
 type Cat = { id: string; title: string; desc: string; color: string; icon: string };
 const CATS: Cat[] = [
@@ -20,13 +21,14 @@ const CATS: Cat[] = [
   { id: "player", title: "Reprodukcija", desc: "Player, nastavak, sljedeća epizoda, kvaliteta", color: "#2563eb", icon: "M8 5v14l11-7z" },
   { id: "titlovi", title: "Titlovi", desc: "Jezici, veličina, boja, pozadina", color: "#d97706", icon: "M4 6h16v12H4zM7 13h4M13 13h4M7 16h10" },
   { id: "zvuk", title: "Zvuk", desc: "Mandarinski, kantonski, engleski", color: "#059669", icon: "M5 10v4h3l5 4V6L8 10H5zM16 9a4 4 0 010 6" },
+  { id: "obavijesti", title: "Obavijesti", desc: "Nove epizode serija koje pratiš", color: "#ea580c", icon: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" },
   { id: "izgled", title: "Izgled i početna", desc: "Boja, opisi, redovi na početnoj", color: "#7c3aed", icon: "M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.5 0-1-.8-1.2-.8-2.2 0-.8.7-1.3 1.5-1.3H17a4 4 0 004-4c0-5-4-9-9-9z" },
   { id: "povijest", title: "Nastavi gledati", desc: "Kada je epizoda pogledana, povijest", color: "#db2777", icon: "M12 7v5l3 2M21 12a9 9 0 11-9-9" },
   { id: "podaci", title: "Podaci i kopija", desc: "Izvoz, uvoz, brisanje", color: "#0891b2", icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" },
   { id: "info", title: "O aplikaciji", desc: "Verzija i stanje", color: "#6b7280", icon: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z" },
 ];
 
-const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest"], ["podaci", "info"]];
+const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "obavijesti"], ["podaci", "info"]];
 
 function Icon({ cat, size = 44, color = false }: { cat: Cat; size?: number; color?: boolean }) {
   return (
@@ -108,6 +110,7 @@ function Panel({ id, s, set }: P & { id: string }) {
     case "izgled": return <Looks s={s} set={set} />;
     case "povijest": return <History s={s} set={set} />;
     case "podaci": return <Data />;
+    case "obavijesti": return <Notifications s={s} set={set} />;
     default: return <About />;
   }
 }
@@ -169,6 +172,15 @@ function Playback({ s, set }: P) {
             <Segmented value={s.nextCountdown} onChange={(nextCountdown) => set({ nextCountdown })} options={[0, 5, 10, 15, 30].map((v) => ({ value: v, label: v ? sec(v) : "Odmah" }))} />
           </Row>
         )}
+      </Group>
+
+      <Group title="Uvod (opening)" footer="Gumb „Preskoči uvod” pojavi se u prvih 6 minuta. Prvi put preskače zadano vrijeme, a točan uvod možeš označiti u VLC playeru (⋯ gore desno). Uvod se pamti za cijelu seriju, a iz MKV poglavlja „Opening” prepoznaje se sam.">
+        <Row label="Automatski preskoči zapamćeni uvod">
+          <Toggle checked={s.introAutoSkip} onChange={(introAutoSkip) => set({ introAutoSkip })} />
+        </Row>
+        <Row label="Prvo preskakanje" stack>
+          <Segmented value={s.introDefault} onChange={(introDefault) => set({ introDefault })} options={[60, 90, 120, 150].map((v) => ({ value: v, label: `${v} s` }))} />
+        </Row>
       </Group>
 
       <Group title="Izvori" footer="Automatski odabir pušta najbolji izvor u željenoj kvaliteti čim se epizoda otvori.">
@@ -299,12 +311,20 @@ function Looks({ s, set }: P) {
           <Swatches value={s.accent} options={ACCENTS} onChange={(accent) => set({ accent })} />
         </div>
       </Group>
+      <Group title="Osjećaj">
+        <Row label="Haptika" desc="Lagana vibracija na dodir (iOS aplikacija)">
+          <Toggle checked={s.haptics} onChange={(haptics) => set({ haptics })} />
+        </Row>
+      </Group>
       <Group title="Opisi serija" footer="Ako hrvatski prijevod ne postoji, koristi se bosanski, srpski pa engleski.">
         <Row label="Jezik opisa">
           <Segmented value={s.descLang} onChange={(descLang) => set({ descLang })} options={[{ value: "hr", label: "Hrvatski" }, { value: "en", label: "Engleski" }]} />
         </Row>
       </Group>
       <Group title="Početna">
+        <Row label="Trailer na velikoj slici" desc="Tihi trailer s YouTubea nakon 2–3 sekunde">
+          <Toggle checked={s.heroTrailer} onChange={(heroTrailer) => set({ heroTrailer })} />
+        </Row>
         <Row label="Automatsko listanje velikih slika">
           <Toggle checked={s.heroAutoplay} onChange={(heroAutoplay) => set({ heroAutoplay })} />
         </Row>
@@ -381,6 +401,37 @@ function History({ s, set }: P) {
         })}
         {series.length > 0 && <Button danger onClick={() => confirm("Obrisati cijelu povijest gledanja?") && clearProgress()}>Obriši cijelu povijest</Button>}
       </Group>
+    </>
+  );
+}
+
+// ---------- Obavijesti ----------
+function Notifications({ s, set }: P) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const native = typeof window !== "undefined" && canNotify();
+  return (
+    <>
+      <Group
+        title="Nove epizode"
+        footer="Prate se serije koje si gledao u zadnja 4 mjeseca i one u Mojoj listi. Obavijest za epizodu koja tek izlazi zakaže se unaprijed, pa stigne i kad je aplikacija zatvorena."
+      >
+        <Row label="Javi kad izađe nova epizoda">
+          <Toggle checked={s.notifyNew} onChange={(notifyNew) => { set({ notifyNew }); if (notifyNew) notifyPermission(true); }} />
+        </Row>
+        <Row label="Vrijeme obavijesti na dan izlaska" stack>
+          <Segmented value={s.notifyHour} onChange={(notifyHour) => set({ notifyHour })} options={[10, 14, 18, 21].map((v) => ({ value: v, label: `${v}:00` }))} />
+        </Row>
+      </Group>
+      {native ? (
+        <Group>
+          <Button onClick={async () => setMsg((await testNotification()) ? "✓ Probna obavijest stiže za 3 sekunde" : "Obavijesti nisu dopuštene: iPhone Postavke → LotusTV → Obavijesti")}>Pošalji probnu obavijest</Button>
+          <Button onClick={async () => { const r = await checkNewEpisodes(true); setMsg(`✓ Provjereno: ${r.fresh} novih, ${r.scheduled} zakazanih obavijesti`); }}>Provjeri sada</Button>
+        </Group>
+      ) : (
+        <p className="mt-6 px-4 text-sm text-muted">Obavijesti rade u iOS aplikaciji.</p>
+      )}
+      {msg && <p className="mt-3 px-4 text-sm text-green-400">{msg}</p>}
+      <p className="mt-6 px-4 text-xs leading-relaxed text-muted">Raspored novih epizoda vidiš u Biblioteci („Nove epizode” i „Uskoro izlazi”).</p>
     </>
   );
 }

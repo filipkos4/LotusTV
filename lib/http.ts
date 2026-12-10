@@ -33,6 +33,11 @@ export async function getBytes(url: string, timeout = 20_000): Promise<Uint8Arra
 
 /** Jednostavna predmemorija u memoriji (traje dok je aplikacija otvorena) */
 const cache = new Map<string, { at: number; value: Promise<unknown> }>();
+/** Isprazni predmemoriju (povuci za osvježavanje) */
+export function clearCache() {
+  cache.clear();
+}
+
 export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttlMs) return hit.value as Promise<T>;

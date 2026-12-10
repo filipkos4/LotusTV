@@ -11,6 +11,8 @@ import { getTv, hasTmdb, homeRows, img, TV_GENRES } from "@/lib/tmdb";
 import { dramaHref, metaToPoster, tvToPoster } from "@/lib/mappers";
 import { useAsync } from "@/lib/useAsync";
 import { useSettings } from "@/lib/settings";
+import { clearCache } from "@/lib/http";
+import { PullToRefresh } from "@/components/PullToRefresh";
 
 const STATUS: Record<string, string> = { "Returning Series": "U tijeku", Ended: "Završeno", Canceled: "Otkazano", "In Production": "Uskoro", Planned: "Uskoro" };
 
@@ -34,12 +36,15 @@ async function loadHome() {
     genres: (t.genre_ids ?? []).slice(0, 3).map((g) => TV_GENRES[g]).filter(Boolean),
     poster: img(t.poster_path, "w780"),
     status: STATUS[details[i]?.status ?? ""],
+    trailer: details[i]?.trailer,
+    metaId: details[i] ? details[i]!.external_ids?.imdb_id || `tmdb:${t.id}` : undefined,
   }));
   return { tmdb, rows, catalogs, slides };
 }
 
 export function HomeClient() {
-  const { data, loading } = useAsync(loadHome, []);
+  const { data, loading, reload } = useAsync(loadHome, []);
+  const refresh = () => { clearCache(); return reload(); };
   const [{ hiddenRows }] = useSettings();
 
   if (loading || !data) {
@@ -53,7 +58,7 @@ export function HomeClient() {
 
   const { tmdb, rows, catalogs, slides } = data;
   return (
-    <>
+    <PullToRefresh onRefresh={refresh}>
       {slides.length > 0 ? <HeroCarousel slides={slides} /> : <div className="h-20" />}
       {!tmdb && <NoTmdb />}
       <div className={`relative z-10 space-y-10 md:space-y-14 ${slides.length ? "mt-4 md:-mt-10" : "mt-6"}`}>
@@ -69,6 +74,6 @@ export function HomeClient() {
           </Rail>
         ))}
       </div>
-    </>
+    </PullToRefresh>
   );
 }
