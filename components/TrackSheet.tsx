@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useHideTabBar } from "@/lib/tabbar";
 import { FadeImg } from "./FadeImg";
 import { isMdlUrl, mdlHref, saveTrack, setStatus, STATUSES, type Status, type Track } from "@/lib/tracking";
 import { selection, tap } from "@/lib/haptics";
 
 /** Donji prozor: status, epizode, ocjena i MyDramaList (kao "Add to List" na MDL-u) */
 export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number; onClose: () => void }) {
+  useHideTabBar();
   const [t, setT] = useState(track);
   const [count, setCount] = useState(track.eps ?? eps);
   const [link, setLink] = useState(track.mdlUrl ?? "");

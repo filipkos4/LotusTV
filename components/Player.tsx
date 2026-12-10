@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useHideTabBar } from "@/lib/tabbar";
 import type { Stream, Subtitle } from "@/lib/addons/types";
 import { langName, langPriority, pickSubtitle, setSubPref } from "@/lib/streams";
 import { useSettings } from "@/lib/settings";
@@ -46,6 +47,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
       return n;
     });
   const [showSubMenu, setShowSubMenu] = useState(false);
+  useHideTabBar(showSubMenu);
   const [subSrc, setSubSrc] = useState<string | null>(null);
   const [subErr, setSubErr] = useState(false);
 

@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
 import { selection } from "@/lib/haptics";
+import { hasNativeTabBar, setTabBarDesktop, TabBar } from "@/lib/tabbar";
 
 const NAV = [
-  { href: "/", label: "Početna", icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
-  { href: "/search", label: "Pretraga", icon: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" },
-  { href: "/my-list", label: "Biblioteka", icon: "M5 7h14M7 4h10M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" },
-  { href: "/settings", label: "Profil", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0" },
+  { href: "/", label: "Početna", symbol: "house", activeSymbol: "house.fill", icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
+  { href: "/search", label: "Pretraga", symbol: "magnifyingglass", activeSymbol: "magnifyingglass", icon: "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" },
+  { href: "/my-list", label: "Biblioteka", symbol: "books.vertical", activeSymbol: "books.vertical.fill", icon: "M5 7h14M7 4h10M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" },
+  { href: "/settings", label: "Profil", symbol: "person.crop.circle", activeSymbol: "person.crop.circle.fill", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0" },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -21,6 +22,37 @@ export function Navbar() {
   const pathname = usePathname();
   const activeIndex = NAV.findIndex((n) => isActive(pathname, n.href));
   const [scrolled, setScrolled] = useState(false);
+  const router = useRouter();
+
+  // iOS aplikacija: prava (nativna) Liquid Glass traka umjesto web trake
+  const [native, setNative] = useState(false);
+  const indexRef = useRef(activeIndex);
+  indexRef.current = activeIndex;
+  useEffect(() => {
+    if (!hasNativeTabBar()) return;
+    setNative(true);
+    TabBar.configure({
+      items: NAV.map((n) => ({ label: n.label, symbol: n.symbol, activeSymbol: n.activeSymbol })),
+      selected: indexRef.current,
+    }).catch(() => setNative(false));
+    const h = TabBar.addListener("select", ({ index }) => {
+      const href = to(NAV[index].href);
+      // dodir na karticu na kojoj već jesi: na vrh stranice
+      if (window.location.pathname === href && !window.location.search) window.scrollTo({ top: 0, behavior: "smooth" });
+      else router.push(href);
+    });
+    const mq = window.matchMedia("(min-width: 768px)");
+    const f = () => setTabBarDesktop(mq.matches);
+    f();
+    mq.addEventListener("change", f);
+    return () => {
+      h.then((x) => x.remove()).catch(() => {});
+      mq.removeEventListener("change", f);
+    };
+  }, [router]);
+  useEffect(() => {
+    if (native) TabBar.select({ index: activeIndex }).catch(() => {});
+  }, [native, activeIndex]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -61,7 +93,7 @@ export function Navbar() {
       </header>
 
       {/* Plutajuća "Liquid Glass" traka na mobitelu: staklena leća klizi do odabrane kartice */}
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[calc(env(safe-area-inset-bottom)+0.4rem)] md:hidden">
+      {!native && <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[calc(env(safe-area-inset-bottom)+0.4rem)] md:hidden">
         <div className="glass glass-shine pointer-events-auto relative mx-auto max-w-md rounded-[2rem] p-1.5">
           {activeIndex >= 0 && (
             <span
@@ -90,7 +122,7 @@ export function Navbar() {
             })}
           </ul>
         </div>
-      </nav>
+      </nav>}
     </>
   );
 }

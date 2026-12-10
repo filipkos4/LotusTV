@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useHideTabBar } from "@/lib/tabbar";
 import { continueWatching, markWatched, onProgressChange, removeProgress, removeSeries, type ContinueItem } from "@/lib/progress";
 import { useSettings } from "@/lib/settings";
 import { titleHref, watchHref } from "@/lib/mappers";
@@ -85,6 +86,7 @@ export function ContinueWatching() {
 }
 
 export function ActionSheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
+  useHideTabBar();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);

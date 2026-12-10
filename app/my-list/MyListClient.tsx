@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useHideTabBar } from "@/lib/tabbar";
 import { Rail } from "@/components/Rail";
 import { FadeImg } from "@/components/FadeImg";
 import { TrackSheet } from "@/components/TrackSheet";
@@ -283,6 +284,7 @@ function EmptyLibrary() {
 
 /** Popis promjena za upisati na MyDramaList */
 function MdlSheet({ items, onClose }: { items: LibEntry[]; onClose: () => void }) {
+  useHideTabBar();
   const [done, setDone] = useState<Set<string>>(new Set());
   const mark = (e: LibEntry) => { tap(); markMdlSynced(e); setDone((d) => new Set(d).add(e.key)); };
   return createPortal(
