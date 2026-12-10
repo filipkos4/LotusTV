@@ -1,0 +1,93 @@
+# Gradi NEPOTPISANI LotusTV.ipa (za potpisivanje u Feather / Sideloadly / AltStore).
+# Pokreće se na svaki push na main i ručno (Actions → "iOS IPA" → Run workflow).
+# Gotov .ipa je u Releases pod oznakom "latest" (i kao artifact pokretanja).
+name: iOS IPA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ios-app/package-lock.json
+
+      - name: Odaberi Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Web dio (Next.js static export)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Capacitor sync
+        working-directory: ios-app
+        run: |
+          npm ci
+          npx cap sync ios
+
+      - name: SPM cache (VLCKit)
+        uses: actions/cache@v4
+        with:
+          path: ios-app/ios/App/build/SourcePackages
+          key: spm-${{ hashFiles('ios-app/plugins/lotus-vlc-player/Package.swift', 'ios-app/package-lock.json') }}
+
+      - name: xcodebuild (bez potpisa)
+        working-directory: ios-app/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build.log | grep -E "error:|warning: .*Swift|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphoneos/App.app || { tail -100 build.log; exit 1; }
+
+      - name: Zapakiraj .ipa
+        working-directory: ios-app/ios/App
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/LotusTV.app
+          zip -qry "$GITHUB_WORKSPACE/LotusTV.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/LotusTV.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LotusTV-ipa
+          path: LotusTV.ipa
+
+      - name: Objavi u Releases ("latest")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest LotusTV.ipa \
+            --title "LotusTV (zadnja verzija)" \
+            --notes "Nepotpisani IPA, izgrađen iz ${GITHUB_SHA::7}. Potpiši ga u Featheru." \
+            --latest
