@@ -5,6 +5,7 @@ import { dramaHref, titleHref } from "./mappers";
 export interface WatchInfo {
   name: string;
   backdrop?: string;
+  seriesPoster?: string;
   label?: string;
   episodeTitle?: string;
   backHref: string;
@@ -28,6 +29,7 @@ export async function resolveWatch(type: string, metaId: string, videoId: string
         return {
           name: tv.name,
           backdrop: img(ep?.still_path, "w1280") ?? img(tv.backdrop_path, "w1280"),
+          seriesPoster: img(tv.poster_path, "w342"),
           label: Number.isFinite(s) && Number.isFinite(e) ? `S${s} E${e}` : undefined,
           episodeTitle: ep?.name && !/^Episode \d+$/i.test(ep.name) ? ep.name : undefined,
           backHref: dramaHref(tmdbId),
@@ -49,6 +51,7 @@ export async function resolveWatch(type: string, metaId: string, videoId: string
   return {
     name: meta.name,
     backdrop: meta.background ?? meta.poster,
+    seriesPoster: meta.poster,
     label: cur ? `S${cur.season} E${cur.episode}` : undefined,
     episodeTitle: t && !/^episode \d+$/i.test(t) ? t : undefined,
     backHref: titleHref(type, metaId),

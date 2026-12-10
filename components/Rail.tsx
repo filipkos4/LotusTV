@@ -11,8 +11,10 @@ export function Rail({ title, href, children }: { title: string; href?: string; 
   return (
     <section className="group/rail relative mx-auto max-w-[1600px]">
       <div className="mb-3 flex items-end justify-between px-4 md:px-10">
-        <h2 className="text-lg font-bold tracking-tight md:text-2xl">{title}</h2>
-        {href && <Link href={href} className="text-sm text-muted hover:text-fg">Prikaži sve ›</Link>}
+        <h2 className="text-[22px] font-extrabold tracking-tight md:text-2xl">{title}</h2>
+        {href && (
+          <Link href={href} aria-label="Prikaži sve" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1c1c20] text-lg ring-1 ring-white/5">›</Link>
+        )}
       </div>
       <div className="relative">
         <button

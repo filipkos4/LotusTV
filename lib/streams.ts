@@ -1,4 +1,5 @@
 import type { Stream, Subtitle } from "./addons/types";
+import { getSettings, LANG_ALIASES } from "./settings";
 
 export type Quality = "4K" | "1080p" | "720p" | "480p" | "?";
 const ORDER: Quality[] = ["4K", "1080p", "720p", "480p", "?"];
@@ -46,7 +47,7 @@ export function sortStreams<T extends { stream: Stream }>(list: T[]): T[] {
 /** Nazivi jezika: OpenSubtitles koristi ISO 639-2 kodove */
 export const LANGS: Record<string, string> = {
   hrv: "Hrvatski", hr: "Hrvatski", scc: "Srpski", srp: "Srpski", sr: "Srpski", bos: "Bosanski", bs: "Bosanski",
-  slv: "Slovenski", eng: "Engleski", en: "Engleski", chi: "Kineski", zho: "Kineski", zh: "Kineski", ze: "Kineski/Engleski",
+  slv: "Slovenski", sl: "Slovenski", de: "Njemački", it: "Talijanski", es: "Španjolski", fr: "Francuski", ko: "Korejski", ja: "Japanski", ru: "Ruski", tr: "Turski", eng: "Engleski", en: "Engleski", chi: "Kineski", zho: "Kineski", zh: "Kineski", ze: "Kineski/Engleski",
   kor: "Korejski", jpn: "Japanski", ger: "Njemački", deu: "Njemački", fre: "Francuski", fra: "Francuski",
   spa: "Španjolski", ita: "Talijanski", por: "Portugalski", pob: "Portugalski (BR)", rus: "Ruski", tur: "Turski",
   ara: "Arapski", pol: "Poljski", hun: "Mađarski", rum: "Rumunjski", ron: "Rumunjski", vie: "Vijetnamski",
@@ -54,18 +55,24 @@ export const LANGS: Record<string, string> = {
 };
 export const langName = (code: string) => LANGS[code?.toLowerCase()] ?? code;
 
-/** Redoslijed jezika titlova: prvi koji postoji se uključuje automatski */
+/** Redoslijed jezika titlova iz postavki (s 2- i 3-slovnim kodovima) */
+export function subLangOrder(): string[] {
+  return getSettings().subLangs.flatMap((l) => LANG_ALIASES[l] ?? [l]);
+}
+/** Zadani redoslijed (za grupiranje) */
 export const DEFAULT_SUB_LANGS = ["hrv", "hr", "bos", "bs", "scc", "srp", "sr", "eng", "en"];
 
 const SUB_PREF_KEY = "lotus:subLang";
 export const getSubPref = () => (typeof window !== "undefined" ? localStorage.getItem(SUB_PREF_KEY) : null);
 export const setSubPref = (lang: string | null) => localStorage.setItem(SUB_PREF_KEY, lang ? lang.toLowerCase() : "off");
 
-/** Odaberi titl prema zadnjem jeziku koji si koristio, inače hr → bs → sr → en */
+/** Odaberi titl: zadnji jezik koji si koristio, zatim redoslijed iz Postavki */
 export function pickSubtitle<T extends Subtitle>(subs: T[]): T | null {
+  if (!getSettings().subAuto) return null;
   const saved = getSubPref();
   if (saved === "off") return null;
-  const order = saved ? [saved, ...DEFAULT_SUB_LANGS] : DEFAULT_SUB_LANGS;
+  const base = subLangOrder();
+  const order = saved ? [saved, ...base] : base;
   for (const lang of order) {
     const s = subs.find((x) => x.lang?.toLowerCase() === lang);
     if (s) return s;
@@ -73,12 +80,16 @@ export function pickSubtitle<T extends Subtitle>(subs: T[]): T | null {
   return null;
 }
 
-/** Titlovi poredani po jeziku (hr, bs, sr, en, ostali) s oznakama "Hrvatski #1" */
+export function langPriority(l: string | undefined) {
+  const i = subLangOrder().indexOf((l ?? "").toLowerCase());
+  return i < 0 ? 99 : i;
+}
+
+/** Titlovi poredani po jeziku (redoslijed iz Postavki, pa ostali) s oznakama "Hrvatski #1" */
 export function labelSubtitles<T extends Subtitle>(subs: T[]): (T & { label: string })[] {
-  const prio = (l: string) => { const i = DEFAULT_SUB_LANGS.indexOf(l); return i < 0 ? 99 : i; };
   const counts: Record<string, number> = {};
   return [...subs]
-    .sort((a, b) => prio(a.lang?.toLowerCase()) - prio(b.lang?.toLowerCase()) || langName(a.lang).localeCompare(langName(b.lang)))
+    .sort((a, b) => langPriority(a.lang) - langPriority(b.lang) || langName(a.lang).localeCompare(langName(b.lang)))
     .map((s) => {
       const k = s.lang?.toLowerCase() ?? "?";
       counts[k] = (counts[k] ?? 0) + 1;

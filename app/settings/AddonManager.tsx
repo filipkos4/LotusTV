@@ -62,7 +62,7 @@ export function AddonManager() {
   }
 
   return (
-    <div className="mt-4 space-y-5">
+    <div className="mt-3 space-y-5">
       <form onSubmit={install} className="flex flex-col gap-2 sm:flex-row">
         <input
           value={url}

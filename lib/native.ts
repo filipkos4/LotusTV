@@ -3,6 +3,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type { Stream } from "./addons/types";
 import { streamText } from "./streams";
+import type { Settings } from "./settings";
 
 // Nativni VLC player (VLCKit) u iOS aplikaciji: ios-app/plugins/lotus-vlc-player
 export interface VlcSubtitleInput { url: string; lang: string; label: string }
@@ -14,6 +15,22 @@ export interface VlcPlayOptions {
   subtitles?: VlcSubtitleInput[];
   selectedSubtitle?: number;
   nextLabel?: string;
+  prefs?: VlcPrefs;
+}
+/** Postavke za VLC player (iz Postavki aplikacije) */
+export interface VlcPrefs {
+  seekStep: number;
+  speed: number;
+  autoplayNext: boolean;
+  nextCountdown: number;
+  videoFit: "fit" | "fill";
+  networkCache: number;
+  audioLang: string;
+  subSize: number;
+  subColor: number; // 0xRRGGBB
+  subBg: number; // 0–255
+  subBold: boolean;
+  subOutline: boolean;
 }
 interface VlcPlayerPlugin {
   play(options: VlcPlayOptions): Promise<void>;
@@ -31,4 +48,23 @@ export const hasNativePlayer = () => Capacitor.isNativePlatform() && Capacitor.i
 export function needsVlc(s: Stream): boolean {
   const t = `${streamText(s)} ${s.url ?? ""}`;
   return /\.(mkv|avi|wmv|flv|ts|m2ts)(\b|$|\?)|matroska|\b(dts|truehd|ac-?3|e-?ac-?3|ddp?5|xvid|divx)\b/i.test(t) || !!s.behaviorHints?.notWebReady;
+}
+
+const AUDIO_CODES: Record<string, string> = { zh: "chi,zho,zh,cmn,mandarin", yue: "yue,can,cantonese", en: "eng,en", any: "" };
+
+export function vlcPrefs(s: Settings): VlcPrefs {
+  return {
+    seekStep: s.seekStep,
+    speed: s.speed,
+    autoplayNext: s.autoplayNext,
+    nextCountdown: s.nextCountdown,
+    videoFit: s.videoFit,
+    networkCache: s.networkCache,
+    audioLang: AUDIO_CODES[s.audioLang] ?? "",
+    subSize: s.subSize,
+    subColor: parseInt(s.subColor.replace("#", ""), 16) || 0xffffff,
+    subBg: Math.round((s.subBg / 100) * 255),
+    subBold: s.subBold,
+    subOutline: s.subOutline,
+  };
 }

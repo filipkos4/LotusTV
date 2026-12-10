@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Stream, Subtitle } from "@/lib/addons/types";
-import { DEFAULT_SUB_LANGS, langName, pickSubtitle, setSubPref } from "@/lib/streams";
+import { langName, langPriority, pickSubtitle, setSubPref } from "@/lib/streams";
+import { useSettings } from "@/lib/settings";
 import { subtitleBlobUrl } from "@/lib/subtitles";
 
 interface Props {
@@ -14,11 +16,14 @@ interface Props {
   onEnded?: () => void;
   /** U iOS aplikaciji: otvori isti izvor u nativnom VLC playeru */
   onNativePlay?: () => void;
+  nextLabel?: string;
 }
 
-const SUB_SIZE_KEY = "lotus:subSize";
+const btn = "flex shrink-0 items-center whitespace-nowrap gap-1.5 rounded-full bg-white/[0.07] px-3.5 py-2 font-semibold ring-1 ring-white/10 transition hover:bg-white/15 active:scale-95";
 
-export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEnded, onNativePlay }: Props) {
+export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEnded, onNativePlay, nextLabel }: Props) {
+  const [settings, set] = useSettings();
+  const [countdown, setCountdown] = useState<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<HTMLTrackElement>(null);
   const origCues = useRef<{ cue: TextTrackCue; start: number; end: number }[]>([]);
@@ -28,7 +33,6 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   const [sub, setSub] = useState<Subtitle | null>(null);
   const [userPicked, setUserPicked] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [size, setSize] = useState(100);
   const [showSubMenu, setShowSubMenu] = useState(false);
   const [subSrc, setSubSrc] = useState<string | null>(null);
   const [subErr, setSubErr] = useState(false);
@@ -61,10 +65,23 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
     };
   }, [url]);
 
+  // brzina iz Postavki
   useEffect(() => {
-    setSize(Number(localStorage.getItem(SUB_SIZE_KEY) ?? 100));
-  }, []);
+    if (videoRef.current) videoRef.current.playbackRate = settings.speed;
+  }, [settings.speed]);
 
+  // odbrojavanje do sljedeće epizode
+  useEffect(() => {
+    if (countdown === null) return;
+    if (countdown <= 0) { setCountdown(null); onEnded?.(); return; }
+    const t = setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [countdown, onEnded]);
+
+  const seek = (d: number) => {
+    const v = videoRef.current;
+    if (v) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + d));
+  };
   // Automatski odaberi titl kad stignu (dok korisnik sam ne odabere)
   useEffect(() => {
     if (!userPicked) setSub(pickSubtitle(subtitles));
@@ -114,11 +131,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(s);
     }
-    const prio = (l: string) => {
-      const i = DEFAULT_SUB_LANGS.indexOf(l);
-      return i < 0 ? 99 : i;
-    };
-    return [...m.entries()].sort((a, b) => prio(a[0]) - prio(b[0]) || langName(a[0]).localeCompare(langName(b[0])));
+    return [...m.entries()].sort((a, b) => langPriority(a[0]) - langPriority(b[0]) || langName(a[0]).localeCompare(langName(b[0])));
   }, [subtitles]);
 
   function chooseSub(s: Subtitle | null) {
@@ -164,7 +177,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
 
   return (
     <div>
-      <style>{`.lotus-video::cue{font-size:${size}%;background:rgba(0,0,0,.55);line-height:1.3}`}</style>
+      <style>{`.lotus-video::cue{font-size:${settings.subSize}%;color:${settings.subColor};background:rgba(0,0,0,${settings.subBg / 100});font-weight:${settings.subBold ? 700 : 500};text-shadow:${settings.subOutline ? "0 0 3px #000,0 0 3px #000,1px 1px 2px #000" : "none"};line-height:1.3}`}</style>
       <div className="relative overflow-hidden rounded-2xl bg-black shadow-2xl shadow-black/60 ring-1 ring-white/10">
         <video
           ref={videoRef}
@@ -174,6 +187,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
           playsInline
           onLoadedMetadata={(e) => {
             const v = e.currentTarget;
+            v.playbackRate = settings.speed;
             if (startAt > 30 && startAt < v.duration * 0.95) v.currentTime = startAt;
           }}
           onTimeUpdate={(e) => {
@@ -186,7 +200,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
           onPause={(e) => e.currentTarget.duration && onProgress?.(e.currentTarget.currentTime, e.currentTarget.duration)}
           onEnded={(e) => {
             onProgress?.(e.currentTarget.duration, e.currentTarget.duration);
-            onEnded?.();
+            if (nextLabel && settings.autoplayNext) setCountdown(settings.nextCountdown);
           }}
           onError={() =>
             setError("Preglednik ne može pustiti ovaj izvor (najčešće MKV, HEVC ili DTS zvuk). Probaj drugi izvor ili ga otvori u vanjskom playeru.")
@@ -204,6 +218,19 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             />
           )}
         </video>
+        {countdown !== null && nextLabel && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 p-6 text-center backdrop-blur-sm">
+            <p className="text-sm font-semibold uppercase tracking-widest text-muted">Sljedeća epizoda</p>
+            <p className="text-3xl font-black">{nextLabel}</p>
+            <div className="relative flex h-16 w-16 items-center justify-center rounded-full ring-4 ring-white/15">
+              <span className="text-2xl font-black tabular-nums">{countdown}</span>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => { setCountdown(null); onEnded?.(); }} className="rounded-full bg-fg px-6 py-2.5 font-bold text-bg">▶ Pusti sada</button>
+              <button onClick={() => setCountdown(null)} className="rounded-full bg-white/10 px-6 py-2.5 font-semibold">Odustani</button>
+            </div>
+          </div>
+        )}
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center">
             <p className="max-w-md">{error}</p>
@@ -220,67 +247,67 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
       </div>
 
       {/* Traka s alatima ispod playera */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <div className="relative">
-          <button onClick={() => setShowSubMenu((v) => !v)} className="rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border">
-            Titlovi: {sub ? langName(sub.lang) : "isključeni"}{subErr ? " ⚠" : ""} <span className="text-muted">({subtitles.length})</span>
-          </button>
-          {showSubMenu && (
-            <div className="absolute left-0 top-full z-20 mt-1 max-h-80 w-72 overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-xl">
-              <button onClick={() => chooseSub(null)} className={`block w-full rounded px-3 py-1.5 text-left hover:bg-surface-2 ${!sub ? "text-accent-soft" : ""}`}>
-                Isključeni
+      <div className="no-scrollbar -mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1 text-sm md:mx-0 md:flex-wrap md:px-0">
+        <button onClick={() => seek(-settings.seekStep)} className={btn} aria-label="Natrag">↺ {settings.seekStep}</button>
+        <button onClick={() => seek(settings.seekStep)} className={btn} aria-label="Naprijed">{settings.seekStep} ↻</button>
+
+        <button onClick={() => setShowSubMenu(true)} className={btn}>
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 13h4M13 13h4M7 16h10" /></svg>
+          {sub ? langName(sub.lang) : "Bez titla"}{subErr ? " ⚠" : ""}
+        </button>
+
+        {sub && (
+          <div className="flex shrink-0 items-center rounded-full bg-white/[0.07] ring-1 ring-white/10">
+            <button onClick={() => setOffset((o) => +(o - 0.5).toFixed(1))} className="px-3 py-2 font-bold" title="Titlovi ranije">−</button>
+            <span className="w-16 text-center text-xs tabular-nums">{offset > 0 ? "+" : ""}{offset.toFixed(1)} s</span>
+            <button onClick={() => setOffset((o) => +(o + 0.5).toFixed(1))} className="px-3 py-2 font-bold" title="Titlovi kasnije">+</button>
+          </div>
+        )}
+
+        <label className={`${btn} relative`}>
+          {settings.speed}×
+          <select value={settings.speed} onChange={(e) => set({ speed: Number(e.target.value) })} className="absolute inset-0 opacity-0">
+            {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((v) => <option key={v} value={v}>{v}×</option>)}
+          </select>
+        </label>
+
+        {url && (
+          <>
+            {onNativePlay && (
+              <button onClick={onNativePlay} className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 font-bold active:scale-95">▶ VLC player</button>
+            )}
+            {externalApps.map((a) => (
+              <a key={a.label} href={a.href} download={a.download} className={btn}>{a.label}</a>
+            ))}
+            <button onClick={() => navigator.clipboard.writeText(url!)} className={btn}>Kopiraj link</button>
+          </>
+        )}
+      </div>
+
+      {showSubMenu && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center" onClick={() => setShowSubMenu(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="max-h-[75vh] w-full max-w-md animate-fadeup overflow-y-auto rounded-t-3xl bg-surface p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] ring-1 ring-white/10 sm:rounded-3xl">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+            <p className="px-3 pb-2 text-lg font-bold">Titlovi <span className="text-sm font-normal text-muted">({subtitles.length})</span></p>
+            <div className="overflow-hidden rounded-2xl bg-surface-2">
+              <button onClick={() => chooseSub(null)} className="flex w-full justify-between border-b border-white/5 px-4 py-3 text-left">
+                Isključeni {!sub && <span className="text-accent">✓</span>}
               </button>
               {grouped.map(([lang, list]) => (
                 <div key={lang}>
-                  <p className="px-3 pt-2 text-xs font-semibold uppercase text-muted">{langName(lang)}</p>
+                  <p className="bg-black/20 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{langName(lang)}</p>
                   {list.map((s, i) => (
-                    <button
-                      key={s.url}
-                      onClick={() => chooseSub(s)}
-                      className={`block w-full rounded px-3 py-1.5 text-left hover:bg-surface-2 ${sub?.url === s.url ? "text-accent-soft" : ""}`}
-                    >
-                      {langName(lang)} #{i + 1}
+                    <button key={s.url} onClick={() => chooseSub(s)} className="flex w-full justify-between border-b border-white/5 px-4 py-3 text-left last:border-0">
+                      {langName(lang)} #{i + 1} {sub?.url === s.url && <span className="text-accent">✓</span>}
                     </button>
                   ))}
                 </div>
               ))}
             </div>
-          )}
-        </div>
-
-        {sub && (
-          <div className="flex items-center gap-1 rounded-md bg-surface-2 px-1">
-            <button onClick={() => setOffset((o) => +(o - 0.5).toFixed(1))} className="px-2 py-1.5 hover:text-accent-soft" title="Titlovi ranije">−</button>
-            <span className="w-24 text-center text-xs">Pomak {offset > 0 ? "+" : ""}{offset.toFixed(1)} s</span>
-            <button onClick={() => setOffset((o) => +(o + 0.5).toFixed(1))} className="px-2 py-1.5 hover:text-accent-soft" title="Titlovi kasnije">+</button>
+            <p className="px-3 pt-3 text-xs text-muted">Veličinu, boju i redoslijed jezika mijenjaš u Profil → Titlovi.</p>
           </div>
-        )}
-
-        <div className="flex items-center gap-1 rounded-md bg-surface-2 px-1">
-          <button
-            onClick={() => setSize((s) => { const n = Math.max(60, s - 10); localStorage.setItem(SUB_SIZE_KEY, String(n)); return n; })}
-            className="px-2 py-1.5 text-xs hover:text-accent-soft"
-          >A−</button>
-          <button
-            onClick={() => setSize((s) => { const n = Math.min(200, s + 10); localStorage.setItem(SUB_SIZE_KEY, String(n)); return n; })}
-            className="px-2 py-1.5 hover:text-accent-soft"
-          >A+</button>
         </div>
-
-        {url && (
-          <>
-            {onNativePlay && (
-              <button onClick={onNativePlay} className="ml-auto rounded-md bg-accent px-3 py-1.5 font-semibold">▶ VLC player</button>
-            )}
-            {externalApps.map((a, i) => (
-              <a key={a.label} href={a.href} download={a.download} className={`${i === 0 && !onNativePlay ? "ml-auto" : ""} rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border`}>{a.label}</a>
-            ))}
-            <button onClick={() => navigator.clipboard.writeText(url!)} className="rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border">
-              Kopiraj link
-            </button>
-          </>
-        )}
-      </div>
+      , document.body)}
     </div>
   );
 }

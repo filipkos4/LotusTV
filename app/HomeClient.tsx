@@ -10,6 +10,9 @@ import { homeCatalogs } from "@/lib/addons/catalog";
 import { getTv, hasTmdb, homeRows, img, TV_GENRES } from "@/lib/tmdb";
 import { dramaHref, metaToPoster, tvToPoster } from "@/lib/mappers";
 import { useAsync } from "@/lib/useAsync";
+import { useSettings } from "@/lib/settings";
+
+const STATUS: Record<string, string> = { "Returning Series": "U tijeku", Ended: "Završeno", Canceled: "Otkazano", "In Production": "Uskoro", Planned: "Uskoro" };
 
 async function loadHome() {
   const tmdb = hasTmdb();
@@ -18,7 +21,7 @@ async function loadHome() {
     homeCatalogs().catch(() => []),
   ]);
   // Hero: 6 najpopularnijih s pozadinskom slikom, s logom i prijevodom opisa
-  const top = (rows[0]?.items ?? []).filter((t) => t.backdrop_path).slice(0, 6);
+  const top = (rows[0]?.items ?? []).filter((t) => t.backdrop_path).slice(0, 8);
   const details = await Promise.all(top.map((t) => getTv(t.id).catch(() => null)));
   const slides: HeroSlide[] = top.map((t, i) => ({
     href: dramaHref(t.id),
@@ -29,17 +32,20 @@ async function loadHome() {
     year: t.first_air_date?.slice(0, 4),
     rating: t.vote_average,
     genres: (t.genre_ids ?? []).slice(0, 3).map((g) => TV_GENRES[g]).filter(Boolean),
+    poster: img(t.poster_path, "w780"),
+    status: STATUS[details[i]?.status ?? ""],
   }));
   return { tmdb, rows, catalogs, slides };
 }
 
 export function HomeClient() {
   const { data, loading } = useAsync(loadHome, []);
+  const [{ hiddenRows }] = useSettings();
 
   if (loading || !data) {
     return (
       <>
-        <div className="h-[78vh] min-h-[520px] animate-pulse bg-gradient-to-b from-surface to-bg md:h-[88vh]" />
+        <div className="h-[88svh] min-h-[520px] animate-pulse bg-gradient-to-b from-surface to-bg md:h-[88vh]" />
         <div className="-mt-10 space-y-10"><RailSkeleton /><RailSkeleton /></div>
       </>
     );
@@ -50,14 +56,14 @@ export function HomeClient() {
     <>
       {slides.length > 0 ? <HeroCarousel slides={slides} /> : <div className="h-20" />}
       {!tmdb && <NoTmdb />}
-      <div className={`relative z-10 space-y-10 md:space-y-14 ${slides.length ? "-mt-10" : "mt-6"}`}>
+      <div className={`relative z-10 space-y-10 md:space-y-14 ${slides.length ? "mt-4 md:-mt-10" : "mt-6"}`}>
         <ContinueWatching />
-        {rows.map((r) => (
+        {rows.filter((r) => !hiddenRows.includes(r.title)).map((r) => (
           <Rail key={r.title} title={r.title}>
             {r.items.map((t) => <PosterCard key={t.id} item={tvToPoster(t)} />)}
           </Rail>
         ))}
-        {catalogs.map((c) => (
+        {catalogs.filter((c) => !hiddenRows.includes(c.title)).map((c) => (
           <Rail key={c.title} title={c.title}>
             {c.items.map((m) => <PosterCard key={m.id} item={metaToPoster(m)} />)}
           </Rail>

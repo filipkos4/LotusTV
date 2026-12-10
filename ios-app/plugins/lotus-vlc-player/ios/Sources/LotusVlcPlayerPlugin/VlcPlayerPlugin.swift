@@ -27,6 +27,22 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             guard let s = obj["url"] as? String, let u = URL(string: s) else { return nil }
             return VlcSubtitle(url: u, lang: obj["lang"] as? String ?? "", label: obj["label"] as? String ?? "Titl")
         }
+        var prefs = VlcPrefs()
+        if let o = call.getObject("prefs") {
+            func num(_ k: String) -> Double? { (o[k] as? NSNumber)?.doubleValue }
+            if let v = num("seekStep") { prefs.seekStep = max(1, Int(v)) }
+            if let v = num("speed") { prefs.speed = Float(v) }
+            if let v = o["autoplayNext"] as? Bool { prefs.autoplayNext = v }
+            if let v = num("nextCountdown") { prefs.nextCountdown = Int(v) }
+            if let v = o["videoFit"] as? String { prefs.fill = v == "fill" }
+            if let v = num("networkCache") { prefs.networkCache = Int(v) }
+            if let v = o["audioLang"] as? String { prefs.audioLang = v }
+            if let v = num("subSize") { prefs.subSize = Int(v) }
+            if let v = num("subColor") { prefs.subColor = Int(v) }
+            if let v = num("subBg") { prefs.subBg = Int(v) }
+            if let v = o["subBold"] as? Bool { prefs.subBold = v }
+            if let v = o["subOutline"] as? Bool { prefs.subOutline = v }
+        }
         let config = VlcPlayerConfig(
             url: url,
             title: call.getString("title") ?? "",
@@ -34,7 +50,8 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             startTime: call.getDouble("startTime") ?? 0,
             subtitles: subtitles,
             selectedSubtitle: call.getInt("selectedSubtitle"),
-            nextLabel: call.getString("nextLabel")
+            nextLabel: call.getString("nextLabel"),
+            prefs: prefs
         )
 
         DispatchQueue.main.async { [weak self] in

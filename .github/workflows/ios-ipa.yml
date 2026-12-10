@@ -39,7 +39,7 @@ jobs:
       - name: Web dio (Next.js static export)
         run: |
           npm ci
-          npm run build
+          NEXT_PUBLIC_BUILD="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" npm run build
 
       - name: Capacitor sync
         working-directory: ios-app

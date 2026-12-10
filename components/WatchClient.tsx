@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AddonResult, Stream, Subtitle } from "@/lib/addons/types";
 import { browserWarning, labelSubtitles, pickSubtitle, playKind, quality, setSubPref, sortStreams, type Quality } from "@/lib/streams";
-import { hasNativePlayer, needsVlc, VlcPlayer } from "@/lib/native";
+import { hasNativePlayer, needsVlc, VlcPlayer, vlcPrefs } from "@/lib/native";
+import { getSettings, useSettings } from "@/lib/settings";
 import { readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
 import { watchHref } from "@/lib/mappers";
@@ -17,6 +18,7 @@ interface Props {
   videoId: string;
   name: string;
   poster?: string;
+  seriesPoster?: string;
   label?: string;
   episodeTitle?: string;
   backHref: string;
@@ -24,6 +26,21 @@ interface Props {
 }
 
 type Entry = { stream: Stream; addon: string; key: string };
+
+/** Ide li izvor u VLC player (ovisno o Postavke → Reprodukcija → Player) */
+function goesToVlc(stream: Stream) {
+  if (!hasNativePlayer()) return false;
+  const mode = getSettings().player;
+  return mode === "vlc" || (mode === "auto" && needsVlc(stream));
+}
+
+/** Odakle krenuti: zadnja pozicija (ako je uključeno i epizoda nije pogledana) */
+function resumeTime(videoId: string) {
+  if (getSettings().resume !== "auto") return 0;
+  const e = readProgress()[videoId];
+  if (!e || !e.duration || e.time / e.duration > getSettings().cwWatchedAt / 100) return 0;
+  return e.time;
+}
 const BINGE_KEY = "lotus:binge";
 
 
@@ -36,6 +53,7 @@ export function WatchClient(p: Props) {
   const [nativeEntry, setNativeEntry] = useState<Entry | null>(null);
   const [native, setNative] = useState(false);
   const autoChosen = useRef(false);
+  const [settings] = useSettings();
 
   useEffect(() => setNative(hasNativePlayer()), []);
 
@@ -88,10 +106,11 @@ export function WatchClient(p: Props) {
         url: e.stream.url,
         title: p.name,
         subtitle: [p.label, p.episodeTitle].filter(Boolean).join(" · "),
-        startTime: readProgress()[p.videoId]?.time ?? 0,
+        startTime: resumeTime(p.videoId),
         subtitles: labeled.map(({ url, lang, label }) => ({ url, lang, label })),
         selectedSubtitle: pick ? labeled.indexOf(pick) : undefined,
         nextLabel: p.next?.label,
+        prefs: vlcPrefs(getSettings()),
       });
     },
     [p.type, p.videoId, p.name, p.label, p.episodeTitle, p.next?.label],
@@ -103,7 +122,7 @@ export function WatchClient(p: Props) {
       if (kind === "external") return void window.open(e.stream.externalUrl, "_blank", "noopener");
       if (kind === "torrent") return;
       if (e.stream.behaviorHints?.bingeGroup) sessionStorage.setItem(BINGE_KEY, e.stream.behaviorHints.bingeGroup);
-      if (kind === "direct" && hasNativePlayer() && needsVlc(e.stream)) return void launchNative(e);
+      if (kind === "direct" && goesToVlc(e.stream)) return void launchNative(e);
       setNativeEntry(null);
       setSelected(e);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -118,19 +137,29 @@ export function WatchClient(p: Props) {
     const match = bg && entries.find((e) => e.stream.behaviorHints?.bingeGroup === bg && playKind(e.stream) === "direct");
     if (match) {
       autoChosen.current = true;
-      choose(match);
+      return choose(match);
     }
-  }, [entries, choose]);
+    // automatski odabir najboljeg izvora u željenoj kvaliteti (Postavke → Reprodukcija)
+    const st = getSettings();
+    if (st.autoPickSource && groups !== null) {
+      const direct = entries.filter((e) => playKind(e.stream) === "direct");
+      const best = direct.find((e) => quality(e.stream) === st.preferredQuality) ?? direct[0];
+      if (best) {
+        autoChosen.current = true;
+        choose(best);
+      }
+    }
+  }, [entries, choose, groups]);
 
-  const startAt = useMemo(() => readProgress()[p.videoId]?.time ?? 0, [p.videoId]);
+  const startAt = useMemo(() => resumeTime(p.videoId), [p.videoId]);
 
   const onProgress = useCallback(
     (time: number, duration: number) =>
       saveProgress({
-        videoId: p.videoId, metaId: p.metaId, type: p.type, name: p.name, poster: p.poster,
-        label: p.label, time, duration, updatedAt: Date.now(),
+        videoId: p.videoId, metaId: p.metaId, type: p.type, name: p.name, poster: p.poster, seriesPoster: p.seriesPoster,
+        label: p.label, episodeTitle: p.episodeTitle, next: p.next, time, duration, updatedAt: Date.now(),
       }),
-    [p.videoId, p.metaId, p.type, p.name, p.poster, p.label],
+    [p.videoId, p.metaId, p.type, p.name, p.poster, p.seriesPoster, p.label, p.episodeTitle, p.next],
   );
 
   const onEnded = useCallback(() => {
@@ -153,7 +182,8 @@ export function WatchClient(p: Props) {
     return () => { handles.forEach((h) => h.then((x) => x.remove())); };
   }, []);
 
-  const shown = entries.filter((e) => filter === "all" || quality(e.stream) === filter);
+  const visible = settings.hideUnplayable ? entries.filter((e) => ["direct", "youtube"].includes(playKind(e.stream))) : entries;
+  const shown = visible.filter((e) => filter === "all" || quality(e.stream) === filter);
   const qualities = [...new Set(entries.map((e) => quality(e.stream)))];
   const failed = (groups ?? []).filter((g) => g.error);
 
@@ -190,6 +220,7 @@ export function WatchClient(p: Props) {
           onProgress={onProgress}
           onEnded={onEnded}
           onNativePlay={native && selected.stream.url ? () => launchNative(selected) : undefined}
+          nextLabel={p.next?.label}
         />
       ) : (
         <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-surface ring-1 ring-white/10">
@@ -253,7 +284,7 @@ export function WatchClient(p: Props) {
                       {kind === "external" && " · Otvara se na vanjskoj stranici"}
                       {kind === "youtube" && " · YouTube"}
                     </span>
-                    {native && kind === "direct" && needsVlc(e.stream) ? (
+                    {native && kind === "direct" && goesToVlc(e.stream) ? (
                       <span className="mt-1 block text-[11px] text-green-400">▶ VLC player</span>
                     ) : warn ? (
                       <span className="mt-1 block text-[11px] text-gold">⚠ {warn}</span>

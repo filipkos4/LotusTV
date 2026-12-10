@@ -12,7 +12,7 @@ export interface PosterItem {
 export function PosterCard({ item, wide = false }: { item: PosterItem; wide?: boolean }) {
   return (
     <Link href={item.href} className={`group block shrink-0 snap-start ${wide ? "w-full" : "w-[34vw] max-w-[200px] sm:w-40 md:w-48"}`}>
-      <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-surface-2 shadow-lg shadow-black/40 ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:ring-accent/70">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-surface-2 shadow-lg shadow-black/40 ring-1 ring-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:ring-accent/70">
         {item.poster ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.poster} alt={item.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
@@ -26,8 +26,8 @@ export function PosterCard({ item, wide = false }: { item: PosterItem; wide?: bo
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent opacity-0 transition group-hover:opacity-100" />
       </div>
-      <p className="mt-2 line-clamp-1 text-sm font-semibold">{item.title}</p>
-      <p className="line-clamp-1 text-xs text-muted">{[item.year, item.sub].filter(Boolean).join(" · ")}</p>
+      <p className="mt-2 line-clamp-1 text-[15px] font-bold">{item.title}</p>
+      <p className="line-clamp-1 text-[13px] font-semibold text-muted">{[item.year, item.sub].filter(Boolean).join(" · ")}</p>
     </Link>
   );
 }

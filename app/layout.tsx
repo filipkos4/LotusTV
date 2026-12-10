@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
+import { SettingsApplier } from "@/components/SettingsApplier";
 import { siteConfig } from "@/lib/config";
 
 export const metadata: Metadata = {
@@ -17,8 +18,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="hr">
       <body className="min-h-screen antialiased">
+        <SettingsApplier />
         <Navbar />
-        <main className="pb-24 md:pb-10">{children}</main>
+        <main className="pb-[calc(env(safe-area-inset-bottom)+6.5rem)] md:pb-10">{children}</main>
       </body>
     </html>
   );

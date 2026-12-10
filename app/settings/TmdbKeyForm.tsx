@@ -21,7 +21,7 @@ export function TmdbKeyForm() {
   }
 
   return (
-    <form onSubmit={save} className="mt-4 space-y-2">
+    <form onSubmit={save} className="mt-3 space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="password"

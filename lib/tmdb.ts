@@ -1,4 +1,5 @@
 import { cached, getJson } from "./http";
+import { getSettings } from "./settings";
 
 // TMDB: posteri, opisi, glumci s fotografijama, epizode sa slikama.
 // Ključ: upiše se u aplikaciji (Postavke) ili pri izradi u .env.local kao NEXT_PUBLIC_TMDB_API_KEY.
@@ -123,6 +124,7 @@ export interface Person {
 // ---------- prijevodi: hrvatski → bosanski/srpski → engleski ----------
 const LANG_ORDER = ["hr", "bs", "sr"];
 function translated(t: Translation[] | undefined, field: "overview" | "biography" | "name"): string | undefined {
+  if (getSettings().descLang === "en") return undefined;
   for (const lang of LANG_ORDER) {
     const v = t?.find((x) => x.iso_639_1 === lang)?.data?.[field];
     if (v) return v;
@@ -131,6 +133,9 @@ function translated(t: Translation[] | undefined, field: "overview" | "biography
 }
 
 // ---------- API ----------
+/** Redovi na početnoj (u Postavkama se mogu sakriti) */
+export const HOME_ROW_TITLES = ["Popularno sada", "Nove drame", "Najbolje ocijenjene", "Fantastika i xianxia", "Akcija i wuxia", "Misterij i krimi", "Komedija"];
+
 export const TV_GENRES: Record<number, string> = {
   10759: "Akcija i avantura", 16: "Animacija", 35: "Komedija", 80: "Krimi", 99: "Dokumentarni", 18: "Drama",
   10751: "Obiteljski", 10762: "Dječji", 9648: "Misterij", 10763: "Vijesti", 10764: "Reality", 10765: "Fantastika",

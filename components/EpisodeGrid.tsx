@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { readProgress, type ProgressEntry } from "@/lib/progress";
+import { isWatched, readProgress, type ProgressEntry } from "@/lib/progress";
 
 export interface EpisodeCardData {
   videoId: string;
@@ -24,6 +24,7 @@ export function EpisodeGrid({ episodes }: { episodes: EpisodeCardData[] }) {
       {episodes.map((e) => {
         const p = progress[e.videoId];
         const pct = p?.duration ? Math.min(100, (p.time / p.duration) * 100) : 0;
+        const done = p ? isWatched(p) : false;
         const upcoming = e.airDate && new Date(e.airDate) > new Date();
         return (
           <li key={e.videoId}>
@@ -40,7 +41,10 @@ export function EpisodeGrid({ episodes }: { episodes: EpisodeCardData[] }) {
                 <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/20 p-3 opacity-0 backdrop-blur transition group-hover:opacity-100">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
                 </span>
-                {pct > 0 && (
+                {done && (
+                  <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-black shadow">✓</span>
+                )}
+                {pct > 0 && !done && (
                   <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20"><div className="h-full bg-accent" style={{ width: `${pct}%` }} /></div>
                 )}
               </div>

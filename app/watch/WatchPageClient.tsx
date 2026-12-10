@@ -21,6 +21,7 @@ export function WatchPageClient() {
       videoId={videoId}
       name={info?.name ?? "LotusTV"}
       poster={info?.backdrop}
+      seriesPoster={info?.seriesPoster}
       label={info?.label}
       episodeTitle={info?.episodeTitle}
       backHref={info?.backHref ?? "/"}

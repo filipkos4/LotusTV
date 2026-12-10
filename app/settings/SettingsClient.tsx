@@ -1,0 +1,505 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { AddonManager } from "./AddonManager";
+import { TmdbKeyForm } from "./TmdbKeyForm";
+import { Button, Choice, Group, Row, Segmented, Slider, Swatches, Toggle } from "./ui";
+import { ACCENTS, DEFAULT_SETTINGS, resetSettings, SUB_COLORS, SUB_LANG_CHOICES, useSettings, type Settings } from "@/lib/settings";
+import { clearProgress, isWatched, onProgressChange, readProgress, removeSeries, type ProgressEntry } from "@/lib/progress";
+import { HOME_ROW_TITLES, hasTmdb } from "@/lib/tmdb";
+import { getAddons } from "@/lib/addons/store";
+import { langName } from "@/lib/streams";
+import { hasNativePlayer } from "@/lib/native";
+import { titleHref } from "@/lib/mappers";
+
+type Cat = { id: string; title: string; desc: string; color: string; icon: string };
+const CATS: Cat[] = [
+  { id: "izvori", title: "Izvori i addoni", desc: "TMDB ključ, AIOStreams, OpenSubtitles", color: "#e11d48", icon: "M4 6h16M4 12h16M4 18h10" },
+  { id: "player", title: "Reprodukcija", desc: "Player, nastavak, sljedeća epizoda, kvaliteta", color: "#2563eb", icon: "M8 5v14l11-7z" },
+  { id: "titlovi", title: "Titlovi", desc: "Jezici, veličina, boja, pozadina", color: "#d97706", icon: "M4 6h16v12H4zM7 13h4M13 13h4M7 16h10" },
+  { id: "zvuk", title: "Zvuk", desc: "Mandarinski, kantonski, engleski", color: "#059669", icon: "M5 10v4h3l5 4V6L8 10H5zM16 9a4 4 0 010 6" },
+  { id: "izgled", title: "Izgled i početna", desc: "Boja, opisi, redovi na početnoj", color: "#7c3aed", icon: "M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.5 0-1-.8-1.2-.8-2.2 0-.8.7-1.3 1.5-1.3H17a4 4 0 004-4c0-5-4-9-9-9z" },
+  { id: "povijest", title: "Nastavi gledati", desc: "Kada je epizoda pogledana, povijest", color: "#db2777", icon: "M12 7v5l3 2M21 12a9 9 0 11-9-9" },
+  { id: "podaci", title: "Podaci i kopija", desc: "Izvoz, uvoz, brisanje", color: "#0891b2", icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" },
+  { id: "info", title: "O aplikaciji", desc: "Verzija i stanje", color: "#6b7280", icon: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z" },
+];
+
+const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest"], ["podaci", "info"]];
+
+function Icon({ cat, size = 44, color = false }: { cat: Cat; size?: number; color?: boolean }) {
+  return (
+    <span className="flex shrink-0 items-center justify-center rounded-[14px] bg-[#2a2a2f]" style={{ width: size, height: size, background: color ? cat.color : undefined }}>
+      <svg viewBox="0 0 24 24" className="h-[52%] w-[52%]" fill="none" stroke="white" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+        <path d={cat.icon} />
+      </svg>
+    </span>
+  );
+}
+
+export function SettingsClient() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const c = params.get("c");
+  const cat = CATS.find((x) => x.id === c);
+  const [s, set] = useSettings();
+
+  const go = (id: string | null) => {
+    router.push(id ? `/settings/?c=${id}` : "/settings/");
+    window.scrollTo({ top: 0 });
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)] md:px-8 md:pt-28">
+      <div className="md:grid md:grid-cols-[280px_1fr] md:gap-10">
+        {/* Popis kategorija: na mobitelu samo kad nijedna nije otvorena */}
+        <nav className={cat ? "hidden md:block" : ""}>
+          <h1 className="mb-6 text-[2.6rem] font-black leading-none tracking-tight md:text-4xl">Postavke</h1>
+          <div className="space-y-4">
+            {GROUPS.map((ids) => (
+              <div key={ids[0]} className="overflow-hidden rounded-[1.6rem] bg-[#1a1a1d] ring-1 ring-white/5">
+                {ids.map((id) => CATS.find((x) => x.id === id)!).map((x) => (
+                  <button
+                    key={x.id}
+                    onClick={() => go(x.id)}
+                    className={`group flex w-full items-center gap-4 px-4 py-3.5 text-left active:bg-white/5 ${cat?.id === x.id ? "md:bg-white/10" : "hover:bg-white/5"}`}
+                  >
+                    <Icon cat={x} />
+                    <span className="min-w-0 flex-1 border-b border-white/5 pb-3.5 -mb-3.5 group-last:border-0">
+                      <span className="block text-[17px] font-bold">{x.title}</span>
+                      <span className="block text-[15px] leading-snug text-muted">{x.desc}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </nav>
+
+        <div className={cat ? "" : "hidden md:block"}>
+          {cat && (
+            <button onClick={() => go(null)} className="mb-4 flex items-center gap-1 text-accent-soft md:hidden">
+              <span className="text-2xl leading-none">‹</span> Postavke
+            </button>
+          )}
+          <div className="mb-6 flex items-center gap-3">
+            <Icon cat={cat ?? CATS[1]} size={48} color />
+            <div>
+              <h2 className="text-2xl font-black tracking-tight md:text-3xl">{(cat ?? CATS[1]).title}</h2>
+              <p className="text-sm text-muted">{(cat ?? CATS[1]).desc}</p>
+            </div>
+          </div>
+          <Panel id={cat?.id ?? "player"} s={s} set={set} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type P = { s: Settings; set: (p: Partial<Settings>) => void };
+
+function Panel({ id, s, set }: P & { id: string }) {
+  switch (id) {
+    case "izvori": return <Sources />;
+    case "player": return <Playback s={s} set={set} />;
+    case "titlovi": return <Subtitles s={s} set={set} />;
+    case "zvuk": return <Audio s={s} set={set} />;
+    case "izgled": return <Looks s={s} set={set} />;
+    case "povijest": return <History s={s} set={set} />;
+    case "podaci": return <Data />;
+    default: return <About />;
+  }
+}
+
+// ---------- Izvori ----------
+function Sources() {
+  return (
+    <>
+      <Group title="TMDB" footer="Posteri, opisi, glumci s fotografijama i slike epizoda.">
+        <div className="px-4 pb-3"><TmdbKeyForm /></div>
+      </Group>
+      <h3 className="mb-2 mt-8 px-4 text-xs font-semibold uppercase tracking-wider text-muted">Addoni</h3>
+      <p className="px-4 text-xs leading-relaxed text-muted">
+        Zalijepi URL do <code className="text-fg">manifest.json</code> bilo kojeg Stremio addona. Redoslijed određuje redoslijed izvora.
+      </p>
+      <AddonManager />
+    </>
+  );
+}
+
+// ---------- Reprodukcija ----------
+function Playback({ s, set }: P) {
+  const sec = (v: number) => `${v} s`;
+  return (
+    <>
+      <Group title="Player" footer="VLC player pušta sve: MKV, HEVC, DTS, AC3 i titlove ugrađene u video. Radi samo u iOS aplikaciji.">
+        <Choice
+          value={s.player}
+          onChange={(player) => set({ player })}
+          options={[
+            { value: "vlc", label: "Uvijek VLC player", desc: "Preporučeno. Sve se pušta u VLC playeru preko cijelog zaslona." },
+            { value: "auto", label: "Automatski", desc: "MP4 u ugrađenom playeru, a MKV/DTS u VLC playeru." },
+            { value: "web", label: "Ugrađeni player", desc: "Sustavni player. VLC samo ako izvor ne radi." },
+          ]}
+        />
+      </Group>
+
+      <Group title="Kontrole">
+        <Row label="Preskakanje" desc="Gumbi ← → i dvostruki dodir">
+          <Segmented value={s.seekStep} onChange={(seekStep) => set({ seekStep })} options={[5, 10, 15, 30].map((v) => ({ value: v, label: sec(v) }))} />
+        </Row>
+        <Row label="Brzina reprodukcije" stack>
+          <Segmented value={s.speed} onChange={(speed) => set({ speed })} options={[0.75, 1, 1.25, 1.5, 2].map((v) => ({ value: v, label: `${v}×` }))} />
+        </Row>
+        <Row label="Prikaz slike" desc="Popuni: slika preko cijelog zaslona (rubovi se odrežu)">
+          <Segmented value={s.videoFit} onChange={(videoFit) => set({ videoFit })} options={[{ value: "fit", label: "Prilagodi" }, { value: "fill", label: "Popuni" }]} />
+        </Row>
+      </Group>
+
+      <Group title="Nastavak i epizode">
+        <Row label="Nastavi gdje sam stao">
+          <Toggle checked={s.resume === "auto"} onChange={(v) => set({ resume: v ? "auto" : "start" })} />
+        </Row>
+        <Row label="Automatski pusti sljedeću epizodu">
+          <Toggle checked={s.autoplayNext} onChange={(autoplayNext) => set({ autoplayNext })} />
+        </Row>
+        {s.autoplayNext && (
+          <Row label="Odbrojavanje prije sljedeće" stack>
+            <Segmented value={s.nextCountdown} onChange={(nextCountdown) => set({ nextCountdown })} options={[0, 5, 10, 15, 30].map((v) => ({ value: v, label: v ? sec(v) : "Odmah" }))} />
+          </Row>
+        )}
+      </Group>
+
+      <Group title="Izvori" footer="Automatski odabir pušta najbolji izvor u željenoj kvaliteti čim se epizoda otvori.">
+        <Row label="Automatski odaberi izvor">
+          <Toggle checked={s.autoPickSource} onChange={(autoPickSource) => set({ autoPickSource })} />
+        </Row>
+        <Row label="Željena kvaliteta" stack>
+          <Segmented value={s.preferredQuality} onChange={(preferredQuality) => set({ preferredQuality })} options={(["4K", "1080p", "720p"] as const).map((v) => ({ value: v, label: v }))} />
+        </Row>
+        <Row label="Sakrij izvore koji se ne mogu pustiti" desc="Torrenti bez debrida i vanjske stranice">
+          <Toggle checked={s.hideUnplayable} onChange={(hideUnplayable) => set({ hideUnplayable })} />
+        </Row>
+      </Group>
+
+      <Group title="Mreža (VLC)" footer="Veći međuspremnik: manje zastajkivanja na sporoj mreži, ali sporiji početak i premotavanje.">
+        <Row label="Međuspremnik" stack>
+          <Segmented value={s.networkCache} onChange={(networkCache) => set({ networkCache })} options={[{ value: 1000, label: "1 s" }, { value: 3000, label: "3 s" }, { value: 6000, label: "6 s" }, { value: 10000, label: "10 s" }]} />
+        </Row>
+      </Group>
+    </>
+  );
+}
+
+// ---------- Titlovi ----------
+export function subtitlePreviewStyle(s: Settings): React.CSSProperties {
+  return {
+    color: s.subColor,
+    fontSize: `${(s.subSize / 100) * 1.15}rem`,
+    fontWeight: s.subBold ? 700 : 500,
+    background: s.subBg > 0 ? `rgba(0,0,0,${s.subBg / 100})` : "transparent",
+    textShadow: s.subOutline ? "0 0 3px #000, 0 0 3px #000, 1px 1px 2px #000" : "none",
+    padding: "0.1em 0.4em",
+    borderRadius: 4,
+    lineHeight: 1.35,
+  };
+}
+
+function Subtitles({ s, set }: P) {
+  const move = (i: number, d: number) => {
+    const l = [...s.subLangs];
+    [l[i], l[i + d]] = [l[i + d], l[i]];
+    set({ subLangs: l });
+  };
+  const missing = SUB_LANG_CHOICES.filter((l) => !s.subLangs.includes(l));
+  return (
+    <>
+      {/* Pregled */}
+      <div className="relative mb-7 aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-[#2b1830] via-[#13202e] to-[#0c0c10] ring-1 ring-white/10">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_30%,rgba(255,200,120,.25),transparent_60%)]" />
+        <div className="absolute inset-x-0 bottom-[8%] text-center">
+          <span style={subtitlePreviewStyle(s)}>Ovo je pregled titla – čćžšđ</span>
+        </div>
+      </div>
+
+      <Group title="Automatski">
+        <Row label="Automatski uključi titlove" desc="Prvi jezik s popisa ispod koji postoji, ili zadnji koji si sam odabrao">
+          <Toggle checked={s.subAuto} onChange={(subAuto) => set({ subAuto })} />
+        </Row>
+      </Group>
+
+      <Group title="Redoslijed jezika" footer="Gore je jezik koji se prvi traži. Isti redoslijed vrijedi i u izborniku titlova.">
+        {s.subLangs.map((l, i) => (
+          <div key={l} className="flex items-center gap-2 border-b border-white/5 px-4 py-2.5 last:border-0">
+            <span className="w-6 text-sm tabular-nums text-muted">{i + 1}.</span>
+            <span className="flex-1 font-medium">{langName(l)}</span>
+            <button disabled={i === 0} onClick={() => move(i, -1)} className="rounded-lg px-2.5 py-1 hover:bg-white/10 disabled:opacity-25" aria-label="Gore">↑</button>
+            <button disabled={i === s.subLangs.length - 1} onClick={() => move(i, 1)} className="rounded-lg px-2.5 py-1 hover:bg-white/10 disabled:opacity-25" aria-label="Dolje">↓</button>
+            <button disabled={s.subLangs.length === 1} onClick={() => set({ subLangs: s.subLangs.filter((x) => x !== l) })} className="rounded-lg px-2.5 py-1 text-accent-soft hover:bg-white/10 disabled:opacity-25" aria-label="Ukloni">✕</button>
+          </div>
+        ))}
+        {missing.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 px-4 py-3">
+            {missing.map((l) => (
+              <button key={l} onClick={() => set({ subLangs: [...s.subLangs, l] })} className="rounded-full bg-white/10 px-3 py-1 text-xs hover:bg-white/20">
+                + {langName(l)}
+              </button>
+            ))}
+          </div>
+        )}
+      </Group>
+
+      <Group title="Izgled titla" footer="Vrijedi za VLC player i ugrađeni player.">
+        <Row label="Veličina" stack>
+          <Slider value={s.subSize} min={60} max={200} step={10} onChange={(subSize) => set({ subSize })} format={(v) => `${v} %`} />
+        </Row>
+        <Row label="Boja" stack>
+          <Swatches value={s.subColor} options={SUB_COLORS} onChange={(subColor) => set({ subColor })} />
+        </Row>
+        <Row label="Tamna pozadina" stack>
+          <Slider value={s.subBg} min={0} max={100} step={10} onChange={(subBg) => set({ subBg })} format={(v) => (v ? `${v} %` : "Bez")} />
+        </Row>
+        <Row label="Obrub slova">
+          <Toggle checked={s.subOutline} onChange={(subOutline) => set({ subOutline })} />
+        </Row>
+        <Row label="Podebljano">
+          <Toggle checked={s.subBold} onChange={(subBold) => set({ subBold })} />
+        </Row>
+      </Group>
+    </>
+  );
+}
+
+// ---------- Zvuk ----------
+function Audio({ s, set }: P) {
+  return (
+    <Group title="Željeni zvučni zapis" footer="Ako video ima više zvučnih zapisa, VLC player automatski odabire ovaj. Tijekom gledanja ga možeš promijeniti gumbom „Zvuk”.">
+      <Choice
+        value={s.audioLang}
+        onChange={(audioLang) => set({ audioLang })}
+        options={[
+          { value: "zh", label: "Mandarinski (originalni)" },
+          { value: "yue", label: "Kantonski" },
+          { value: "en", label: "Engleski (sinkronizacija)" },
+          { value: "any", label: "Kako je u datoteci" },
+        ]}
+      />
+    </Group>
+  );
+}
+
+// ---------- Izgled ----------
+function Looks({ s, set }: P) {
+  const toggleRow = (t: string, on: boolean) => set({ hiddenRows: on ? s.hiddenRows.filter((x) => x !== t) : [...s.hiddenRows, t] });
+  return (
+    <>
+      <Group title="Boja naglaska">
+        <div className="px-4 py-4">
+          <Swatches value={s.accent} options={ACCENTS} onChange={(accent) => set({ accent })} />
+        </div>
+      </Group>
+      <Group title="Opisi serija" footer="Ako hrvatski prijevod ne postoji, koristi se bosanski, srpski pa engleski.">
+        <Row label="Jezik opisa">
+          <Segmented value={s.descLang} onChange={(descLang) => set({ descLang })} options={[{ value: "hr", label: "Hrvatski" }, { value: "en", label: "Engleski" }]} />
+        </Row>
+      </Group>
+      <Group title="Početna">
+        <Row label="Automatsko listanje velikih slika">
+          <Toggle checked={s.heroAutoplay} onChange={(heroAutoplay) => set({ heroAutoplay })} />
+        </Row>
+        <Row label="Nastavi gledati">
+          <Toggle checked={s.cwShow} onChange={(cwShow) => set({ cwShow })} />
+        </Row>
+        {HOME_ROW_TITLES.map((t) => (
+          <Row key={t} label={t}>
+            <Toggle checked={!s.hiddenRows.includes(t)} onChange={(on) => toggleRow(t, on)} />
+          </Row>
+        ))}
+      </Group>
+    </>
+  );
+}
+
+// ---------- Nastavi gledati / povijest ----------
+function History({ s, set }: P) {
+  const [all, setAll] = useState<Record<string, ProgressEntry>>({});
+  useEffect(() => {
+    const load = () => setAll(readProgress());
+    load();
+    return onProgressChange(load);
+  }, []);
+  const series = useMemo(() => {
+    const m = new Map<string, { name: string; type: string; metaId: string; poster?: string; eps: ProgressEntry[]; last: number }>();
+    for (const e of Object.values(all)) {
+      const g = m.get(e.metaId) ?? { name: e.name, type: e.type, metaId: e.metaId, poster: e.poster, eps: [], last: 0 };
+      g.eps.push(e);
+      g.last = Math.max(g.last, e.updatedAt);
+      m.set(e.metaId, g);
+    }
+    return [...m.values()].sort((a, b) => b.last - a.last);
+  }, [all]);
+
+  return (
+    <>
+      <Group title="Nastavi gledati">
+        <Row label="Prikaži na početnoj">
+          <Toggle checked={s.cwShow} onChange={(cwShow) => set({ cwShow })} />
+        </Row>
+        <Row label="Prikaži sljedeću epizodu" desc="Kad pogledaš epizodu, umjesto nje se pojavi sljedeća">
+          <Toggle checked={s.cwShowNext} onChange={(cwShowNext) => set({ cwShowNext })} />
+        </Row>
+        <Row label="Epizoda je pogledana nakon" stack>
+          <Slider value={s.cwWatchedAt} min={75} max={99} step={1} onChange={(cwWatchedAt) => set({ cwWatchedAt })} format={(v) => `${v} %`} />
+        </Row>
+        <Row label="Najviše serija u redu" stack>
+          <Segmented value={s.cwMax} onChange={(cwMax) => set({ cwMax })} options={[5, 10, 20, 50].map((v) => ({ value: v, label: String(v) }))} />
+        </Row>
+      </Group>
+
+      <Group title={`Povijest (${series.length})`} footer="Pogledane epizode dobivaju kvačicu na stranici serije.">
+        {series.length === 0 && <p className="px-4 py-4 text-sm text-muted">Još ništa nisi gledao.</p>}
+        {series.map((g) => {
+          const watched = g.eps.filter((e) => isWatched(e)).length;
+          return (
+            <div key={g.metaId} className="flex items-center gap-3 border-b border-white/5 px-4 py-3 last:border-0">
+              {g.poster ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={g.poster} alt="" className="h-10 w-16 shrink-0 rounded-md object-cover" />
+              ) : (
+                <span className="h-10 w-16 shrink-0 rounded-md bg-surface-2" />
+              )}
+              <Link href={titleHref(g.type, g.metaId)} className="min-w-0 flex-1">
+                <p className="truncate font-medium">{g.name}</p>
+                <p className="text-xs text-muted">
+                  {watched} pogledano · {g.eps.length - watched} započeto · {new Date(g.last).toLocaleDateString("hr-HR")}
+                </p>
+              </Link>
+              <button onClick={() => confirm(`Obrisati povijest za „${g.name}”?`) && removeSeries(g.metaId)} className="rounded-lg px-2 py-1 text-accent-soft hover:bg-white/10" aria-label="Obriši">✕</button>
+            </div>
+          );
+        })}
+        {series.length > 0 && <Button danger onClick={() => confirm("Obrisati cijelu povijest gledanja?") && clearProgress()}>Obriši cijelu povijest</Button>}
+      </Group>
+    </>
+  );
+}
+
+// ---------- Podaci ----------
+const exportData = () => {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)!;
+    if (k.startsWith("lotus:")) out[k] = localStorage.getItem(k)!;
+  }
+  return JSON.stringify({ app: "LotusTV", version: 1, date: new Date().toISOString(), data: out }, null, 1);
+};
+
+function Data() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [importing, setImporting] = useState(false);
+
+  async function doExport() {
+    const json = exportData();
+    const file = new File([json], `lotustv-kopija-${new Date().toISOString().slice(0, 10)}.json`, { type: "application/json" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "LotusTV kopija" });
+        return setMsg("✓ Kopija podijeljena");
+      }
+    } catch { /* korisnik odustao */ }
+    try {
+      await navigator.clipboard.writeText(json);
+      setMsg("✓ Kopija je u međuspremniku. Zalijepi je u Bilješke ili Datoteke.");
+    } catch {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      setMsg("✓ Kopija preuzeta");
+    }
+  }
+
+  function doImport(json: string) {
+    try {
+      const parsed = JSON.parse(json);
+      if (parsed?.app !== "LotusTV" || typeof parsed.data !== "object") throw new Error();
+      if (!confirm("Uvesti kopiju? Trenutne postavke, addoni i povijest bit će zamijenjeni.")) return;
+      for (const [k, v] of Object.entries(parsed.data as Record<string, string>)) if (k.startsWith("lotus:")) localStorage.setItem(k, v);
+      location.reload();
+    } catch {
+      setMsg("Ovo nije ispravna LotusTV kopija.");
+    }
+  }
+
+  function wipe(keys: string[] | "all", question: string) {
+    if (!confirm(question)) return;
+    if (keys === "all") Object.keys(localStorage).filter((k) => k.startsWith("lotus:")).forEach((k) => localStorage.removeItem(k));
+    else keys.forEach((k) => localStorage.removeItem(k));
+    location.reload();
+  }
+
+  return (
+    <>
+      <Group title="Sigurnosna kopija" footer="Kopija sadrži postavke, addone (s tvojim ključevima!), TMDB ključ, moju listu i povijest. Ne dijeli je s drugima.">
+        <Button onClick={doExport}>Izvezi kopiju</Button>
+        <Button onClick={() => setImporting((v) => !v)}>Uvezi kopiju…</Button>
+        {importing && (
+          <div className="space-y-2 px-4 pb-4">
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Zalijepi sadržaj kopije…"
+              rows={4}
+              className="w-full rounded-xl border border-white/10 bg-black/30 p-3 font-mono text-xs outline-none focus:border-accent/70"
+            />
+            <div className="flex gap-2">
+              <button onClick={() => doImport(text)} disabled={!text.trim()} className="rounded-full bg-fg px-5 py-2 text-sm font-bold text-bg disabled:opacity-40">Uvezi</button>
+              <label className="cursor-pointer rounded-full bg-white/10 px-5 py-2 text-sm">
+                Iz datoteke
+                <input type="file" accept="application/json,.json,text/plain" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) doImport(await f.text()); }} />
+              </label>
+            </div>
+          </div>
+        )}
+      </Group>
+      {msg && <p className="mt-3 px-4 text-sm text-green-400">{msg}</p>}
+
+      <Group title="Brisanje">
+        <Button onClick={() => { resetSettings(); setMsg("✓ Postavke vraćene na zadano"); }}>Vrati postavke na zadano</Button>
+        <Button onClick={() => wipe(["lotus:subLang", "lotus:binge"], "Zaboraviti zadnji odabrani jezik titla i izvor?")}>Zaboravi zadnji titl i izvor</Button>
+        <Button danger onClick={() => wipe(["lotus:mylist"], "Isprazniti Moju listu?")}>Isprazni Moju listu</Button>
+        <Button danger onClick={() => wipe("all", "Obrisati SVE podatke aplikacije (ključeve, addone, povijest, listu)?")}>Obriši sve podatke</Button>
+      </Group>
+    </>
+  );
+}
+
+// ---------- O aplikaciji ----------
+function About() {
+  const [info, setInfo] = useState<{ native: boolean; tmdb: boolean; addons: number; enabled: number; progress: number; list: number } | null>(null);
+  useEffect(() => {
+    const addons = getAddons();
+    let list = 0;
+    try { list = JSON.parse(localStorage.getItem("lotus:mylist") ?? "[]").length; } catch {}
+    setInfo({ native: hasNativePlayer(), tmdb: hasTmdb(), addons: addons.length, enabled: addons.filter((a) => a.enabled).length, progress: Object.keys(readProgress()).length, list });
+  }, []);
+  const build = process.env.NEXT_PUBLIC_BUILD ?? "lokalna";
+  return (
+    <>
+      <Group>
+        <Row label="LotusTV">{<span className="text-sm text-muted">verzija {build}</span>}</Row>
+        <Row label="Platforma">{<span className="text-sm text-muted">{info?.native ? "iOS aplikacija" : "Preglednik"}</span>}</Row>
+        <Row label="VLC player">{<span className={`text-sm ${info?.native ? "text-green-400" : "text-muted"}`}>{info?.native ? "✓ dostupan" : "samo u iOS aplikaciji"}</span>}</Row>
+        <Row label="TMDB">{<span className={`text-sm ${info?.tmdb ? "text-green-400" : "text-accent-soft"}`}>{info?.tmdb ? "✓ povezan" : "nema ključa"}</span>}</Row>
+        <Row label="Addoni">{<span className="text-sm text-muted">{info?.enabled ?? 0} uključeno od {info?.addons ?? 0}</span>}</Row>
+        <Row label="Povijest">{<span className="text-sm text-muted">{info?.progress ?? 0} epizoda</span>}</Row>
+        <Row label="Moja lista">{<span className="text-sm text-muted">{info?.list ?? 0} naslova</span>}</Row>
+      </Group>
+      <p className="mt-6 px-4 text-xs leading-relaxed text-muted">
+        Sve (ključevi, addoni, povijest) sprema se samo na ovom uređaju. Zadane vrijednosti: {Object.keys(DEFAULT_SETTINGS).length} postavki.
+      </p>
+    </>
+  );
+}
