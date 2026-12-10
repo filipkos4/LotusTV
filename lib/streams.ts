@@ -1,4 +1,4 @@
-import type { Stream } from "./addons/types";
+import type { Stream, Subtitle } from "./addons/types";
 
 export type Quality = "4K" | "1080p" | "720p" | "480p" | "?";
 const ORDER: Quality[] = ["4K", "1080p", "720p", "480p", "?"];
@@ -56,3 +56,32 @@ export const langName = (code: string) => LANGS[code?.toLowerCase()] ?? code;
 
 /** Redoslijed jezika titlova: prvi koji postoji se uključuje automatski */
 export const DEFAULT_SUB_LANGS = ["hrv", "hr", "bos", "bs", "scc", "srp", "sr", "eng", "en"];
+
+const SUB_PREF_KEY = "lotus:subLang";
+export const getSubPref = () => (typeof window !== "undefined" ? localStorage.getItem(SUB_PREF_KEY) : null);
+export const setSubPref = (lang: string | null) => localStorage.setItem(SUB_PREF_KEY, lang ? lang.toLowerCase() : "off");
+
+/** Odaberi titl prema zadnjem jeziku koji si koristio, inače hr → bs → sr → en */
+export function pickSubtitle<T extends Subtitle>(subs: T[]): T | null {
+  const saved = getSubPref();
+  if (saved === "off") return null;
+  const order = saved ? [saved, ...DEFAULT_SUB_LANGS] : DEFAULT_SUB_LANGS;
+  for (const lang of order) {
+    const s = subs.find((x) => x.lang?.toLowerCase() === lang);
+    if (s) return s;
+  }
+  return null;
+}
+
+/** Titlovi poredani po jeziku (hr, bs, sr, en, ostali) s oznakama "Hrvatski #1" */
+export function labelSubtitles<T extends Subtitle>(subs: T[]): (T & { label: string })[] {
+  const prio = (l: string) => { const i = DEFAULT_SUB_LANGS.indexOf(l); return i < 0 ? 99 : i; };
+  const counts: Record<string, number> = {};
+  return [...subs]
+    .sort((a, b) => prio(a.lang?.toLowerCase()) - prio(b.lang?.toLowerCase()) || langName(a.lang).localeCompare(langName(b.lang)))
+    .map((s) => {
+      const k = s.lang?.toLowerCase() ?? "?";
+      counts[k] = (counts[k] ?? 0) + 1;
+      return { ...s, label: `${langName(s.lang)} #${counts[k]}` };
+    });
+}

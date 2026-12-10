@@ -26,7 +26,7 @@ Sve se sprema samo na uređaju.
 | TMDB | Posteri, pozadine, sinopsis (hr ako postoji), glumci s fotografijama, slike epizoda, slične drame |
 | Glumci | Klik na glumca otvara njegovu stranicu sa svim njegovim kineskim dramama (ili svim serijama) |
 | Addoni | Bilo koji Stremio addon: izvori (`stream`), titlovi (`subtitles`), katalozi i podaci (`catalog`, `meta`) |
-| Player | MP4/HLS izravno, a MKV/DTS na iPhoneu u VLC-u ili Infuseu |
+| Player | MP4/HLS u web playeru, a MKV/DTS u ugrađenom VLC playeru (VLCKit) u iOS aplikaciji |
 | Titlovi | Sami se uključuju (hr → bs → sr → en), SRT se pretvara u VTT, podešavaju se pomak i veličina |
 | Binge | Sljedeća epizoda automatski koristi isti izvor (`bingeGroup`) |
 | Nastavi gledati | Pamti gdje si stao (lokalno u pregledniku) |
@@ -38,6 +38,7 @@ Sve se sprema samo na uređaju.
 - [x] Katalog C-drama s TMDB-a, glumci, novo sučelje, Moja lista
 - [x] iPhone: instalacija na početni zaslon, VLC/Infuse
 - [x] Samostalna iOS aplikacija (Capacitor): radi bez servera
+- [x] Ugrađeni VLCKit player: MKV, DTS, ugrađeni titlovi i izbor zvuka
 - [ ] Faza 3: gledanje (player, izvori, „Gdje gledati”)
 - [ ] Faza 4: korisnici (prijava, moja lista, nastavi gledati)
 - [ ] Faza 5: PWA, brzina, objava

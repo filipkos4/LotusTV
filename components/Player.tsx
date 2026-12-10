@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Stream, Subtitle } from "@/lib/addons/types";
-import { DEFAULT_SUB_LANGS, langName } from "@/lib/streams";
+import { DEFAULT_SUB_LANGS, langName, pickSubtitle, setSubPref } from "@/lib/streams";
 import { subtitleBlobUrl } from "@/lib/subtitles";
 
 interface Props {
@@ -12,24 +12,13 @@ interface Props {
   startAt?: number;
   onProgress?: (time: number, duration: number) => void;
   onEnded?: () => void;
+  /** U iOS aplikaciji: otvori isti izvor u nativnom VLC playeru */
+  onNativePlay?: () => void;
 }
 
-const SUB_PREF_KEY = "lotus:subLang";
 const SUB_SIZE_KEY = "lotus:subSize";
 
-/** Odaberi titl prema zadnjem jeziku koji si koristio, inače hr → bs → sr → en */
-function pickDefault(subs: Subtitle[]): Subtitle | null {
-  const saved = typeof window !== "undefined" ? localStorage.getItem(SUB_PREF_KEY) : null;
-  if (saved === "off") return null;
-  const order = saved ? [saved, ...DEFAULT_SUB_LANGS] : DEFAULT_SUB_LANGS;
-  for (const lang of order) {
-    const s = subs.find((x) => x.lang?.toLowerCase() === lang);
-    if (s) return s;
-  }
-  return null;
-}
-
-export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEnded }: Props) {
+export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEnded, onNativePlay }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<HTMLTrackElement>(null);
   const origCues = useRef<{ cue: TextTrackCue; start: number; end: number }[]>([]);
@@ -78,7 +67,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
 
   // Automatski odaberi titl kad stignu (dok korisnik sam ne odabere)
   useEffect(() => {
-    if (!userPicked) setSub(pickDefault(subtitles));
+    if (!userPicked) setSub(pickSubtitle(subtitles));
   }, [subtitles, userPicked]);
 
   // Preuzmi odabrani titl (SRT → VTT) i napravi lokalni URL za <track>
@@ -136,7 +125,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
     setUserPicked(true);
     setSub(s);
     setOffset(0);
-    localStorage.setItem(SUB_PREF_KEY, s ? s.lang.toLowerCase() : "off");
+    setSubPref(s ? s.lang : null);
     setShowSubMenu(false);
   }
 
@@ -149,7 +138,9 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   useEffect(() => setIos(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)), []);
   const enc = url ? encodeURIComponent(url) : "";
   const externalApps = url
-    ? ios
+    ? ios && onNativePlay
+      ? [{ label: "Infuse", href: `infuse://x-callback-url/play?url=${enc}`, download: undefined }]
+      : ios
       ? [
           { label: "VLC", href: `vlc-x-callback://x-callback-url/stream?url=${enc}`, download: undefined },
           { label: "Infuse", href: `infuse://x-callback-url/play?url=${enc}`, download: undefined },
@@ -216,7 +207,10 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
         {error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center">
             <p className="max-w-md">{error}</p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
+              {onNativePlay && (
+                <button onClick={onNativePlay} className="rounded-full bg-fg px-5 py-2 font-bold text-bg">▶ Pusti u VLC playeru</button>
+              )}
               {externalApps.map((a) => (
                 <a key={a.label} href={a.href} download={a.download} className="rounded-full bg-accent px-5 py-2 font-semibold">Otvori u: {a.label}</a>
               ))}
@@ -275,8 +269,11 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
 
         {url && (
           <>
+            {onNativePlay && (
+              <button onClick={onNativePlay} className="ml-auto rounded-md bg-accent px-3 py-1.5 font-semibold">▶ VLC player</button>
+            )}
             {externalApps.map((a, i) => (
-              <a key={a.label} href={a.href} download={a.download} className={`${i === 0 ? "ml-auto" : ""} rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border`}>{a.label}</a>
+              <a key={a.label} href={a.href} download={a.download} className={`${i === 0 && !onNativePlay ? "ml-auto" : ""} rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border`}>{a.label}</a>
             ))}
             <button onClick={() => navigator.clipboard.writeText(url!)} className="rounded-md bg-surface-2 px-3 py-1.5 hover:bg-border">
               Kopiraj link

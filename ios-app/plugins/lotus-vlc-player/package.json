@@ -1,0 +1,14 @@
+{
+  "name": "lotus-vlc-player",
+  "version": "1.0.0",
+  "description": "LotusTV: nativni VLC player (VLCKit) za Capacitor iOS, pušta MKV, DTS i ugrađene titlove",
+  "private": true,
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  }
+}

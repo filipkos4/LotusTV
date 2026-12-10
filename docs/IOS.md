@@ -27,6 +27,8 @@ iPhone sam dohvaća TMDB (posteri, glumci), addone (AIOStreams…) i titlove (Op
    1. Lijevo klikni **App** (plava ikona), zatim **Signing & Capabilities**.
    2. **Team**: odaberi svoj Apple ID (ako ga nema: *Add an Account…*).
    3. Ako javi grešku za Bundle Identifier, promijeni `hr.lotustv.app` u nešto jedinstveno, npr. `hr.tvojeime.lotustv`.
+   4. Prvi build traje duže: Xcode sam preuzima **VLCKit** (oko 100 MB, ugrađeni player za MKV).
+      Ako javi grešku vezanu za pakete: **File → Packages → Reset Package Caches**, pa ponovno ▶.
 4. Spoji iPhone kabelom i odaberi ga gore u traci uređaja, pa pritisni ▶ (**Run**).
 5. Prvi put na iPhoneu: **Postavke → Općenito → VPN i upravljanje uređajem** → tvoj Apple ID → **Vjeruj**.
    Na iOS 16+ uključi i **Postavke → Privatnost i sigurnost → Način za razvojne programere**.
@@ -52,8 +54,15 @@ npm run ios
 Zatim u Xcodeu pritisni ▶.
 
 ## Video formati
-iOS pušta MP4, MOV i HLS (H.264 / HEVC). **MKV** i DTS zvuk ne može. Za takve izvore player nudi gumbe:
-- **VLC** (besplatan) i **Infuse**. Jedan dodir otvara epizodu u toj aplikaciji.
-  Ako aplikacija nije instalirana, otvara se App Store.
+LotusTV ima **ugrađeni VLC player** (VLCKit), pa sve radi unutar aplikacije:
+- **MP4 / HLS / WebM**: pušta se u običnom playeru. Gumb **▶ VLC player** prebacuje istu epizodu u VLC player.
+- **MKV, AVI, DTS, AC3, TrueHD…**: automatski se otvara ugrađeni VLC player (izvor je označen zeleno s „▶ VLC player”).
 
-Savjet: u AIOStreamsu stavi prednost na MP4/WEB-DL izvore, pa će većina epizoda raditi izravno u LotusTV-u.
+U VLC playeru:
+- **Titlovi**: ugrađeni u video i svi iz addona (OpenSubtitles…). Hrvatski se bira automatski. Pomak titla je ±0,5 s.
+- **Audio**: izbor zvučnog zapisa (npr. mandarinski ili kantonski).
+- −10 s / +10 s, dupli dodir lijevo ili desno, i klizač.
+- **Sljedeća epizoda**: kad epizoda završi, sama se pokreće iduća.
+- Napredak se sprema u **Nastavi gledati**.
+
+Infuse (ako ga imaš) i dalje se nudi kao vanjska opcija.
