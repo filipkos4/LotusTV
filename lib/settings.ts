@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { readCached } from "./storeCache";
 
 // Sve postavke aplikacije na jednom mjestu (localStorage, samo na ovom uređaju).
 export interface Settings {
@@ -89,11 +90,7 @@ const EVENT = "lotus:settings";
 
 export function getSettings(): Settings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
-  try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
+  return { ...DEFAULT_SETTINGS, ...readCached<Partial<Settings>>(KEY, () => ({})) };
 }
 
 export function setSettings(patch: Partial<Settings>) {

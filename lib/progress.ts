@@ -1,6 +1,7 @@
 "use client";
 
 import { getSettings } from "./settings";
+import { readCached } from "./storeCache";
 
 // "Nastavi gledati": sprema se lokalno na uređaju (aplikacija je samo za tebe).
 export interface ProgressEntry {
@@ -28,12 +29,7 @@ const KEY = "lotus:progress";
 const EVENT = "lotus:progress";
 
 export function readProgress(): Record<string, ProgressEntry> {
-  if (typeof window === "undefined") return {};
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}");
-  } catch {
-    return {};
-  }
+  return readCached<Record<string, ProgressEntry>>(KEY, () => ({}));
 }
 
 function write(all: Record<string, ProgressEntry>) {

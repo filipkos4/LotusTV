@@ -2,6 +2,7 @@
 
 import { isWatched, readProgress, type ProgressEntry } from "./progress";
 import { readList, toggleList, type ListItem } from "./mylist";
+import { readCached } from "./storeCache";
 
 /**
  * Praćenje serija: status, pogledane epizode i ocjena.
@@ -38,7 +39,7 @@ const KEY = "lotus:track";
 const EVT = "lotus:track";
 
 export function readTracks(): Record<string, Track> {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; }
+  return readCached<Record<string, Track>>(KEY, () => ({}));
 }
 function write(all: Record<string, Track>) {
   localStorage.setItem(KEY, JSON.stringify(all));

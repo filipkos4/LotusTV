@@ -1,10 +1,12 @@
 "use client";
 
+import { readCached } from "./storeCache";
+
 export interface ListItem { id: number; title: string; poster?: string; year?: string; rating?: number; addedAt: number }
 const KEY = "lotus:mylist";
 
 export function readList(): ListItem[] {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; }
+  return readCached<ListItem[]>(KEY, () => []);
 }
 export function inList(id: number) { return readList().some((x) => x.id === id); }
 export function toggleList(item: Omit<ListItem, "addedAt">): boolean {

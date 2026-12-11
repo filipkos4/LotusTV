@@ -119,6 +119,7 @@ export function WatchClient(p: Props) {
       const labeled = labelSubtitles([...(e.stream.subtitles ?? []), ...fromAddons]).slice(0, 40);
       const sp = getSeriesPrefs(p.metaId);
       const pick = pickSubtitle(labeled, sp.subLang);
+      const all = readProgress();
       await VlcPlayer.play({
         url: e.stream.url,
         title: p.name,
@@ -132,7 +133,7 @@ export function WatchClient(p: Props) {
         artwork: p.poster ?? p.seriesPoster,
         systemCompatible: !needsVlc(e.stream),
         episodes: p.episodes?.map((x) => {
-          const pr = readProgress()[x.videoId];
+          const pr = all[x.videoId];
           return { id: x.videoId, label: x.label, title: x.title, still: x.still, watched: pr ? isWatched(pr) : false };
         }),
         currentEpisode: p.videoId,
