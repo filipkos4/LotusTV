@@ -13,6 +13,8 @@ import { isWatched, readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
 import { watchHref } from "@/lib/mappers";
 import { getStreams, getSubtitles, prefetchStreams } from "@/lib/addons/api";
+import { streamInfo, type StreamInfo } from "@/lib/streamInfo";
+import { FadeImg } from "@/components/FadeImg";
 
 interface Props {
   type: string;
@@ -206,144 +208,302 @@ export function WatchClient(p: Props) {
   }, []);
 
   const visible = settings.hideUnplayable ? entries.filter((e) => ["direct", "youtube"].includes(playKind(e.stream))) : entries;
-  const shown = visible.filter((e) => filter === "all" || quality(e.stream) === filter);
-  const qualities = [...new Set(entries.map((e) => quality(e.stream)))];
+  const filtered = visible.filter((e) => filter === "all" || quality(e.stream) === filter);
+  const qualities = (["4K", "1080p", "720p", "480p", "?"] as Quality[]).filter((q) => visible.some((e) => quality(e.stream) === q));
   const failed = (groups ?? []).filter((g) => g.error);
+  const best = useMemo(() => (entries.length ? pickBest(entries, getSeriesPrefs(p.metaId), getSettings().preferredQuality) : null), [entries, p.metaId]);
+  const bestInfo = best ? streamInfo(best.stream) : null;
+  const shown = best && filtered.includes(best) ? [best, ...filtered.filter((e) => e !== best)] : filtered;
+  const searching = groups === null || (wantsAuto && !autoChosen.current && !!best);
+  const epTitle = p.episodeTitle && p.episodeTitle !== p.name ? p.episodeTitle : undefined;
+  const sub = [p.label, epTitle].filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 pt-[calc(env(safe-area-inset-top)+4.5rem)] md:px-10 md:pt-[calc(env(safe-area-inset-top)+2rem)]">
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
-        <Link href={p.backHref} className="text-xl font-black tracking-tight hover:text-accent-soft md:text-3xl">
-          {p.name}
-        </Link>
-        {p.label && <span className="text-muted">{p.label}{p.episodeTitle ? ` · ${p.episodeTitle}` : ""}</span>}
-      </div>
-
-      {nativeEntry && !selected ? (
-        <Stage poster={p.poster} label={p.label} title={p.episodeTitle}>
-          <p className="text-[15px] font-semibold text-fg/75">Reproducira se u VLC playeru</p>
-          <button onClick={() => launchNative(nativeEntry)} className="mt-3 flex items-center gap-2 rounded-full bg-fg px-6 py-3 font-bold text-bg shadow-xl active:scale-95">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>Nastavi gledati
-          </button>
-        </Stage>
-      ) : selected ? (
-        <Player
-          key={selected.key}
-          stream={selected.stream}
-          subtitles={subs}
-          title={`${p.name}${p.label ? ` ${p.label}` : ""}`}
-          startAt={startAt}
-          onProgress={onProgress}
-          onEnded={onEnded}
-          onNativePlay={native && selected.stream.url ? () => launchNative(selected) : undefined}
-          nextLabel={p.next?.label}
-          metaId={p.metaId}
-        />
+    <div className="pb-12">
+      {selected ? (
+        <div className="mx-auto max-w-[1400px] px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] md:px-10 md:pt-[calc(env(safe-area-inset-top)+1.5rem)]">
+          <div className="mb-3 flex items-center gap-3">
+            <Link href={p.backHref} aria-label="Natrag" className="glass-lite flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-90">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+            </Link>
+            <div className="min-w-0">
+              <p className="line-clamp-1 text-[17px] font-extrabold leading-tight">{p.name}</p>
+              {sub.length > 0 && <p className="line-clamp-1 text-[13px] font-semibold text-muted">{sub.join(" · ")}</p>}
+            </div>
+          </div>
+          <Player
+            key={selected.key}
+            stream={selected.stream}
+            subtitles={subs}
+            title={`${p.name}${p.label ? ` ${p.label}` : ""}`}
+            startAt={startAt}
+            onProgress={onProgress}
+            onEnded={onEnded}
+            onNativePlay={native && selected.stream.url ? () => launchNative(selected) : undefined}
+            nextLabel={p.next?.label}
+            metaId={p.metaId}
+          />
+        </div>
       ) : (
-        <Stage poster={p.poster} label={p.label} title={p.episodeTitle}>
-          {(groups === null || (wantsAuto && !autoChosen.current && entries.length > 0)) ? (
-            <span className="relative mb-3 flex h-14 w-14 items-center justify-center">
-              <span className="absolute inset-0 animate-spin rounded-full border-[3px] border-white/15 border-t-accent" />
-              <svg viewBox="0 0 24 24" className="ml-0.5 h-6 w-6" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-            </span>
-          ) : null}
-          <p className="text-[16px] font-bold">
-            {groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore…") : entries.length ? "Odaberi izvor ispod" : "Nema izvora"}
-          </p>
-          {groups === null && <p className="mt-1 text-[13px] text-fg/55">Pitam addone za najbolju kvalitetu</p>}
-        </Stage>
+        <Hero p={p} epTitle={epTitle}>
+          {nativeEntry ? (
+            <>
+              <BigButton onClick={() => launchNative(nativeEntry)}>Nastavi gledati</BigButton>
+              <p className="mt-2.5 text-center text-[13px] font-semibold text-fg/60">Reproducira se u VLC playeru · {summary(streamInfo(nativeEntry.stream))}</p>
+            </>
+          ) : searching ? (
+            <div className="flex h-[52px] items-center justify-center gap-3 rounded-2xl bg-white/10 text-[15px] font-bold backdrop-blur-xl">
+              <span className="h-5 w-5 animate-spin rounded-full border-[2.5px] border-white/20 border-t-white" />
+              {groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore…") : "Pokrećem…"}
+            </div>
+          ) : best && bestInfo ? (
+            <>
+              <BigButton onClick={() => choose(best)}>{readProgress()[p.videoId]?.time ? "Nastavi" : "Pusti"}</BigButton>
+              <p className="mt-2.5 text-center text-[13px] font-semibold text-fg/60">Najbolji izvor · {summary(bestInfo)}</p>
+            </>
+          ) : (
+            <div className="rounded-2xl bg-white/10 px-4 py-3.5 text-center backdrop-blur-xl">
+              <p className="text-[15px] font-bold">Nema izvora za ovu epizodu</p>
+              <Link href="/settings/" className="mt-0.5 inline-block text-[13px] font-semibold text-accent-soft">Provjeri addone ›</Link>
+            </div>
+          )}
+          {p.next && (
+            <Link href={watchHref(p.type, p.metaId, p.next.videoId, true)} onClick={() => tap()} className="mx-auto mt-3 flex w-fit items-center gap-1 text-[14px] font-bold text-fg/75 active:opacity-60">
+              Sljedeća: {p.next.label}
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="m9 6 6 6-6 6" /></svg>
+            </Link>
+          )}
+        </Hero>
       )}
 
-      <section className="mt-8">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-2 text-lg font-semibold">Izvori {groups && <span className="text-muted">({entries.length})</span>}</h2>
-          {qualities.length > 1 &&
-            (["all", ...qualities] as const).map((q) => (
-              <button
-                key={q}
-                onClick={() => setFilter(q)}
-                className={`rounded-full px-3 py-1 text-xs ${filter === q ? "bg-fg text-bg font-semibold" : "bg-surface-2 hover:bg-border"}`}
-              >
-                {q === "all" ? "Sve" : q === "?" ? "Ostalo" : q}
-              </button>
-            ))}
-        </div>
+      <div className="mx-auto max-w-[1400px] space-y-9 px-4 pt-7 md:px-10">
+        {p.episodes && p.episodes.length > 1 && <EpisodeRail p={p} />}
 
-        {groups !== null && entries.length === 0 && (
-          <div className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
-            Nijedan addon nije vratio izvor za ovu epizodu.{" "}
-            <Link href="/settings/" className="text-accent-soft underline">Provjeri addone</Link> (npr. je li AIOStreams instaliran i uključen).
+        <section>
+          <div className="mb-3 flex items-baseline gap-2">
+            <h2 className="text-[22px] font-black tracking-tight">Izvori</h2>
+            {groups && <span className="text-[15px] font-bold text-muted">{visible.length}</span>}
           </div>
-        )}
-
-        <ul className="grid gap-2 md:grid-cols-2">
-          {shown.map((e) => {
-            const kind = playKind(e.stream);
-            const warn = browserWarning(e.stream);
-            const active = selected?.key === e.key || nativeEntry?.key === e.key;
-            return (
-              <li key={e.key}>
+          {qualities.length > 1 && (
+            <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
+              {(["all", ...qualities] as const).map((q) => (
                 <button
-                  onClick={() => choose(e)}
-                  disabled={kind === "torrent"}
-                  className={`flex w-full gap-3 rounded-xl border p-3 text-left transition ${
-                    active ? "border-accent bg-accent/10" : "border-white/5 bg-surface hover:border-white/20"
-                  } disabled:cursor-not-allowed disabled:opacity-50`}
+                  key={q}
+                  onClick={() => { tap(); setFilter(q); }}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-bold transition active:scale-95 ${filter === q ? "bg-fg text-bg" : "bg-white/[.07] text-fg/80"}`}
                 >
-                  <span className="w-14 shrink-0 rounded bg-surface-2 py-1 text-center text-xs font-bold">
-                    {quality(e.stream) === "?" ? "—" : quality(e.stream)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block whitespace-pre-line text-sm font-medium">{e.stream.name ?? e.addon}</span>
-                    {(e.stream.title ?? e.stream.description) && (
-                      <span className="mt-0.5 block whitespace-pre-line text-xs text-muted line-clamp-4">
-                        {e.stream.title ?? e.stream.description}
-                      </span>
-                    )}
-                    <span className="mt-1 block text-[11px] text-muted">
-                      {e.addon}
-                      {kind === "torrent" && " · Torrent bez debrida: u AIOStreamsu uključi debrid servis"}
-                      {kind === "external" && " · Otvara se na vanjskoj stranici"}
-                      {kind === "youtube" && " · YouTube"}
-                    </span>
-                    {native && kind === "direct" && goesToVlc(e.stream) ? (
-                      <span className="mt-1 block text-[11px] text-green-400">▶ VLC player</span>
-                    ) : warn ? (
-                      <span className="mt-1 block text-[11px] text-gold">⚠ {warn}</span>
-                    ) : null}
-                  </span>
+                  {q === "all" ? "Sve" : q === "?" ? "Ostalo" : q}
+                  <span className={`ml-1.5 ${filter === q ? "text-bg/50" : "text-muted"}`}>{q === "all" ? visible.length : visible.filter((e) => quality(e.stream) === q).length}</span>
                 </button>
-              </li>
-            );
-          })}
-        </ul>
+              ))}
+            </div>
+          )}
 
-        {failed.length > 0 && (
-          <p className="mt-4 text-xs text-muted">
-            Nisu odgovorili: {failed.map((f) => `${f.addon} (${f.error})`).join(", ")}
-          </p>
-        )}
-      </section>
+          {groups === null && (
+            <div className="grid gap-2.5 md:grid-cols-2">
+              {[0, 1, 2].map((i) => <div key={i} className="h-[104px] animate-pulse rounded-[1.3rem] bg-white/[.05]" />)}
+            </div>
+          )}
+
+          <ul className="grid gap-2.5 md:grid-cols-2">
+            {shown.map((e) => (
+              <SourceCard
+                key={e.key}
+                e={e}
+                best={best?.key === e.key}
+                active={selected?.key === e.key || nativeEntry?.key === e.key}
+                vlc={native && playKind(e.stream) === "direct" && goesToVlc(e.stream)}
+                onPlay={() => choose(e)}
+              />
+            ))}
+          </ul>
+
+          {failed.length > 0 && (
+            <p className="mt-4 text-[12px] text-muted">Nisu odgovorili: {failed.map((f) => `${f.addon} (${f.error})`).join(", ")}</p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
 
-/** Velika slika epizode s porukom u sredini (dok se traže izvori) */
-function Stage({ poster, label, title, children }: { poster?: string; label?: string; title?: string; children: React.ReactNode }) {
+/** "1080p · WEB-DL · 1.2 GB" */
+function summary(i: StreamInfo) {
+  return [i.quality === "?" ? null : i.quality, i.source, i.size].filter(Boolean).join(" · ") || "izvor";
+}
+
+function BigButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <div className="relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-2xl bg-surface text-center ring-1 ring-white/10 md:rounded-3xl">
-      {poster && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={poster} alt="" className="absolute inset-0 h-full w-full scale-105 object-cover opacity-70 blur-[2px]" />
-      )}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,.45),rgba(0,0,0,.85))]" />
-      <div className="relative flex flex-col items-center px-6">{children}</div>
-      {(label || title) && (
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 text-left md:p-5">
-          {label && <p className="text-[12px] font-bold uppercase tracking-wider text-accent-soft">{label}</p>}
-          {title && <p className="line-clamp-1 text-[15px] font-bold md:text-lg">{title}</p>}
+    <button onClick={() => { tap("medium"); onClick(); }} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-fg text-[17px] font-extrabold text-bg shadow-2xl shadow-black/40 transition active:scale-[0.97]">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+      {children}
+    </button>
+  );
+}
+
+/** Velika slika epizode preko cijele širine, naslov i glavna radnja na dnu */
+function Hero({ p, epTitle, children }: { p: Props; epTitle?: string; children: React.ReactNode }) {
+  const img = p.poster ?? p.seriesPoster;
+  return (
+    <div className="relative">
+      <div className="relative h-[62svh] min-h-[420px] max-h-[720px] w-full overflow-hidden">
+        {img ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={img} alt="" className="animate-kenburns absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-accent/30 to-bg" />
+        )}
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/70 via-35% to-transparent to-75%" />
+      </div>
+      <div className="absolute left-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-10 md:left-10">
+        <Link href={p.backHref} onClick={() => tap()} aria-label="Natrag" className="glass flex h-10 w-10 items-center justify-center rounded-full active:scale-90">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+        </Link>
+      </div>
+      <div className="absolute inset-x-0 bottom-0">
+        <div className="mx-auto w-full max-w-[560px] px-5 text-center">
+          {p.label && <p className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-accent-soft">{p.label}</p>}
+          <h1 className="mt-1 text-balance text-[28px] font-black leading-[1.08] tracking-tight drop-shadow-lg md:text-[40px]">
+            {epTitle ?? p.name}
+          </h1>
+          {epTitle && (
+            <Link href={p.backHref} className="mt-1.5 inline-block text-[15px] font-bold text-fg/70 active:opacity-60">{p.name}</Link>
+          )}
+          <div className="mt-5">{children}</div>
         </div>
-      )}
+      </div>
     </div>
+  );
+}
+
+/** Ostale epizode iste sezone, trenutna označena */
+function EpisodeRail({ p }: { p: Props }) {
+  const [prog, setProg] = useState<Record<string, { pct: number; done: boolean }>>({});
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const all = readProgress();
+    const out: Record<string, { pct: number; done: boolean }> = {};
+    for (const x of p.episodes ?? []) {
+      const e = all[x.videoId];
+      if (e?.duration) out[x.videoId] = { pct: Math.min(100, (e.time / e.duration) * 100), done: isWatched(e) };
+    }
+    setProg(out);
+    const cur = ref.current?.querySelector<HTMLElement>("[data-current]");
+    if (cur && ref.current) ref.current.scrollLeft = cur.offsetLeft - 16;
+  }, [p.episodes]);
+
+  return (
+    <section>
+      <h2 className="mb-3 text-[22px] font-black tracking-tight">Epizode</h2>
+      <div ref={ref} className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto scroll-px-4 px-4 md:-mx-10 md:scroll-px-10 md:px-10">
+        {p.episodes!.map((x) => {
+          const cur = x.videoId === p.videoId;
+          const pr = prog[x.videoId];
+          return (
+            <Link
+              key={x.videoId}
+              href={watchHref(p.type, p.metaId, x.videoId)}
+              data-current={cur ? "" : undefined}
+              onClick={() => tap()}
+              className="w-[46vw] max-w-[240px] shrink-0 snap-start transition active:scale-[0.97] sm:w-56"
+            >
+              <div className={`shimmer relative aspect-video overflow-hidden rounded-2xl ${cur ? "ring-[2.5px] ring-accent" : "ring-1 ring-white/10"}`}>
+                {x.still && <FadeImg src={x.still} alt="" loading="lazy" className={`h-full w-full object-cover ${pr?.done && !cur ? "opacity-60" : ""}`} />}
+                {cur && <span className="absolute left-2 top-2 rounded-lg bg-accent px-2 py-0.5 text-[11px] font-extrabold">Sada</span>}
+                {pr?.done && !cur && (
+                  <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white text-black">
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+                  </span>
+                )}
+                {pr && !pr.done && (
+                  <div className="absolute inset-x-2 bottom-2 h-1 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-accent" style={{ width: `${pr.pct}%` }} /></div>
+                )}
+              </div>
+              <p className={`mt-2 text-[12px] font-extrabold ${cur ? "text-accent-soft" : "text-muted"}`}>{x.label}</p>
+              <p className="line-clamp-1 text-[14px] font-bold">{x.title}</p>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const SUBQ: Record<string, string> = { "4K": "UHD", "1080p": "FHD", "720p": "HD", "480p": "SD", "?": "VIDEO" };
+const QBADGE: Record<string, string> = {
+  "4K": "bg-gradient-to-br from-[#f5d27a] to-[#c9962b] text-black",
+  "1080p": "bg-white text-black",
+  "720p": "bg-white/20 text-fg",
+  "480p": "bg-white/10 text-fg/80",
+  "?": "bg-white/10 text-fg/70",
+};
+
+function Chip({ children, tone }: { children: React.ReactNode; tone?: "green" | "accent" }) {
+  const c = tone === "green" ? "bg-[#30d158]/15 text-[#5be37f]" : tone === "accent" ? "bg-accent/20 text-accent-soft" : "bg-white/[.07] text-fg/75";
+  return <span className={`inline-flex items-center gap-1 rounded-lg px-2 py-[3px] text-[12px] font-bold ${c}`}>{children}</span>;
+}
+
+/** Jedan izvor, čist prikaz umjesto sirovog teksta addona */
+function SourceCard({ e, best, active, vlc, onPlay }: { e: Entry; best: boolean; active: boolean; vlc: boolean; onPlay: () => void }) {
+  const [open, setOpen] = useState(false);
+  const i = useMemo(() => streamInfo(e.stream), [e.stream]);
+  const kind = playKind(e.stream);
+  const warn = !vlc && kind === "direct" ? browserWarning(e.stream) : null;
+  const q = i.quality === "?" ? "—" : i.quality === "1080p" ? "1080" : i.quality === "720p" ? "720" : i.quality === "480p" ? "480" : "4K";
+  const head = [i.source, i.codec, i.hdr].filter(Boolean).join(" · ") || (i.quality === "?" ? "Video" : i.quality);
+  const meta = [i.size, i.duration, i.audio && `${i.audio}${i.channels ? ` ${i.channels}` : ""}`].filter(Boolean);
+  const subs = i.subLangs.slice(0, 2);
+  const disabled = kind === "torrent";
+
+  return (
+    <li>
+      <div className={`relative rounded-[1.3rem] p-3.5 transition ${active ? "bg-accent/15 ring-[1.5px] ring-accent" : "bg-[#141419] ring-1 ring-white/[.06]"} ${disabled ? "opacity-50" : ""}`}>
+        <button onClick={onPlay} disabled={disabled} aria-label={`Pusti ${summary(i)}`} className="absolute inset-0 rounded-[1.3rem] active:bg-white/[.04]" />
+        <div className="pointer-events-none relative flex gap-3">
+          <div className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl ${QBADGE[i.quality]}`}>
+            <span className="text-[15px] font-black leading-none">{q}</span>
+            <span className="mt-0.5 text-[9px] font-extrabold leading-none tracking-wide opacity-60">{SUBQ[i.quality]}</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className="line-clamp-1 text-[16px] font-extrabold">{head}</p>
+              {best && <span className="shrink-0 rounded-md bg-accent px-1.5 py-[1px] text-[10px] font-black uppercase tracking-wide">Najbolje</span>}
+            </div>
+            {meta.length > 0 && <p className="mt-0.5 line-clamp-1 text-[13px] font-semibold text-fg/60">{meta.join(" · ")}</p>}
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {i.service && <Chip tone={i.cached ? "green" : undefined}>{i.cached && "⚡"}{i.service}{i.cached && i.service !== "Usenet" ? " · spremno" : ""}</Chip>}
+              {subs.map((l) => <Chip key={l} tone={l === "Hrvatski" ? "accent" : undefined}>{l} titl</Chip>)}
+              {i.subLangs.length > subs.length && <Chip>+{i.subLangs.length - subs.length} titlova</Chip>}
+              {i.audioLangs.length > 0 && <Chip>{i.audioLangs.length > 2 ? `${i.audioLangs.length} audio jezika` : `${i.audioLangs.join(", ")} zvuk`}</Chip>}
+              {vlc && <Chip>VLC</Chip>}
+              {kind === "youtube" && <Chip>YouTube</Chip>}
+              {kind === "external" && <Chip>Vanjska stranica</Chip>}
+            </div>
+          </div>
+          {!disabled && (
+            <span className={`mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${active || best ? "bg-fg text-bg" : "bg-white/10"}`}>
+              <svg viewBox="0 0 24 24" className="ml-0.5 h-4 w-4" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+          )}
+        </div>
+        <div className="relative mt-2.5 flex items-center gap-2 pl-[60px] text-[12px] font-semibold text-muted">
+          <span className="line-clamp-1 flex-1">
+            {e.addon}{i.group ? ` · ${i.group}` : ""}
+            {disabled && " · torrent bez debrida"}
+          </span>
+          <button onClick={() => { tap(); setOpen((o) => !o); }} className="flex shrink-0 items-center gap-0.5 rounded-full px-1 py-0.5 text-fg/60 active:opacity-60">
+            Detalji
+            <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        </div>
+        {warn && <p className="relative mt-1.5 pl-[60px] text-[12px] font-semibold text-gold">{warn}</p>}
+        {open && (
+          <pre className="relative mt-2.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-black/40 p-3 font-sans text-[12px] leading-relaxed text-fg/70">
+            {i.raw}{i.filename ? `\n\n${i.filename}` : ""}
+          </pre>
+        )}
+      </div>
+    </li>
   );
 }
