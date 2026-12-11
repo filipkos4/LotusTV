@@ -112,6 +112,7 @@ export function SettingsClient() {
 /** Kartica profila na vrhu (kao Apple ID u iOS postavkama) */
 function ProfileCard() {
   const [st, setSt] = useState({ series: 0, eps: 0, hours: 0 });
+  const [sync, setSync] = useState(false);
   useEffect(() => {
     const f = () => {
       const all = Object.values(readProgress());
@@ -119,18 +120,22 @@ function ProfileCard() {
       setSt({ series: new Set(all.map((e) => e.metaId)).size, eps: done.length, hours: Math.round(all.reduce((a, e) => a + Math.min(e.time, e.duration || e.time), 0) / 3600) });
     };
     f();
-    return onProgressChange(f);
+    const s = () => setSync(syncState().connected);
+    s();
+    const off = onSyncChange(s);
+    const off2 = onProgressChange(f);
+    return () => { off(); off2(); };
   }, []);
   return (
-    <div className="relative overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] p-4 ring-1 ring-white/[.06]">
+    <Link href="/stats/" className="group relative block overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] p-4 ring-1 ring-white/[.06] transition active:scale-[0.99]">
       <div aria-hidden className="absolute -right-10 -top-16 h-40 w-40 rounded-full bg-accent/25 blur-3xl" />
       <div className="relative flex items-center gap-3.5">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#5a0f26] to-[#16060c] ring-1 ring-white/15">
           <LotusIcon className="h-8 w-8" />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-[19px] font-bold leading-tight">LotusTV</p>
-          <p className="text-[13px] text-fg/50">Samo na ovom uređaju</p>
+          <p className="text-[13px] text-fg/50">{sync ? "Sinkronizirano s GitHubom" : "Samo na ovom uređaju"}</p>
         </div>
       </div>
       <div className="relative mt-4 grid grid-cols-3 divide-x divide-white/[.08] rounded-xl bg-black/25 py-2.5 text-center">
@@ -138,7 +143,12 @@ function ProfileCard() {
           <div key={l}><p className="text-lg font-black tabular-nums">{v}</p><p className="text-[11px] font-semibold uppercase tracking-wide text-fg/45">{l}</p></div>
         ))}
       </div>
-    </div>
+      <div className="relative mt-3 flex items-center gap-2 border-t border-white/[.07] pt-3 text-[15px] font-semibold">
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] text-accent-soft" fill="currentColor"><path d="M4 20h3V11H4v9Zm6.5 0h3V4h-3v16ZM17 20h3v-6h-3v6Z" /></svg>
+        <span className="flex-1">Statistika i godišnji pregled</span>
+        <svg viewBox="0 0 24 24" className="h-4 w-4 text-fg/30" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+      </div>
+    </Link>
   );
 }
 

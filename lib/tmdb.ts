@@ -1,4 +1,4 @@
-import { cached, getJson } from "./http";
+import { cached, getJson, persistCached } from "./http";
 import { getSettings } from "./settings";
 
 // TMDB: posteri, opisi, glumci s fotografijama, epizode sa slikama.
@@ -21,7 +21,7 @@ export const hasTmdb = () => Boolean(tmdbKey());
 export type ImgSize = "w92" | "w185" | "w300" | "w342" | "w500" | "w780" | "w1280" | "original" | "h632";
 export const img = (path: string | null | undefined, size: ImgSize = "w342") => (path ? `${IMG}/${size}${path}` : undefined);
 
-async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}, ttlSec = 21600): Promise<T> {
+async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}, ttlSec = 21600, persist = true): Promise<T> {
   const key = tmdbKey();
   if (!key) throw new Error("TMDB ključ nije postavljen");
   const url = new URL(BASE + path);
@@ -29,12 +29,17 @@ async function tmdb<T>(path: string, params: Record<string, string | number | un
   const bearer = key.startsWith("eyJ");
   if (!bearer) url.searchParams.set("api_key", key);
   const u = url.toString();
-  return cached(u, ttlSec * 1000, () => getJson<T>(u, bearer ? { Authorization: `Bearer ${key}` } : {}));
+  const load = () => getJson<T>(u, bearer ? { Authorization: `Bearer ${key}` } : {});
+  if (!persist) return cached(u, ttlSec * 1000, load);
+  // ključ za spremanje bez API ključa (da se ne sprema uz svaki zapis)
+  const store = new URL(u);
+  store.searchParams.delete("api_key");
+  return persistCached(`tmdb:${store.pathname}${store.search}`, ttlSec * 1000, load);
 }
 
 /** Provjera ključa (za Postavke) */
 export async function testTmdb(): Promise<boolean> {
-  try { await tmdb("/configuration", {}, 1); return true; } catch { return false; }
+  try { await tmdb("/configuration", {}, 1, false); return true; } catch { return false; }
 }
 
 // ---------- tipovi (samo polja koja koristimo) ----------
@@ -214,13 +219,13 @@ export async function findByImdb(imdbId: string): Promise<number | null> {
 }
 
 export async function searchTv(query: string) {
-  const r = await tmdb<{ results: TvListItem[] }>("/search/tv", { query, language: "en-US" }, 3600);
+  const r = await tmdb<{ results: TvListItem[] }>("/search/tv", { query, language: "en-US" }, 3600, false);
   // kineske serije prve
   return r.results.sort((a, b) => Number(b.origin_country?.includes("CN") ?? 0) - Number(a.origin_country?.includes("CN") ?? 0));
 }
 
 export async function searchPeople(query: string) {
   const r = await tmdb<{ results: { id: number; name: string; profile_path?: string | null; known_for_department?: string; popularity?: number }[] }>(
-    "/search/person", { query, language: "en-US" }, 3600);
+    "/search/person", { query, language: "en-US" }, 3600, false);
   return r.results.filter((p) => p.known_for_department === "Acting" || p.profile_path);
 }

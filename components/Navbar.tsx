@@ -14,7 +14,7 @@ const NAV = [
   { href: "/settings", label: "Profil", symbol: "person.crop.circle", activeSymbol: "person.crop.circle.fill", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0" },
 ];
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/settings" && path.startsWith("/stats")));
 // rute s kosom crtom na kraju (statični izvoz)
 const to = (href: string) => (href === "/" ? "/" : href + "/");
 

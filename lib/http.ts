@@ -1,5 +1,6 @@
 // Mrežni sloj: radi u pregledniku i u iOS aplikaciji (tamo Capacitor šalje zahtjeve nativno, bez CORS ograničenja).
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { idbGet, idbPrune, idbSet } from "./idb";
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -36,6 +37,50 @@ const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 /** Isprazni predmemoriju (povuci za osvježavanje) */
 export function clearCache() {
   cache.clear();
+  forcedAt = Date.now();
+}
+
+/** Nakon "povuci za osvježavanje" spremljeni podaci služe samo ako mreža ne radi */
+let forcedAt = 0;
+let pruned = false;
+const MAX_AGE = 14 * 864e5;
+
+/**
+ * Kao `cached`, ali odgovor se sprema i na uređaj (IndexedDB):
+ * - svjež zapis: odmah, bez mreže
+ * - stari zapis: odmah se prikaže stari, a u pozadini se dohvati novi (za idući put)
+ * - nema mreže: koristi se zadnji spremljeni odgovor
+ */
+export function persistCached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value as Promise<T>;
+  if (!pruned) { pruned = true; setTimeout(() => idbPrune(MAX_AGE), 5000); }
+
+  const fetchAndStore = () =>
+    fn().then((v) => {
+      idbSet(key, { at: Date.now(), v });
+      return v;
+    });
+
+  const value = (async () => {
+    const stored = await idbGet<T>(key).catch(() => undefined);
+    if (stored && stored.at > forcedAt) {
+      if (Date.now() - stored.at < ttlMs) return stored.v;
+      // stari zapis: vrati ga odmah, osvježi u pozadini
+      fetchAndStore()
+        .then((v) => cache.set(key, { at: Date.now(), value: Promise.resolve(v) }))
+        .catch(() => {});
+      return stored.v;
+    }
+    try {
+      return await fetchAndStore();
+    } catch (e) {
+      if (stored) return stored.v;
+      throw e;
+    }
+  })().catch((e) => { cache.delete(key); throw e; });
+  cache.set(key, { at: Date.now(), value });
+  return value;
 }
 
 export function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {

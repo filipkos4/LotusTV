@@ -112,3 +112,8 @@ Profil → Sinkronizacija. Upiši GitHub token (fine-grained s dozvolom „Gists
 - „Nastavljeno od … · Ispočetka” pri nastavku epizode.
 - Odjavna špica: ako je njen početak poznat (MKV poglavlje ili ⋯ → „Odjavna špica počinje ovdje”), sljedeća kreće sama uz odbrojavanje; „Gledaj špicu” to prekida. Postavka: Reprodukcija → Preskoči odjavnu špicu.
 - Tipkovnica: razmak pauza, ←/→ premotavanje, ↑/↓ glasnoća, Esc zatvori, F popuni, N sljedeća, I preskoči uvod, E epizode.
+
+## Statistika i rad bez interneta
+
+- **Profil → Statistika i godišnji pregled**: sati, epizode, serije, najduži niz dana, gledanje po mjesecima i danima u tjednu, najgledanije serije, omiljeni žanrovi i glumci (iz TMDB-a). Računa se iz povijesti gledanja na uređaju (i sa sinkroniziranih uređaja).
+- Odgovori TMDB-a spremaju se na uređaj (IndexedDB, do 14 dana). Aplikacija se otvara odmah s podacima od prošli put i osvježava ih u pozadini; bez interneta i dalje prikazuje sve što je već bilo učitano. „Povuci za osvježavanje” na početnoj uvijek traži nove podatke.
