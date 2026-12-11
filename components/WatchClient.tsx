@@ -249,7 +249,7 @@ export function WatchClient(p: Props) {
           {nativeEntry ? (
             <>
               <BigButton onClick={() => launchNative(nativeEntry)}>Nastavi gledati</BigButton>
-              <p className="mt-2.5 text-center text-[13px] font-semibold text-fg/60">Reproducira se u VLC playeru · {summary(streamInfo(nativeEntry.stream))}</p>
+              <Meta parts={["Reproducira se u VLC-u", ...summaryParts(streamInfo(nativeEntry.stream))]} />
             </>
           ) : searching ? (
             <div className="flex h-[52px] items-center justify-center gap-3 rounded-2xl bg-white/10 text-[15px] font-bold backdrop-blur-xl">
@@ -259,7 +259,7 @@ export function WatchClient(p: Props) {
           ) : best && bestInfo ? (
             <>
               <BigButton onClick={() => choose(best)}>{readProgress()[p.videoId]?.time ? "Nastavi" : "Pusti"}</BigButton>
-              <p className="mt-2.5 text-center text-[13px] font-semibold text-fg/60">Najbolji izvor · {summary(bestInfo)}</p>
+              <Meta parts={["Najbolji izvor", ...summaryParts(bestInfo)]} />
             </>
           ) : (
             <div className="rounded-2xl bg-white/10 px-4 py-3.5 text-center backdrop-blur-xl">
@@ -328,6 +328,21 @@ export function WatchClient(p: Props) {
 }
 
 /** "1080p · WEB-DL · 1.2 GB" */
+function summaryParts(i: StreamInfo) {
+  return [i.quality === "?" ? null : i.quality, i.source, i.size].filter(Boolean) as string[];
+}
+
+/** Red sitnog teksta: dijelovi se ne lome u sredini (npr. "WEB-DL") */
+function Meta({ parts }: { parts: string[] }) {
+  return (
+    <p className="mt-2.5 text-center text-[13px] font-semibold leading-relaxed text-fg/60">
+      {parts.map((x, i) => (
+        <span key={i} className="whitespace-nowrap">{i > 0 && <span className="px-1 text-fg/35">·</span>}{x}</span>
+      ))}
+    </p>
+  );
+}
+
 function summary(i: StreamInfo) {
   return [i.quality === "?" ? null : i.quality, i.source, i.size].filter(Boolean).join(" · ") || "izvor";
 }
@@ -379,6 +394,7 @@ function Hero({ p, epTitle, children }: { p: Props; epTitle?: string; children: 
 
 /** Ostale epizode iste sezone, trenutna označena */
 function EpisodeRail({ p }: { p: Props }) {
+  const fallback = p.poster ?? p.seriesPoster;
   const [prog, setProg] = useState<Record<string, { pct: number; done: boolean }>>({});
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -409,19 +425,30 @@ function EpisodeRail({ p }: { p: Props }) {
               className="w-[46vw] max-w-[240px] shrink-0 snap-start transition active:scale-[0.97] sm:w-56"
             >
               <div className={`shimmer relative aspect-video overflow-hidden rounded-2xl ${cur ? "ring-[2.5px] ring-accent" : "ring-1 ring-white/10"}`}>
-                {x.still && <FadeImg src={x.still} alt="" loading="lazy" className={`h-full w-full object-cover ${pr?.done && !cur ? "opacity-60" : ""}`} />}
+                {x.still ? (
+                  <FadeImg src={x.still} alt="" loading="lazy" className={`h-full w-full object-cover ${pr?.done && !cur ? "opacity-60" : ""}`} />
+                ) : (
+                  // TMDB često nema slike epizoda: zamućena slika serije i veliki broj epizode
+                  <>
+                    {fallback && <FadeImg src={fallback} alt="" loading="lazy" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-[6px]" />}
+                    <span className="absolute inset-0 bg-gradient-to-br from-white/[.06] to-black/40" />
+                    <span className={`absolute inset-0 flex items-center justify-center text-[44px] font-black tabular-nums tracking-tight ${pr?.done && !cur ? "text-fg/35" : "text-fg/90"}`}>
+                      {x.label.split("E").pop()}
+                    </span>
+                  </>
+                )}
                 {cur && <span className="absolute left-2 top-2 rounded-lg bg-accent px-2 py-0.5 text-[11px] font-extrabold">Sada</span>}
                 {pr?.done && !cur && (
                   <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white text-black">
                     <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
                   </span>
                 )}
-                {pr && !pr.done && (
+                {pr && !pr.done && pr.pct >= 3 && (
                   <div className="absolute inset-x-2 bottom-2 h-1 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-accent" style={{ width: `${pr.pct}%` }} /></div>
                 )}
               </div>
               <p className={`mt-2 text-[12px] font-extrabold ${cur ? "text-accent-soft" : "text-muted"}`}>{x.label}</p>
-              <p className="line-clamp-1 text-[14px] font-bold">{x.title}</p>
+              {!/^Epizoda \d+$/.test(x.title) && <p className="line-clamp-1 text-[14px] font-bold">{x.title}</p>}
             </Link>
           );
         })}
