@@ -15,6 +15,7 @@ import { langName } from "@/lib/streams";
 import { hasNativePlayer } from "@/lib/native";
 import { dramaHref, titleHref, watchHref } from "@/lib/mappers";
 import { library, markMdlSynced } from "@/lib/tracking";
+import { connectSync, disconnectSync, onSyncChange, syncNow, syncState, type SyncState } from "@/lib/sync";
 import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
 
 type Cat = { id: string; title: string; desc: string; color: string; icon: string };
@@ -27,11 +28,12 @@ const CATS: Cat[] = [
   { id: "izgled", title: "Izgled i početna", desc: "Boja, opisi, redovi na početnoj", color: "#7c3aed", icon: "M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.5 0-1-.8-1.2-.8-2.2 0-.8.7-1.3 1.5-1.3H17a4 4 0 004-4c0-5-4-9-9-9z" },
   { id: "povijest", title: "Nastavi gledati", desc: "Kada je epizoda pogledana, povijest", color: "#db2777", icon: "M12 7v5l3 2M21 12a9 9 0 11-9-9" },
   { id: "mdl", title: "MyDramaList", desc: "Praćenje, status, ocjene", color: "#1e5aa8", icon: "M4 5h16v14H4zM8 9v6M8 9l2 3 2-3v6M16 9v6" },
+  { id: "sync", title: "Sinkronizacija", desc: "iPhone, iPad i Mac: ista povijest i lista", color: "#0a84ff", icon: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" },
   { id: "podaci", title: "Podaci i kopija", desc: "Izvoz, uvoz, brisanje", color: "#0891b2", icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" },
   { id: "info", title: "O aplikaciji", desc: "Verzija i stanje", color: "#6b7280", icon: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z" },
 ];
 
-const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "mdl", "obavijesti"], ["podaci", "info"]];
+const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "mdl", "obavijesti"], ["sync", "podaci", "info"]];
 
 function Icon({ cat, size = 44, color = false }: { cat: Cat; size?: number; color?: boolean }) {
   return (
@@ -153,6 +155,7 @@ function Panel({ id, s, set }: P & { id: string }) {
     case "podaci": return <Data />;
     case "obavijesti": return <Notifications s={s} set={set} />;
     case "mdl": return <Mdl s={s} set={set} />;
+    case "sync": return <Sync />;
     default: return <About />;
   }
 }
@@ -516,12 +519,74 @@ function Notifications({ s, set }: P) {
   );
 }
 
+// ---------- Sinkronizacija ----------
+function Sync() {
+  const [st, setSt] = useState<SyncState>({ connected: false, busy: false });
+  const [token, setToken] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  useEffect(() => {
+    const f = () => setSt(syncState());
+    f();
+    return onSyncChange(f);
+  }, []);
+  const connect = async () => {
+    setWorking(true); setMsg(null);
+    try { await connectSync(token); setToken(""); setMsg("Spojeno. Isti token upiši na ostalim uređajima."); }
+    catch (e) { setMsg((e as Error).message); }
+    finally { setWorking(false); }
+  };
+  const ago = (t?: number) => {
+    if (!t) return "još nije";
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? "upravo sada" : m < 60 ? `prije ${m} min` : new Date(t).toLocaleString("hr-HR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  };
+
+  return (
+    <>
+      {st.connected ? (
+        <Group title="Stanje" footer="Sinkronizira se samo: Nastavi gledati, Moja lista, statusi i ocjene, i postavke po seriji (titl, uvod, odjavna špica). TMDB ključ i addoni (debrid) se NE šalju.">
+          <Row label={st.busy ? "Sinkroniziram…" : st.error ? "Greška" : "Spojeno"} desc={st.error ?? `Zadnja sinkronizacija: ${ago(st.at)}`}>
+            <span className={`block h-3 w-3 rounded-full ${st.busy ? "animate-pulse bg-sky-400" : st.error ? "bg-red-500" : "bg-[#34c759]"}`} />
+          </Row>
+          <Button onClick={() => { void syncNow(); }}>Sinkroniziraj sada</Button>
+          <Button danger onClick={() => { if (confirm("Odspojiti ovaj uređaj? Podaci na uređaju ostaju.")) disconnectSync(); }}>Odspoji ovaj uređaj</Button>
+        </Group>
+      ) : (
+        <>
+          <Group title="Kako radi" footer="Podaci se spremaju u tajni (secret) Gist na tvom GitHub računu: nije javno izlistan i ne pojavljuje se na profilu. Token ostaje samo na ovom uređaju.">
+            <Row label="1. Napravi token" desc="GitHub → Settings → Developer settings → Fine-grained token, dozvola „Gists: Read and write”. (Ili classic token s ovlasti „gist”.)" stack>
+              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer" className="inline-block rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">Otvori GitHub ↗</a>
+            </Row>
+            <Row label="2. Upiši token" desc="Isti token upiši na iPhoneu, iPadu i Macu." stack>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={token}
+                  onChange={(e) => setToken(e.target.value)}
+                  placeholder="github_pat_… ili ghp_…"
+                  autoComplete="off"
+                  className="min-w-0 flex-1 rounded-xl bg-black/40 px-3 py-2.5 text-[15px] outline-none ring-1 ring-white/10 focus:ring-accent"
+                />
+                <button disabled={!token.trim() || working} onClick={connect} className="rounded-xl bg-fg px-4 font-bold text-bg disabled:opacity-40">
+                  {working ? "…" : "Spoji"}
+                </button>
+              </div>
+            </Row>
+          </Group>
+        </>
+      )}
+      {msg && <p className="mt-3 px-4 text-sm text-fg/70">{msg}</p>}
+    </>
+  );
+}
+
 // ---------- Podaci ----------
 const exportData = () => {
   const out: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)!;
-    if (k.startsWith("lotus:")) out[k] = localStorage.getItem(k)!;
+    if (k.startsWith("lotus:") && k !== "lotus:syncBase") out[k] = localStorage.getItem(k)!;
   }
   return JSON.stringify({ app: "LotusTV", version: 1, date: new Date().toISOString(), data: out }, null, 1);
 };

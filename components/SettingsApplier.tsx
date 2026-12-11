@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ACCENTS, useSettings } from "@/lib/settings";
 import { checkNewEpisodes, onNotificationTap } from "@/lib/notify";
+import { startAutoSync } from "@/lib/sync";
 
 /** Primjenjuje postavke izgleda i pokreće provjeru novih epizoda */
 export function SettingsApplier() {
@@ -27,5 +28,7 @@ export function SettingsApplier() {
   }, [notifyNew]);
 
   useEffect(() => onNotificationTap((href) => router.push(href)), [router]);
+  // sinkronizacija između uređaja (ako je spojena)
+  useEffect(() => startAutoSync(), []);
   return null;
 }

@@ -123,9 +123,11 @@ export function WatchClient(p: Props) {
         nextLabel: p.next?.label,
         prefs: vlcPrefs(getSettings()),
         series: { introStart: sp.introStart, introEnd: sp.introEnd, subDelayMs: sp.subDelayMs, audioName: sp.audioName, outroFromEnd: sp.outroFromEnd },
+        artwork: p.poster ?? p.seriesPoster,
+        systemCompatible: !needsVlc(e.stream),
       });
     },
-    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label],
+    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label, p.poster, p.seriesPoster],
   );
 
   const choose = useCallback(

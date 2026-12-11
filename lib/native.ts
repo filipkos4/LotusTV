@@ -17,6 +17,10 @@ export interface VlcPlayOptions {
   nextLabel?: string;
   prefs?: VlcPrefs;
   series?: { introStart?: number; introEnd?: number; subDelayMs?: number; audioName?: string; outroFromEnd?: number };
+  /** slika za zaključani ekran i Kontrolni centar */
+  artwork?: string;
+  /** MP4/HLS: VLC nudi gumb za sliku u slici (prebacuje na sistemski player) */
+  systemCompatible?: boolean;
 }
 /** Postavke za VLC player (iz Postavki aplikacije) */
 export interface VlcPrefs {

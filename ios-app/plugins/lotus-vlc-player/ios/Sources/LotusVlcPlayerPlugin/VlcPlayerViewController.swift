@@ -1,4 +1,7 @@
 import UIKit
+import AVFoundation
+import AVKit
+import MediaPlayer
 import VLCKitSPM
 
 struct VlcSubtitle {
@@ -46,6 +49,10 @@ struct VlcPlayerConfig {
     let nextLabel: String?
     let prefs: VlcPrefs
     let series: VlcSeries
+    /// slika za zaključani ekran (plakat / kadar epizode)
+    var artwork: URL?
+    /// izvor je MP4/HLS: može se prebaciti u sistemski player (slika u slici, AirPlay)
+    var systemCompatible = false
 }
 
 /// Pogled koji propušta dodire kroz prazna mjesta (da dodir na video uvijek stigne do gesta)
@@ -73,6 +80,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     var onSubtitleChosen: ((String?) -> Void)?
     /// pamćenje po seriji: ključevi subDelayMs, audioName, introStart, introEnd (-1 = zaboravi)
     var onSeries: (([String: Any]) -> Void)?
+    /// prebaci na sistemski player (PiP) od zadanog trenutka
+    var onSystemPlayer: ((Double) -> Void)?
 
     private let config: VlcPlayerConfig
     private var prefs: VlcPrefs
@@ -88,6 +97,11 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let lockButton = UIButton(type: .system)
+    private let pipButton = UIButton(type: .system)
+    private var remoteTargets: [(MPRemoteCommand, Any)] = []
+    private var artworkItem: MPMediaItemArtwork?
+    private var lifecycleObservers: [NSObjectProtocol] = []
+    private var savedVideoTrack: Int32?
     private let fitButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
     private let playButton = UIButton(type: .system)
@@ -160,6 +174,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         unlockTimer?.invalidate()
         countdownTimer?.invalidate()
         slaveTimer?.invalidate()
+        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
         for f in tempFiles { try? FileManager.default.removeItem(at: f) }
     }
 
@@ -202,6 +217,91 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         spinner.startAnimating()
         setControls(visible: true)
         haptic.prepare()
+        setupNowPlaying()
+        observeLifecycle()
+    }
+
+    // MARK: Zaključani ekran, Kontrolni centar i pozadina
+
+    private func setupNowPlaying() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let c = MPRemoteCommandCenter.shared()
+        func add(_ cmd: MPRemoteCommand, _ handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) {
+            cmd.isEnabled = true
+            remoteTargets.append((cmd, cmd.addTarget(handler: handler)))
+        }
+        add(c.playCommand) { [weak self] _ in self?.player.play(); return .success }
+        add(c.pauseCommand) { [weak self] _ in self?.player.pause(); return .success }
+        add(c.togglePlayPauseCommand) { [weak self] _ in
+            guard let s = self else { return .commandFailed }
+            if s.player.isPlaying { s.player.pause() } else { s.player.play() }
+            return .success
+        }
+        let step = NSNumber(value: prefs.seekStep)
+        c.skipForwardCommand.preferredIntervals = [step]
+        c.skipBackwardCommand.preferredIntervals = [step]
+        add(c.skipForwardCommand) { [weak self] _ in
+            guard let s = self else { return .commandFailed }
+            s.player.jumpForward(Int32(s.prefs.seekStep)); s.updateNowPlaying(); return .success
+        }
+        add(c.skipBackwardCommand) { [weak self] _ in
+            guard let s = self else { return .commandFailed }
+            s.player.jumpBackward(Int32(s.prefs.seekStep)); s.updateNowPlaying(); return .success
+        }
+        add(c.changePlaybackPositionCommand) { [weak self] e in
+            guard let s = self, let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            s.jump(to: e.positionTime); s.updateNowPlaying(); return .success
+        }
+        if config.nextLabel != nil {
+            add(c.nextTrackCommand) { [weak self] _ in self?.nextTapped(); return .success }
+        }
+        updateNowPlaying()
+        if let u = config.artwork {
+            URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
+                guard let data = data, let img = UIImage(data: data) else { return }
+                DispatchQueue.main.async {
+                    self?.artworkItem = MPMediaItemArtwork(boundsSize: img.size) { _ in img }
+                    self?.updateNowPlaying()
+                }
+            }.resume()
+        }
+    }
+
+    private func updateNowPlaying() {
+        guard !finished else { return }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: config.subtitle.isEmpty ? config.title : config.subtitle,
+            MPMediaItemPropertyArtist: config.title,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentSeconds(),
+            MPNowPlayingInfoPropertyPlaybackRate: player.isPlaying ? Double(player.rate) : 0.0
+        ]
+        let d = durationSeconds()
+        if d > 0 { info[MPMediaItemPropertyPlaybackDuration] = d }
+        if let a = artworkItem { info[MPMediaItemPropertyArtwork] = a }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func teardownNowPlaying() {
+        for (cmd, target) in remoteTargets { cmd.removeTarget(target) }
+        remoteTargets = []
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    /// U pozadini (zaključan ekran) VLC ne smije crtati sliku: isključi video, zvuk ide dalje.
+    private func observeLifecycle() {
+        let nc = NotificationCenter.default
+        lifecycleObservers.append(nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let s = self, !s.finished, s.player.isPlaying else { return }
+            s.savedVideoTrack = s.player.currentVideoTrackIndex
+            s.player.currentVideoTrackIndex = -1
+        })
+        lifecycleObservers.append(nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let s = self, let v = s.savedVideoTrack else { return }
+            s.savedVideoTrack = nil
+            s.player.currentVideoTrackIndex = v
+        })
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -333,7 +433,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         moreButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             done(self?.moreMenu() ?? [])
         }])
-        let top = stack([closeButton, titles, spacer, speedButton, fitButton, lockButton, moreButton], spacing: 12)
+        circle(pipButton, "pip.enter", size: 15, diameter: 42)
+        pipButton.addTarget(self, action: #selector(pipTapped), for: .touchUpInside)
+        pipButton.isHidden = !(config.systemCompatible && AVPictureInPictureController.isPictureInPictureSupported())
+        let top = stack([closeButton, titles, spacer, speedButton, pipButton, fitButton, lockButton, moreButton], spacing: 12)
         top.setCustomSpacing(14, after: closeButton)
         overlay.addSubview(top)
 
@@ -832,6 +935,13 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         finish(ended: false, then: nil)
     }
 
+    /// Slika u slici: VLCKit 3 je nema, pa se MP4/HLS izvor nastavlja u sistemskom playeru
+    @objc private func pipTapped() {
+        let t = currentSeconds()
+        haptic.impactOccurred()
+        finish(ended: false, report: false) { [weak self] in self?.onSystemPlayer?(t) }
+    }
+
     // MARK: Kraj epizode: odbrojavanje do sljedeće
 
     private func episodeEnded() {
@@ -872,8 +982,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         setControls(visible: true)
     }
 
-    private func finish(ended: Bool, then: (() -> Void)?) {
+    private func finish(ended: Bool, report: Bool = true, then: (() -> Void)?) {
         if finished { return }
+        teardownNowPlaying()
         finished = true
         let t = currentSeconds()
         let d = durationSeconds()
@@ -885,7 +996,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         UIApplication.shared.isIdleTimerDisabled = false
         requestOrientation(.portrait)
         dismiss(animated: true) { [weak self] in
-            self?.onClose?(ended ? d : t, d, ended)
+            if report { self?.onClose?(ended ? d : t, d, ended) } else { self?.onProgress?(t, d) }
             then?()
         }
     }
@@ -1014,6 +1125,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 self.spinner.stopAnimating()
                 self.messageLabel.isHidden = true
                 self.scheduleHide()
+                self.updateNowPlaying()
                 if !self.startedOnce {
                     self.startedOnce = true
                     self.restoreSeriesState()
@@ -1022,6 +1134,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             case .paused:
                 self.setControls(visible: true)
                 self.hideTimer?.invalidate()
+                self.updateNowPlaying()
             case .error:
                 self.spinner.stopAnimating()
                 self.messageLabel.text = "Ovaj izvor se ne može pustiti. Zatvori player i probaj drugi izvor."
@@ -1070,6 +1183,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             if Date().timeIntervalSince(self.lastReport) > 5, d > 0 {
                 self.lastReport = Date()
                 self.onProgress?(t, d)
+                self.updateNowPlaying()
             }
         }
     }

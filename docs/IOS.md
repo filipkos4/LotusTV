@@ -95,3 +95,12 @@ Infuse (ako ga imaš) i dalje se nudi kao vanjska opcija.
 - **Biblioteka** ima statistiku, kartice po statusu i popis/rešetku. Gledanje se bilježi samo od sebe.
 - MyDramaList nema javni API za upis u listu. Zato Biblioteka vodi popis **„Za MyDramaList”** s promjenama od zadnjeg upisa. „Otvori ↗” vodi na seriju na MDL-u (ili u MDL aplikaciju), a ✓ označava da je upisano. Poveznicu na seriju možeš spremiti da se otvara izravno.
 - **Sljedeća epizoda**: gumb se pojavi tek na odjavnoj špici (poglavlje „Ending/Credits” ili zadnje 2 minute). Točno mjesto označiš preko ⋯ → „Odjavna špica počinje ovdje”.
+
+## Sinkronizacija između uređaja
+
+Profil → Sinkronizacija. Upiši GitHub token (fine-grained s dozvolom „Gists: Read and write”, ili classic s ovlasti `gist`) na svakom uređaju. Povijest, Moja lista, statusi/ocjene i postavke po seriji spremaju se u tajni Gist `lotustv-sync.json`. TMDB ključ i addoni se ne šalju. Sinkronizira se pri otvaranju aplikacije, povratku u nju, ~8 s nakon promjene i svake 3 min.
+
+## Zaključani ekran i slika u slici
+
+- VLC player prikazuje naslov, sliku i kontrole na zaključanom ekranu i u Kontrolnom centru; zvuk ide dalje kad zaključaš ekran.
+- Slika u slici: VLCKit 3 je nema. Za MP4/HLS izvore VLC ima gumb ⧉ koji nastavlja u sistemskom playeru (PiP, AirPlay, automatski PiP kad izađeš na početni zaslon). MKV i vanjski titlovi tamo ne rade.

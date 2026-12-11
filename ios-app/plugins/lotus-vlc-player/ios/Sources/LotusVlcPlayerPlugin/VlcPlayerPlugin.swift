@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import AVKit
 import Capacitor
 
 /// Capacitor plugin: VlcPlayer.play({...}) otvara nativni VLC player preko cijelog zaslona.
@@ -55,7 +56,7 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             if let v = o["audioName"] as? String { series.audioName = v }
             if let v = num("outroFromEnd"), v > 0 { series.outroFromEnd = v }
         }
-        let config = VlcPlayerConfig(
+        var config = VlcPlayerConfig(
             url: url,
             title: call.getString("title") ?? "",
             subtitle: call.getString("subtitle") ?? "",
@@ -66,6 +67,8 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             prefs: prefs,
             series: series
         )
+        if let a = call.getString("artwork") { config.artwork = URL(string: a) }
+        config.systemCompatible = call.getBool("systemCompatible") ?? false
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let presenter = self.bridge?.viewController else {
@@ -88,9 +91,107 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             vc.onSeries = { [weak self] data in
                 self?.notifyListeners("series", data: data)
             }
+            vc.onSystemPlayer = { [weak self] time in
+                self?.openSystemPlayer(config: config, at: time)
+            }
             vc.modalPresentationStyle = .fullScreen
             presenter.present(vc, animated: true)
             call.resolve()
         }
+    }
+
+    // MARK: Sistemski player (slika u slici, AirPlay) za MP4/HLS izvore
+
+    private var system: SystemPlayerController?
+
+    private func openSystemPlayer(config: VlcPlayerConfig, at time: Double) {
+        guard let presenter = bridge?.viewController else { return }
+        let vc = SystemPlayerController(config: config, start: time)
+        vc.onProgress = { [weak self] t, d in self?.notifyListeners("progress", data: ["time": t, "duration": d]) }
+        vc.onClose = { [weak self] t, d, ended in
+            self?.notifyListeners("closed", data: ["time": t, "duration": d, "ended": ended])
+            self?.system = nil
+        }
+        vc.presenter = presenter
+        system = vc
+        presenter.present(vc, animated: true) { vc.player?.play() }
+    }
+}
+
+/// AVPlayerViewController: ima vlastiti gumb za sliku u slici i AirPlay, a PiP se
+/// pokreće i sam kad izađeš na početni zaslon. Javlja napredak kao i VLC player.
+final class SystemPlayerController: AVPlayerViewController, AVPlayerViewControllerDelegate {
+    var onProgress: ((Double, Double) -> Void)?
+    var onClose: ((Double, Double, Bool) -> Void)?
+    weak var presenter: UIViewController?
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var pipActive = false
+    private var closed = false
+
+    init(config: VlcPlayerConfig, start: Double) {
+        super.init(nibName: nil, bundle: nil)
+        let item = AVPlayerItem(url: config.url)
+        var meta: [AVMetadataItem] = []
+        func m(_ id: AVMetadataIdentifier, _ v: String) {
+            let x = AVMutableMetadataItem(); x.identifier = id; x.value = v as NSString; x.extendedLanguageTag = "und"; meta.append(x)
+        }
+        m(.commonIdentifierTitle, config.subtitle.isEmpty ? config.title : "\(config.title) · \(config.subtitle)")
+        item.externalMetadata = meta
+        let p = AVPlayer(playerItem: item)
+        if start > 1 { p.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }
+        if #available(iOS 16.0, *), config.prefs.speed != 1 { p.defaultRate = config.prefs.speed }
+        player = p
+        delegate = self
+        allowsPictureInPicturePlayback = true
+        canStartPictureInPictureAutomaticallyFromInline = true
+        modalPresentationStyle = .fullScreen
+        timeObserver = p.addPeriodicTimeObserver(forInterval: CMTime(seconds: 5, preferredTimescale: 1), queue: .main) { [weak self] _ in
+            guard let self = self, let (t, d) = self.times(), d > 0 else { return }
+            self.onProgress?(t, d)
+        }
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            self?.close(ended: true)
+            if self?.presentingViewController != nil { self?.dismiss(animated: true) }
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) nije podržan") }
+
+    private func times() -> (Double, Double)? {
+        guard let p = player, let item = p.currentItem else { return nil }
+        let t = p.currentTime().seconds, d = item.duration.seconds
+        return (t.isFinite ? t : 0, d.isFinite ? d : 0)
+    }
+
+    private func close(ended: Bool) {
+        guard !closed else { return }
+        closed = true
+        let (t, d) = times() ?? (0, 0)
+        player?.pause()
+        if let o = timeObserver { player?.removeTimeObserver(o); timeObserver = nil }
+        if let o = endObserver { NotificationCenter.default.removeObserver(o); endObserver = nil }
+        onClose?(ended ? d : t, d, ended)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // zatvoren gumbom "Gotovo" (a ne prelaskom u sliku u slici)
+        if isBeingDismissed && !pipActive { close(ended: false) }
+    }
+
+    // MARK: AVPlayerViewControllerDelegate
+
+    func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ c: AVPlayerViewController) -> Bool { true }
+    func playerViewControllerWillStartPictureInPicture(_ c: AVPlayerViewController) { pipActive = true }
+    func playerViewControllerDidStopPictureInPicture(_ c: AVPlayerViewController) {
+        pipActive = false
+        // PiP zatvoren s ✕, a player nije vraćen na zaslon
+        if presentingViewController == nil { close(ended: false) }
+    }
+    func playerViewController(_ c: AVPlayerViewController, restoreUserInterfaceForPictureInPictureStopWithCompletionHandler done: @escaping (Bool) -> Void) {
+        guard let p = presenter, presentingViewController == nil else { done(true); return }
+        let top = p.presentedViewController ?? p
+        top.present(self, animated: true) { done(true) }
     }
 }
