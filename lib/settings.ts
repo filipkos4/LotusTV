@@ -9,6 +9,8 @@ export interface Settings {
   resume: "auto" | "start";
   autoplayNext: boolean;
   nextCountdown: number; // s
+  /** prijeđi na sljedeću već na odjavnoj špici (kad je njen početak poznat) */
+  outroAutoNext: boolean;
   seekStep: number; // s
   speed: number;
   videoFit: "fit" | "fill";
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   resume: "auto",
   autoplayNext: true,
   nextCountdown: 10,
+  outroAutoNext: true,
   seekStep: 10,
   speed: 1,
   videoFit: "fit",

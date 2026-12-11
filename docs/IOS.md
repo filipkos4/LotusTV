@@ -104,3 +104,11 @@ Profil → Sinkronizacija. Upiši GitHub token (fine-grained s dozvolom „Gists
 
 - VLC player prikazuje naslov, sliku i kontrole na zaključanom ekranu i u Kontrolnom centru; zvuk ide dalje kad zaključaš ekran.
 - Slika u slici: VLCKit 3 je nema. Za MP4/HLS izvore VLC ima gumb ⧉ koji nastavlja u sistemskom playeru (PiP, AirPlay, automatski PiP kad izađeš na početni zaslon). MKV i vanjski titlovi tamo ne rade.
+
+## VLC player: kontrole
+
+- Naslov, traka vremena i gumbi dolje (Epizode, Titlovi, Zvuk, Brzina, pomak titla kad je titl uključen); na iOS-u 26 stakleni gumbi.
+- Povlačenje: vodoravno premotavanje (cijela širina = 3 min), lijevo gore/dolje svjetlina, desno gore/dolje glasnoća (do 200 %).
+- „Nastavljeno od … · Ispočetka” pri nastavku epizode.
+- Odjavna špica: ako je njen početak poznat (MKV poglavlje ili ⋯ → „Odjavna špica počinje ovdje”), sljedeća kreće sama uz odbrojavanje; „Gledaj špicu” to prekida. Postavka: Reprodukcija → Preskoči odjavnu špicu.
+- Tipkovnica: razmak pauza, ←/→ premotavanje, ↑/↓ glasnoća, Esc zatvori, F popuni, N sljedeća, I preskoči uvod, E epizode.

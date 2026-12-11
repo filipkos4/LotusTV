@@ -21,6 +21,9 @@ export interface VlcPlayOptions {
   artwork?: string;
   /** MP4/HLS: VLC nudi gumb za sliku u slici (prebacuje na sistemski player) */
   systemCompatible?: boolean;
+  /** epizode sezone za popis unutar playera */
+  episodes?: { id: string; label: string; title: string; still?: string; watched?: boolean }[];
+  currentEpisode?: string;
 }
 /** Postavke za VLC player (iz Postavki aplikacije) */
 export interface VlcPrefs {
@@ -39,12 +42,15 @@ export interface VlcPrefs {
   subOutline: boolean;
   introAutoSkip: boolean;
   introDefault: number;
+  outroAutoNext: boolean;
 }
 interface VlcPlayerPlugin {
   play(options: VlcPlayOptions): Promise<void>;
   addListener(event: "progress", cb: (d: { time: number; duration: number }) => void): Promise<PluginListenerHandle>;
   addListener(event: "closed", cb: (d: { time: number; duration: number; ended: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(event: "next", cb: () => void): Promise<PluginListenerHandle>;
+  /** odabrana druga epizoda u popisu unutar playera */
+  addListener(event: "episode", cb: (d: { videoId: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: "subtitle", cb: (d: { lang: string }) => void): Promise<PluginListenerHandle>;
   /** pamćenje po seriji: pomak titla, zvuk, uvod */
   addListener(event: "series", cb: (d: { subDelayMs?: number; audioName?: string; introStart?: number; introEnd?: number; outroFromEnd?: number }) => void): Promise<PluginListenerHandle>;
@@ -79,5 +85,6 @@ export function vlcPrefs(s: Settings): VlcPrefs {
     subOutline: s.subOutline,
     introAutoSkip: s.introAutoSkip,
     introDefault: s.introDefault,
+    outroAutoNext: s.outroAutoNext,
   };
 }

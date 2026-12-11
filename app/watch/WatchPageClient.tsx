@@ -39,6 +39,7 @@ export function WatchPageClient() {
       episodeTitle={info?.episodeTitle}
       backHref={info?.backHref ?? "/"}
       next={info?.next}
+      episodes={info?.episodes}
       auto={sp.get("auto") === "1"}
     />
   );

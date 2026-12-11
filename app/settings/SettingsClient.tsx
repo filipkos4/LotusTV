@@ -217,6 +217,11 @@ function Playback({ s, set }: P) {
             <Segmented value={s.nextCountdown} onChange={(nextCountdown) => set({ nextCountdown })} options={[0, 5, 10, 15, 30].map((v) => ({ value: v, label: v ? sec(v) : "Odmah" }))} />
           </Row>
         )}
+        {s.autoplayNext && (
+          <Row label="Preskoči odjavnu špicu" desc="Kad je poznato gdje počinje špica (MKV poglavlje ili označeno u playeru), sljedeća epizoda kreće odmah uz kratko odbrojavanje. Uvijek možeš stisnuti „Gledaj špicu”.">
+            <Toggle checked={s.outroAutoNext} onChange={(outroAutoNext) => set({ outroAutoNext })} />
+          </Row>
+        )}
       </Group>
 
       <Group title="Uvod (opening)" footer="Gumb „Preskoči uvod” pojavi se u prvih 6 minuta. Prvi put preskače zadano vrijeme, a točan uvod možeš označiti u VLC playeru (⋯ gore desno). Uvod se pamti za cijelu seriju, a iz MKV poglavlja „Opening” prepoznaje se sam.">

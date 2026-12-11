@@ -4,7 +4,7 @@ import AVKit
 import Capacitor
 
 /// Capacitor plugin: VlcPlayer.play({...}) otvara nativni VLC player preko cijelog zaslona.
-/// Događaji prema aplikaciji: "progress", "closed", "next", "subtitle".
+/// Događaji prema aplikaciji: "progress", "closed", "next", "episode", "subtitle", "series".
 @objc(VlcPlayerPlugin)
 public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "VlcPlayerPlugin"
@@ -46,6 +46,7 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             if let v = o["subOutline"] as? Bool { prefs.subOutline = v }
             if let v = o["introAutoSkip"] as? Bool { prefs.introAutoSkip = v }
             if let v = num("introDefault") { prefs.introDefault = Int(v) }
+            if let v = o["outroAutoNext"] as? Bool { prefs.outroAutoNext = v }
         }
         var series = VlcSeries()
         if let o = call.getObject("series") {
@@ -69,6 +70,17 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         )
         if let a = call.getString("artwork") { config.artwork = URL(string: a) }
         config.systemCompatible = call.getBool("systemCompatible") ?? false
+        config.currentEpisode = call.getString("currentEpisode")
+        config.episodes = (call.getArray("episodes", JSObject.self) ?? []).compactMap { o in
+            guard let id = o["id"] as? String else { return nil }
+            return VlcEpisode(
+                id: id,
+                label: o["label"] as? String ?? "",
+                title: o["title"] as? String ?? "",
+                still: (o["still"] as? String).flatMap { URL(string: $0) },
+                watched: o["watched"] as? Bool ?? false
+            )
+        }
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let presenter = self.bridge?.viewController else {
@@ -90,6 +102,9 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             vc.onSeries = { [weak self] data in
                 self?.notifyListeners("series", data: data)
+            }
+            vc.onEpisode = { [weak self] id in
+                self?.notifyListeners("episode", data: ["videoId": id])
             }
             vc.onSystemPlayer = { [weak self] time in
                 self?.openSystemPlayer(config: config, at: time)

@@ -9,7 +9,7 @@ import { forgetIntro, getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
 import { tap } from "@/lib/haptics";
 import { hasNativePlayer, needsVlc, VlcPlayer, vlcPrefs } from "@/lib/native";
 import { getSettings, useSettings } from "@/lib/settings";
-import { readProgress, saveProgress } from "@/lib/progress";
+import { isWatched, readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
 import { watchHref } from "@/lib/mappers";
 import { getStreams, getSubtitles, prefetchStreams } from "@/lib/addons/api";
@@ -25,6 +25,7 @@ interface Props {
   episodeTitle?: string;
   backHref: string;
   next?: { videoId: string; label: string };
+  episodes?: { videoId: string; label: string; title: string; still?: string }[];
   /** došao s "▶ Pusti": odmah pokreni najbolji izvor */
   auto?: boolean;
 }
@@ -125,9 +126,14 @@ export function WatchClient(p: Props) {
         series: { introStart: sp.introStart, introEnd: sp.introEnd, subDelayMs: sp.subDelayMs, audioName: sp.audioName, outroFromEnd: sp.outroFromEnd },
         artwork: p.poster ?? p.seriesPoster,
         systemCompatible: !needsVlc(e.stream),
+        episodes: p.episodes?.map((x) => {
+          const pr = readProgress()[x.videoId];
+          return { id: x.videoId, label: x.label, title: x.title, still: x.still, watched: pr ? isWatched(pr) : false };
+        }),
+        currentEpisode: p.videoId,
       });
     },
-    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label, p.poster, p.seriesPoster],
+    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label, p.poster, p.seriesPoster, p.episodes],
   );
 
   const choose = useCallback(
@@ -176,6 +182,8 @@ export function WatchClient(p: Props) {
   const endedRef = useRef(onEnded);
   const metaRef = useRef(p.metaId);
   metaRef.current = p.metaId;
+  const goEpisode = useRef((id: string) => router.push(watchHref(p.type, p.metaId, id, true)));
+  goEpisode.current = (id: string) => router.push(watchHref(p.type, p.metaId, id, true));
   progressRef.current = onProgress;
   endedRef.current = onEnded;
   useEffect(() => {
@@ -184,6 +192,7 @@ export function WatchClient(p: Props) {
       VlcPlayer.addListener("progress", (d) => progressRef.current(d.time, d.duration)),
       VlcPlayer.addListener("closed", (d) => { if (d.duration > 0) progressRef.current(d.time, d.duration); }),
       VlcPlayer.addListener("next", () => endedRef.current()),
+      VlcPlayer.addListener("episode", (d) => goEpisode.current(d.videoId)),
       VlcPlayer.addListener("subtitle", (d) => {
         setSubPref(d.lang === "off" ? null : d.lang);
         setSeriesPrefs(metaRef.current, { subLang: d.lang === "off" ? "off" : d.lang.toLowerCase() });
