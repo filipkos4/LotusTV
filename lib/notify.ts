@@ -144,6 +144,22 @@ export async function checkNewEpisodes(force = false): Promise<{ fresh: number; 
   return { fresh, scheduled: notifications.length - fresh };
 }
 
+/**
+ * Postavka obavijesti se promijenila: makni već zakazane obavijesti (inače bi stigle
+ * i kad su isključene, ili u staro vrijeme) i, ako su uključene, zakaži ih iznova.
+ */
+export async function rescheduleNotifications() {
+  if (!canNotify()) return;
+  try {
+    const { notifications } = await LocalNotifications.getPending();
+    if (notifications.length) await LocalNotifications.cancel({ notifications: notifications.map((n) => ({ id: n.id })) });
+  } catch { /* nema dozvole ili nije podržano */ }
+  const state = readState();
+  state.announced = {};
+  writeState(state);
+  if (getSettings().notifyNew) await checkNewEpisodes(true).catch(() => {});
+}
+
 export async function testNotification() {
   if (!(await notifyPermission(true))) return false;
   await LocalNotifications.schedule({

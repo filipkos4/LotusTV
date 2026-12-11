@@ -1428,6 +1428,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 self.updateNowPlaying()
                 if !self.startedOnce {
                     self.startedOnce = true
+                    // brzina postavljena prije početka reprodukcije VLC zna zanemariti
+                    if self.prefs.speed != 1 && abs(self.player.rate - self.prefs.speed) > 0.01 { self.player.rate = self.prefs.speed }
                     self.showRestartHint()
                     self.restoreSeriesState()
                     if let f = self.pendingSlave { self.pendingSlave = nil; self.attachSubtitle(f) }

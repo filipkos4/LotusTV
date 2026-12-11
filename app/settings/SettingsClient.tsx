@@ -18,31 +18,108 @@ import { disconnectSimkl, onSimklChange, setSimklClient, simklState, startLogin,
 import { connectSync, disconnectSync, onSyncChange, syncNow, syncState, type SyncState } from "@/lib/sync";
 import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
 
-type Cat = { id: string; title: string; desc: string; color: string; icon: string };
+type Glyph = { d: string; stroke?: boolean; o?: number };
+type Cat = { id: string; title: string; desc: string; color: string; icon: Glyph[] };
 const CATS: Cat[] = [
-  { id: "izvori", title: "Izvori i addoni", desc: "TMDB ključ, AIOStreams, OpenSubtitles", color: "#e11d48", icon: "M4 6h16M4 12h16M4 18h10" },
-  { id: "player", title: "Reprodukcija", desc: "Player, nastavak, sljedeća epizoda, kvaliteta", color: "#2563eb", icon: "M8 5v14l11-7z" },
-  { id: "titlovi", title: "Titlovi", desc: "Jezici, veličina, boja, pozadina", color: "#d97706", icon: "M4 6h16v12H4zM7 13h4M13 13h4M7 16h10" },
-  { id: "zvuk", title: "Zvuk", desc: "Mandarinski, kantonski, engleski", color: "#059669", icon: "M5 10v4h3l5 4V6L8 10H5zM16 9a4 4 0 010 6" },
-  { id: "obavijesti", title: "Obavijesti", desc: "Nove epizode serija koje pratiš", color: "#ea580c", icon: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" },
-  { id: "izgled", title: "Izgled i početna", desc: "Boja, opisi, redovi na početnoj", color: "#7c3aed", icon: "M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.5 0-1-.8-1.2-.8-2.2 0-.8.7-1.3 1.5-1.3H17a4 4 0 004-4c0-5-4-9-9-9z" },
-  { id: "povijest", title: "Nastavi gledati", desc: "Kada je epizoda pogledana, povijest", color: "#db2777", icon: "M12 7v5l3 2M21 12a9 9 0 11-9-9" },
-  { id: "simkl", title: "Simkl", desc: "Praćenje, statusi i ocjene na tvom računu", color: "#3f3f46", icon: "M16 8.5c-.8-1.2-2.2-2-4-2-2.3 0-4 1.2-4 3s1.7 2.4 4 2.8 4 1 4 2.9-1.7 3.3-4 3.3c-1.9 0-3.4-.8-4.2-2.2" },
-  { id: "sync", title: "Sinkronizacija", desc: "iPhone, iPad i Mac: ista povijest i lista", color: "#0a84ff", icon: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" },
-  { id: "podaci", title: "Podaci i kopija", desc: "Izvoz, uvoz, brisanje", color: "#0891b2", icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" },
-  { id: "info", title: "O aplikaciji", desc: "Verzija i stanje", color: "#6b7280", icon: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z" },
+  { id: "izvori", title: "Izvori i addoni", desc: "TMDB ključ, AIOStreams, OpenSubtitles", color: "#e11d48", icon: [
+    { d: "M6.5 5H10V4a2 2 0 0 1 4 0v1h3.5A1.5 1.5 0 0 1 19 6.5V10h1a2 2 0 0 1 0 4h-1v3.5a1.5 1.5 0 0 1-1.5 1.5H14v-1a2 2 0 0 0-4 0v1H6.5A1.5 1.5 0 0 1 5 17.5V14h1a2 2 0 0 0 0-4H5V6.5A1.5 1.5 0 0 1 6.5 5z" },
+  ] },
+  { id: "player", title: "Reprodukcija", desc: "Player, nastavak, sljedeća epizoda, kvaliteta", color: "#3b82f6", icon: [
+    { d: "M5.5 4h13A3.5 3.5 0 0 1 22 7.5v9a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 2 16.5v-9A3.5 3.5 0 0 1 5.5 4zm4.5 4.6v6.8c0 .5.5.8 1 .5l5.4-3.4a.6.6 0 0 0 0-1L11 8.1c-.5-.3-1 0-1 .5z" },
+  ] },
+  { id: "titlovi", title: "Titlovi", desc: "Jezici, veličina, boja, pozadina", color: "#f59e0b", icon: [
+    { d: "M5 3.5h14A2.5 2.5 0 0 1 21.5 6v9.5A2.5 2.5 0 0 1 19 18h-6l-4.6 3.4c-.5.4-1.2 0-1.2-.6V18H5a2.5 2.5 0 0 1-2.5-2.5V6A2.5 2.5 0 0 1 5 3.5zM6.5 8.2v1.9h11V8.2zm0 3.7v1.9h7.5v-1.9z" },
+  ] },
+  { id: "zvuk", title: "Zvuk", desc: "Mandarinski, kantonski, engleski", color: "#22c55e", icon: [
+    { d: "M3.5 9h3l4.3-3.7c.5-.4 1.2-.1 1.2.6v12.2c0 .7-.7 1-1.2.6L6.5 15h-3a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" },
+    { d: "M15 9.2a4 4 0 0 1 0 5.6M18 6.5a8 8 0 0 1 0 11", stroke: true },
+  ] },
+  { id: "obavijesti", title: "Obavijesti", desc: "Nove epizode serija koje pratiš", color: "#f97316", icon: [
+    { d: "M12 2.5c.8 0 1.5.7 1.5 1.5v.6a6.5 6.5 0 0 1 5 6.4v3.5l1.7 2.3c.4.5 0 1.2-.6 1.2H4.4c-.6 0-1-.7-.6-1.2l1.7-2.3V11a6.5 6.5 0 0 1 5-6.4V4c0-.8.7-1.5 1.5-1.5zM9.5 19.5h5a2.5 2.5 0 0 1-5 0z" },
+  ] },
+  { id: "izgled", title: "Izgled i početna", desc: "Boja, opisi, redovi na početnoj", color: "#a855f7", icon: [
+    { d: "M12 2.5a9.5 9.5 0 1 0 0 19c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.4-1-2.5 0-1 .8-1.6 1.8-1.6h2.2a4.7 4.7 0 0 0 4.7-4.7C21.5 6.2 17.3 2.5 12 2.5zM5.9 12a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zm2.4-4.6a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zm5 0a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0z" },
+  ] },
+  { id: "povijest", title: "Nastavi gledati", desc: "Kada je epizoda pogledana, povijest", color: "#ec4899", icon: [
+    { d: "M4.2 13.5A8 8 0 1 0 6 6.3", stroke: true },
+    { d: "M3.2 3.6 4 8.4l4.8-.7z" },
+    { d: "M12 8v4.4l3 1.9", stroke: true },
+  ] },
+  { id: "simkl", title: "Simkl", desc: "Praćenje, statusi i ocjene na tvom računu", color: "#14b8a6", icon: [
+    { d: "M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zm10.3 4.2-4.6 4.7-2-2-1.4 1.4 3.4 3.4 6-6.1zM8 19.8h8a1 1 0 0 1 0 2H8a1 1 0 0 1 0-2z" },
+  ] },
+  { id: "sync", title: "Sinkronizacija", desc: "iPhone, iPad i Mac: ista povijest i lista", color: "#0ea5e9", icon: [
+    { d: "M19.5 10.5A7.8 7.8 0 0 0 6.2 6.6M4.5 13.5a7.8 7.8 0 0 0 13.3 3.9", stroke: true },
+    { d: "M4 3.6 4.6 9l5-1.3zM20 20.4 19.4 15l-5 1.3z" },
+  ] },
+  { id: "podaci", title: "Podaci i kopija", desc: "Izvoz, uvoz, brisanje", color: "#64748b", icon: [
+    { d: "M3.5 3.5h17A1.5 1.5 0 0 1 22 5v2.5A1.5 1.5 0 0 1 20.5 9h-17A1.5 1.5 0 0 1 2 7.5V5a1.5 1.5 0 0 1 1.5-1.5zM3.5 10.5h17V18a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18zm6 2.2a.9.9 0 0 0 0 1.8h5a.9.9 0 0 0 0-1.8z" },
+  ] },
+  { id: "info", title: "O aplikaciji", desc: "Verzija i stanje", color: "#3f0a1c", icon: [] },
 ];
 
 const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "simkl", "obavijesti"], ["sync", "podaci", "info"]];
 
-function Icon({ cat, size = 44, color = false }: { cat: Cat; size?: number; color?: boolean }) {
+/** Ikona kategorije: puni glif na pločici u boji (stil iOS postavki) */
+function Icon({ cat, size = 44 }: { cat: Cat; size?: number }) {
   return (
-    <span className="flex shrink-0 items-center justify-center bg-[#2a2a2f] shadow-[inset_0_1px_0_rgba(255,255,255,.25)]" style={{ width: size, height: size, borderRadius: size * 0.27, background: color ? `linear-gradient(180deg, color-mix(in srgb, ${cat.color} 78%, white), ${cat.color})` : undefined }}>
-      <svg viewBox="0 0 24 24" className="h-[52%] w-[52%]" fill="none" stroke="white" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-        <path d={cat.icon} />
-      </svg>
+    <span
+      className="relative flex shrink-0 items-center justify-center overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,.5),inset_0_1px_0_rgba(255,255,255,.3),inset_0_-1px_0_rgba(0,0,0,.18)]"
+      style={{ width: size, height: size, borderRadius: size * 0.27, background: `linear-gradient(160deg, color-mix(in srgb, ${cat.color} 70%, white) 0%, ${cat.color} 55%, color-mix(in srgb, ${cat.color} 82%, black) 100%)` }}
+    >
+      {cat.id === "info" ? (
+        <LotusIcon className="h-[72%] w-[72%] drop-shadow" />
+      ) : (
+        <svg viewBox="0 0 24 24" className="h-[64%] w-[64%] drop-shadow-[0_1px_1px_rgba(0,0,0,.25)]" aria-hidden>
+          {cat.icon.map((g, i) =>
+            g.stroke ? (
+              <path key={i} d={g.d} fill="none" stroke="white" strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" />
+            ) : (
+              <path key={i} d={g.d} fill="white" fillRule="evenodd" clipRule="evenodd" />
+            ),
+          )}
+        </svg>
+      )}
     </span>
   );
+}
+
+const AUDIO_LABEL: Record<Settings["audioLang"], string> = { zh: "Mandarinski", yue: "Kantonski", en: "Engleski", any: "Kako je u datoteci" };
+const PLAYER_LABEL: Record<Settings["player"], string> = { vlc: "VLC player", auto: "Automatski player", web: "Ugrađeni player" };
+
+/** Kratki pregled trenutnih postavki za popis kategorija (umjesto općenitog opisa) */
+function useSummaries(s: Settings): Record<string, string> {
+  const [live, setLive] = useState({ simkl: "", sync: "", sources: "" });
+  useEffect(() => {
+    const f = () => {
+      const sk = simklState();
+      const sy = syncState();
+      const addons = getAddons().filter((a) => a.enabled).length;
+      setLive({
+        simkl: sk.connected ? (sk.error ? "Greška pri sinkronizaciji" : `Spojeno${sk.user ? `: ${sk.user}` : ""}`) : "Nije spojeno",
+        sync: sy.connected ? (sy.error ? "Greška pri sinkronizaciji" : "Spojeno s GitHubom") : "Nije spojeno",
+        sources: `${hasTmdb() ? "TMDB spojen" : "Nema TMDB ključa"} · ${addons} ${addons === 1 ? "addon" : "addona"}`,
+      });
+    };
+    f();
+    const a = onSimklChange(f);
+    const b = onSyncChange(f);
+    return () => { a(); b(); };
+  }, []);
+  const langs = s.subLangs.slice(0, 2).map(langName).join(", ") + (s.subLangs.length > 2 ? "…" : "");
+  return {
+    izvori: live.sources,
+    player: `${PLAYER_LABEL[s.player]} · ${s.preferredQuality}${s.autoplayNext ? " · sljedeća sama" : ""}`,
+    titlovi: s.subAuto ? `${langs} · ${s.subSize} %` : `Ručno · ${s.subSize} %`,
+    zvuk: AUDIO_LABEL[s.audioLang],
+    obavijesti: s.notifyNew ? `Uključeno · u ${s.notifyHour}:00` : "Isključeno",
+    izgled: `${ACCENTS.find((a) => a.value === s.accent)?.name ?? "Lotus"} · opisi ${s.descLang === "hr" ? "na hrvatskom" : "na engleskom"}`,
+    povijest: s.cwShow ? `Pogledano nakon ${s.cwWatchedAt} %` : "Skriveno na početnoj",
+    simkl: live.simkl,
+    sync: live.sync,
+    podaci: "Izvoz, uvoz, brisanje",
+    info: `Verzija ${process.env.NEXT_PUBLIC_BUILD ?? "lokalna"}`,
+  };
 }
 
 export function SettingsClient() {
@@ -51,6 +128,7 @@ export function SettingsClient() {
   const c = params.get("c");
   const cat = CATS.find((x) => x.id === c);
   const [s, set] = useSettings();
+  const sum = useSummaries(s);
 
   const go = (id: string | null) => {
     router.push(id ? `/settings/?c=${id}` : "/settings/");
@@ -59,6 +137,8 @@ export function SettingsClient() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)] md:px-8 md:pt-[calc(env(safe-area-inset-top)+3rem)]">
+      {/* traka ispod sata: sadržaj koji se listanjem podvuče ne miješa se sa statusnom trakom */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-bg/75 backdrop-blur-xl md:hidden" />
       <div className="md:grid md:grid-cols-[280px_1fr] md:gap-10">
         {/* Popis kategorija: na mobitelu samo kad nijedna nije otvorena */}
         <nav className={cat ? "hidden md:block" : ""}>
@@ -73,11 +153,11 @@ export function SettingsClient() {
                     onClick={() => go(x.id)}
                     className={`group flex w-full items-center gap-3.5 pl-3.5 text-left transition active:bg-white/[.08] ${cat?.id === x.id ? "md:bg-white/[.09]" : "hover:bg-white/[.04]"}`}
                   >
-                    <Icon cat={x} size={32} color />
+                    <Icon cat={x} size={32} />
                     <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-white/[.07] py-3 pr-3.5 group-last:border-0">
                       <span className="min-w-0 flex-1">
                         <span className="block text-[17px] font-medium leading-tight">{x.title}</span>
-                        <span className="block truncate text-[13px] text-fg/45">{x.desc}</span>
+                        <span className="block truncate text-[13px] text-fg/45">{sum[x.id] || x.desc}</span>
                       </span>
                       <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-fg/30" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
                     </span>
@@ -96,7 +176,7 @@ export function SettingsClient() {
             </button>
           )}
           <div className="mb-6 flex items-center gap-3">
-            <Icon cat={cat ?? CATS[1]} size={48} color />
+            <Icon cat={cat ?? CATS[1]} size={48} />
             <div>
               <h2 className="text-2xl font-black tracking-tight md:text-3xl">{(cat ?? CATS[1]).title}</h2>
               <p className="text-sm text-muted">{(cat ?? CATS[1]).desc}</p>

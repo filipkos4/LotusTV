@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { ACCENTS, useSettings } from "@/lib/settings";
-import { checkNewEpisodes, onNotificationTap } from "@/lib/notify";
+import { ACCENTS, getSettings, useSettings } from "@/lib/settings";
+import { checkNewEpisodes, onNotificationTap, rescheduleNotifications } from "@/lib/notify";
 import { startAutoSync } from "@/lib/sync";
 import { startSimkl } from "@/lib/simkl";
 
 /** Primjenjuje postavke izgleda i pokreće provjeru novih epizoda */
 export function SettingsApplier() {
-  const [{ accent, notifyNew }] = useSettings();
+  const [{ accent, notifyNew, notifyHour }] = useSettings();
   const router = useRouter();
 
   useEffect(() => {
@@ -27,6 +27,24 @@ export function SettingsApplier() {
     document.addEventListener("visibilitychange", run);
     return () => { clearTimeout(t); document.removeEventListener("visibilitychange", run); };
   }, [notifyNew]);
+
+  // isključene obavijesti ili novo vrijeme: zakazane se brišu i (ako treba) zakažu iznova
+  const notifyCfg = useRef<string | null>(null);
+  useEffect(() => {
+    const now = `${notifyNew}:${notifyHour}`;
+    if (notifyCfg.current === null) {
+      // prvi prikaz (hook kreće od zadanih vrijednosti): polazište su spremljene postavke
+      const g = getSettings();
+      notifyCfg.current = `${g.notifyNew}:${g.notifyHour}`;
+      return;
+    }
+    const prev = notifyCfg.current;
+    notifyCfg.current = now;
+    if (prev !== now) {
+      const t = setTimeout(() => { rescheduleNotifications().catch(() => {}); }, 600);
+      return () => clearTimeout(t);
+    }
+  }, [notifyNew, notifyHour]);
 
   useEffect(() => onNotificationTap((href) => router.push(href)), [router]);
   // sinkronizacija između uređaja (ako je spojena)
