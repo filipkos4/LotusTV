@@ -2,7 +2,9 @@
 
 import { HeroCarousel, type HeroSlide } from "@/components/HeroCarousel";
 import { Rail } from "@/components/Rail";
-import { PosterCard } from "@/components/cards";
+import { PosterCard, TopTenCard } from "@/components/cards";
+import { HomeTopBar } from "@/components/HomeTopBar";
+import { BecauseYouWatched } from "@/components/BecauseYouWatched";
 import { ContinueWatching } from "@/components/ContinueWatching";
 import { NoTmdb } from "@/components/NoTmdb";
 import { RailSkeleton } from "@/components/Skeleton";
@@ -59,14 +61,24 @@ export function HomeClient() {
   const { tmdb, rows, catalogs, slides } = data;
   return (
     <PullToRefresh onRefresh={refresh}>
+      <HomeTopBar />
       {slides.length > 0 ? <HeroCarousel slides={slides} /> : <div className="h-20" />}
       {!tmdb && <NoTmdb />}
       <div className={`relative z-10 space-y-10 md:space-y-14 ${slides.length ? "mt-4 md:-mt-10" : "mt-6"}`}>
         <ContinueWatching />
-        {rows.filter((r) => !hiddenRows.includes(r.title)).map((r) => (
-          <Rail key={r.title} title={r.title}>
-            {r.items.map((t) => <PosterCard key={t.id} item={tvToPoster(t)} />)}
-          </Rail>
+        {rows.filter((r) => !hiddenRows.includes(r.title)).map((r, i) => (
+          <div key={r.title} className="space-y-10 md:space-y-14">
+            {i === 0 && r.title === "Popularno sada" ? (
+              <Rail title="Top 10 danas">
+                {r.items.slice(0, 10).map((t, n) => <TopTenCard key={t.id} rank={n + 1} item={tvToPoster(t)} />)}
+              </Rail>
+            ) : (
+              <Rail title={r.title}>
+                {r.items.map((t) => <PosterCard key={t.id} item={tvToPoster(t)} />)}
+              </Rail>
+            )}
+            {i === 0 && <BecauseYouWatched />}
+          </div>
         ))}
         {catalogs.filter((c) => !hiddenRows.includes(c.title)).map((c) => (
           <Rail key={c.title} title={c.title}>

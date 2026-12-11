@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { getSeason, getTv, hasTmdb, img, TV_GENRES } from "@/lib/tmdb";
 import { dramaHref, personHref, tvToPoster, watchHref } from "@/lib/mappers";
 import { useAsync } from "@/lib/useAsync";
-import { PersonCard, PosterCard } from "@/components/cards";
-import { Rail } from "@/components/Rail";
+import { PersonCard, PosterGrid } from "@/components/cards";
+import { selection, tap } from "@/lib/haptics";
 import { NoTmdb } from "@/components/NoTmdb";
 import { ReadMore } from "@/components/ReadMore";
 import { ResumeButton } from "@/components/ResumeButton";
@@ -21,6 +21,8 @@ export function DramaClient() {
   const sp = useSearchParams();
   const id = sp.get("id") ?? "";
   const sParam = sp.get("s");
+  const router = useRouter();
+  const [tab, setTab] = useState("ep");
 
   const tvQ = useAsync(() => (hasTmdb() && /^\d+$/.test(id) ? getTv(id) : Promise.resolve(null)), [id]);
   const tv = tvQ.data;
@@ -59,114 +61,170 @@ export function DramaClient() {
   const original = tv.original_name && tv.original_name !== tv.name ? tv.original_name : undefined;
   const first = episodes[0];
 
+  const meta = [year, tv.genres[0] ? TV_GENRES[tv.genres[0].id] ?? tv.genres[0].name : null, tv.number_of_episodes ? `${tv.number_of_episodes} ep` : null, tv.episode_run_time?.[0] ? `${tv.episode_run_time[0]} min` : null].filter(Boolean);
+  const tabs = [
+    { id: "ep", label: "Epizode", show: true },
+    { id: "cast", label: "Glumci", show: cast.length > 0 },
+    { id: "more", label: "Slično", show: similar.length > 0 },
+  ].filter((t) => t.show);
+  const active = tabs.some((t) => t.id === tab) ? tab : "ep";
+
   return (
     <div>
+      {/* Velika slika preko cijelog zaslona, naslov i gumbi preko nje (kao Apple TV) */}
       <section className="relative">
-        <div className="absolute inset-0 h-[75vh] overflow-hidden">
-          {tv.backdrop_path && (
+        <div className="relative h-[64svh] min-h-[440px] overflow-hidden md:h-[80vh]">
+          {tv.backdrop_path ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={img(tv.backdrop_path, "original")} alt="" className="h-full w-full animate-kenburns object-cover" />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/70 to-bg/10" />
-          <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/30 to-transparent" />
+          ) : tv.poster_path ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={img(tv.poster_path, "w780")} alt="" className="h-full w-full scale-110 object-cover blur-2xl" />
+          ) : null}
+          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/40 via-35% to-transparent" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-bg via-bg/50 to-transparent md:block" />
         </div>
 
-        <div className="relative mx-auto grid max-w-[1600px] gap-8 px-4 pb-10 pt-[calc(env(safe-area-inset-top)+7rem)] md:grid-cols-[260px_1fr] md:px-10 md:pt-40">
-          {tv.poster_path && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={img(tv.poster_path, "w500")} alt={tv.name} className="hidden w-full self-start rounded-2xl shadow-2xl shadow-black/60 ring-1 ring-white/10 md:block" />
-          )}
-          <div className="max-w-3xl animate-fadeup">
+        <BackButton />
+
+        <div className="relative mx-auto -mt-52 max-w-[1600px] px-5 md:-mt-[22rem] md:px-10">
+          <div className="mx-auto max-w-xl animate-fadeup text-center md:mx-0 md:max-w-2xl md:text-left">
             {tv.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={img(tv.logo, "w500")} alt={tv.name} className="mb-3 max-h-28 max-w-[85%] object-contain object-left drop-shadow-2xl md:max-h-32" />
+              <img src={img(tv.logo, "w500")} alt={tv.name} className="mx-auto mb-3 max-h-24 max-w-[80%] object-contain drop-shadow-2xl md:mx-0 md:max-h-32 md:object-left" />
             ) : (
-              <h1 className="text-4xl font-black tracking-tight md:text-6xl">{tv.name}</h1>
+              <h1 className="text-[2.4rem] font-black leading-[1.05] tracking-tight drop-shadow-xl md:text-6xl">{tv.name}</h1>
             )}
-            {original && <p className="mt-1 text-lg text-fg/70">{original}</p>}
+            {original && <p className="mt-1.5 text-[15px] font-medium text-fg/60">{original}</p>}
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[14px] font-semibold text-fg/80 md:justify-start">
               {tv.vote_count && tv.vote_count >= 5 ? (
-                <span className="rounded bg-gold px-1.5 py-0.5 text-xs font-black text-black">★ {tv.vote_average?.toFixed(1)}</span>
+                <span className="flex items-center gap-1 text-gold">
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor"><path d="m12 2 3 6.9 7.5.6-5.7 4.9 1.8 7.3L12 17.8 5.4 21.7l1.8-7.3L1.5 9.5 9 8.9z" /></svg>
+                  {tv.vote_average?.toFixed(1)}
+                </span>
               ) : null}
-              {year && <span>{year}</span>}
-              <span className="text-fg/40">•</span>
-              <span>{tv.number_of_episodes} epizoda</span>
-              {tv.episode_run_time?.[0] ? <><span className="text-fg/40">•</span><span>{tv.episode_run_time[0]} min</span></> : null}
-              {tv.status && STATUS[tv.status] && <><span className="text-fg/40">•</span><span>{STATUS[tv.status]}</span></>}
+              {meta.map((m, i) => <span key={i} className="flex items-center gap-2">{(i > 0 || (tv.vote_count ?? 0) >= 5) && <span className="text-fg/30">·</span>}{m}</span>)}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {tv.genres.map((g) => (
-                <span key={g.id} className="rounded-full border border-white/15 bg-white/5 px-3 py-0.5 text-xs backdrop-blur">{TV_GENRES[g.id] ?? g.name}</span>
-              ))}
-              {tv.networks?.slice(0, 2).map((n) => (
-                <span key={n.id} className="rounded-full bg-white/10 px-3 py-0.5 text-xs text-fg/80">{n.name}</span>
-              ))}
-            </div>
+            {tv.status && STATUS[tv.status] && (
+              <span className={`mt-3 inline-block rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-wider ${tv.status === "Returning Series" ? "bg-accent/20 text-accent-soft ring-1 ring-accent/40" : "bg-white/10 text-fg/70"}`}>
+                {STATUS[tv.status]}
+              </span>
+            )}
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <ResumeButton metaId={metaId} fallbackHref={first?.href ?? "#"} label={first ? "Pusti E1" : "Pusti"} />
-              <TrackButton
-                info={{
-                  tmdbId: tv.id, metaId, title: tv.name, originalTitle: tv.original_name, poster: img(tv.poster_path, "w342"),
-                  backdrop: img(tv.backdrop_path, "w780"), year, total: tv.number_of_episodes || undefined,
-                }}
-              />
+            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row md:mt-6">
+              <ResumeButton metaId={metaId} fallbackHref={first?.href ?? "#"} label={first ? "Pusti E1" : "Pusti"} className="w-full py-3.5 text-[17px] sm:w-auto" />
+              <div className="flex justify-center gap-2.5">
+                <TrackButton
+                  info={{
+                    tmdbId: tv.id, metaId, title: tv.name, originalTitle: tv.original_name, poster: img(tv.poster_path, "w342"),
+                    backdrop: img(tv.backdrop_path, "w780"), year, total: tv.number_of_episodes || undefined,
+                  }}
+                />
+                {tv.trailer && (
+                  <a
+                    href={`https://www.youtube.com/watch?v=${tv.trailer}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-3 font-semibold transition active:scale-95"
+                  >
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M10 8.5v7l6-3.5z" /><path d="M3 7.5C3 5.6 4.6 4 6.5 4h11C19.4 4 21 5.6 21 7.5v9c0 1.9-1.6 3.5-3.5 3.5h-11C4.6 20 3 18.4 3 16.5z" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+                    Trailer
+                  </a>
+                )}
+              </div>
             </div>
 
             {tv.overview && (
-              <div className="mt-6">
-                <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-muted">Sinopsis</h2>
+              <div className="mt-6 text-left text-[15px] leading-relaxed text-fg/80">
                 <ReadMore text={tv.overview} />
               </div>
             )}
+
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5 md:justify-start">
+              {tv.genres.map((g) => (
+                <Link key={g.id} href={`/search/?g=${g.id}`} className="rounded-full bg-white/[.07] px-3 py-1 text-[13px] font-semibold text-fg/75 ring-1 ring-white/10">{TV_GENRES[g.id] ?? g.name}</Link>
+              ))}
+              {tv.networks?.slice(0, 2).map((n) => (
+                <span key={n.id} className="rounded-full px-2 py-1 text-[13px] font-semibold text-fg/45">{n.name}</span>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="space-y-12">
-        {cast.length > 0 && (
-          <Rail title="Glumci">
-            {cast.map((c) => (
-              <PersonCard key={c.id} p={{ href: personHref(c.id), name: c.name, photo: img(c.profile_path, "w185"), role: c.roles?.[0]?.character || c.character }} />
-            ))}
-          </Rail>
-        )}
-
-        <section className="mx-auto max-w-[1600px] px-4 md:px-10">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold md:text-2xl">Epizode</h2>
-            {seasons.length > 1 && (
-              <div className="no-scrollbar flex gap-2 overflow-x-auto">
-                {seasons.map((s) => (
-                  <Link
-                    key={s.season_number}
-                    href={`${dramaHref(tv.id)}&s=${s.season_number}`}
-                    scroll={false}
-                    replace
-                    className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${s.season_number === seasonNo ? "bg-fg text-bg" : "bg-white/5 hover:bg-white/10"}`}
-                  >
-                    {s.season_number === 0 ? "Posebno" : `Sezona ${s.season_number}`}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-          {seasonQ.loading ? (
-            <div className="grid animate-pulse gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 4 }, (_, i) => <div key={i} className="aspect-video rounded-xl bg-surface-2" />)}
-            </div>
-          ) : episodes.length ? (
-            <EpisodeGrid episodes={episodes} />
-          ) : (
-            <p className="text-muted">Nema podataka o epizodama.</p>
+      {/* Kartice: Epizode / Glumci / Slično */}
+      <div className="sticky top-0 z-30 mt-8 border-b border-white/5 bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1600px] gap-6 px-5 md:px-10">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => { selection(); setTab(t.id); }}
+              className={`relative py-3.5 text-[16px] font-bold transition ${active === t.id ? "text-fg" : "text-fg/45"}`}
+            >
+              {t.label}
+              {active === t.id && <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-accent" />}
+            </button>
+          ))}
+          {active === "ep" && seasons.length > 1 && (
+            <label className="relative ml-auto self-center">
+              <select
+                value={seasonNo}
+                onChange={(e) => router.replace(`${dramaHref(tv.id)}&s=${e.target.value}`, { scroll: false })}
+                className="appearance-none rounded-full bg-white/10 py-1.5 pl-3.5 pr-8 text-[14px] font-bold outline-none"
+              >
+                {seasons.map((x) => <option key={x.season_number} value={x.season_number}>{x.season_number === 0 ? "Posebno" : `Sezona ${x.season_number}`}</option>)}
+              </select>
+              <svg viewBox="0 0 24 24" className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="m6 9 6 6 6-6" /></svg>
+            </label>
           )}
-        </section>
+        </div>
+      </div>
 
-        {similar.length > 0 && (
-          <Rail title="Slične drame">{similar.map((t) => <PosterCard key={t.id} item={tvToPoster(t)} />)}</Rail>
+      <div className="mx-auto mt-5 min-h-[50vh] max-w-[1600px] md:mt-8">
+        {active === "ep" && (
+          <section className="px-4 md:px-10">
+            {seasonQ.loading ? (
+              <div className="space-y-3">
+                {Array.from({ length: 4 }, (_, i) => <div key={i} className="shimmer h-24 rounded-2xl" />)}
+              </div>
+            ) : episodes.length ? (
+              <EpisodeGrid episodes={episodes} />
+            ) : (
+              <p className="text-muted">Nema podataka o epizodama.</p>
+            )}
+          </section>
+        )}
+        {active === "cast" && (
+          <section className="grid grid-cols-3 gap-x-3 gap-y-6 px-4 sm:grid-cols-5 md:grid-cols-8 md:px-10">
+            {cast.map((c) => (
+              <PersonCard key={c.id} p={{ href: personHref(c.id), name: c.name, photo: img(c.profile_path, "w185"), role: c.roles?.[0]?.character || c.character }} grid />
+            ))}
+          </section>
+        )}
+        {active === "more" && (
+          <section className="px-4 md:px-10">
+            <PosterGrid items={similar.map((t) => tvToPoster(t))} />
+          </section>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Stakleni gumb za povratak u gornjem lijevom kutu */
+function BackButton() {
+  const router = useRouter();
+  return (
+    <div className="absolute left-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-20 md:hidden">
+      <button
+        onClick={() => { tap(); if (window.history.length > 1) router.back(); else router.push("/"); }}
+        aria-label="Natrag"
+        className="glass flex h-10 w-10 items-center justify-center rounded-full active:scale-90"
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+      </button>
     </div>
   );
 }

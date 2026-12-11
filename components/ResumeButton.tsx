@@ -8,7 +8,7 @@ import { prefetchStreams } from "@/lib/addons/api";
 import { tap } from "@/lib/haptics";
 
 /** "▶ Pusti": jednim dodirom pokreće najbolji izvor (nastavak, sljedeća epizoda ili E1) */
-export function ResumeButton({ metaId, fallbackHref, label = "Pusti" }: { metaId: string; fallbackHref: string; label?: string }) {
+export function ResumeButton({ metaId, fallbackHref, label = "Pusti", className = "" }: { metaId: string; fallbackHref: string; label?: string; className?: string }) {
   const [last, setLast] = useState<ContinueItem | null>(null);
   useEffect(() => setLast(continueWatching().find((e) => e.metaId === metaId) ?? null), [metaId]);
 
@@ -24,7 +24,7 @@ export function ResumeButton({ metaId, fallbackHref, label = "Pusti" }: { metaId
 
   const text = last ? (last.isNext ? `Pusti ${last.label ?? ""}` : `Nastavi${last.label ? ` ${last.label}` : ""}`) : label;
   return (
-    <Link href={href} onClick={() => tap("medium")} className="flex items-center gap-2 rounded-full bg-fg px-7 py-3 font-bold text-bg shadow-xl transition hover:scale-105 active:scale-95">
+    <Link href={href} onClick={() => tap("medium")} className={`flex items-center justify-center gap-2 rounded-full bg-fg px-7 py-3 font-bold text-bg shadow-xl transition hover:scale-105 active:scale-95 ${className}`}>
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
       {text}
     </Link>
