@@ -7,7 +7,7 @@ import { HomeTopBar } from "@/components/HomeTopBar";
 import { BecauseYouWatched } from "@/components/BecauseYouWatched";
 import { ContinueWatching } from "@/components/ContinueWatching";
 import { NoTmdb } from "@/components/NoTmdb";
-import { RailSkeleton } from "@/components/Skeleton";
+import { HomeSkeleton } from "@/components/Skeleton";
 import { homeCatalogs } from "@/lib/addons/catalog";
 import { getTv, hasTmdb, homeRows, img, TV_GENRES } from "@/lib/tmdb";
 import { dramaHref, metaToPoster, tvToPoster } from "@/lib/mappers";
@@ -49,14 +49,7 @@ export function HomeClient() {
   const refresh = () => { clearCache(); return reload(); };
   const [{ hiddenRows }] = useSettings();
 
-  if (loading || !data) {
-    return (
-      <>
-        <div className="h-[88svh] min-h-[520px] animate-pulse bg-gradient-to-b from-surface to-bg md:h-[88vh]" />
-        <div className="-mt-10 space-y-10"><RailSkeleton /><RailSkeleton /></div>
-      </>
-    );
-  }
+  if (loading || !data) return <HomeSkeleton />;
 
   const { tmdb, rows, catalogs, slides } = data;
   return (

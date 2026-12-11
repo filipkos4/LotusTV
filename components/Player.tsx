@@ -264,12 +264,15 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
           if (error || countdown !== null || !nextLabel || !isFinite(dur) || dur < 60) return null;
           const outroAt = series.outroFromEnd ? dur - series.outroFromEnd : dur - (dur > 1200 ? 120 : 45);
           if (now < outroAt) return null;
+          const left = Math.max(0, Math.min(1, (now - outroAt) / Math.max(1, dur - outroAt)));
           return (
             <button
               onClick={() => { tap("medium"); onEnded?.(); }}
-              className="absolute bottom-16 right-4 z-10 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-black shadow-xl active:scale-95"
+              className="absolute bottom-16 right-4 z-10 flex items-center gap-2 overflow-hidden rounded-full bg-white/85 px-5 py-2.5 text-sm font-bold text-black shadow-xl backdrop-blur active:scale-95"
             >
-              Sljedeća: {nextLabel} ⏭
+              <span aria-hidden className="absolute inset-y-0 left-0 bg-white transition-[width] duration-500" style={{ width: `${left * 100}%` }} />
+              <span className="relative">Sljedeća: {nextLabel}</span>
+              <svg viewBox="0 0 24 24" className="relative h-4 w-4" fill="currentColor"><path d="M5 5v14l9-7zM16 5h3v14h-3z" /></svg>
             </button>
           );
         })()}
@@ -277,8 +280,12 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/80 p-6 text-center backdrop-blur-sm">
             <p className="text-sm font-semibold uppercase tracking-widest text-muted">Sljedeća epizoda</p>
             <p className="text-3xl font-black">{nextLabel}</p>
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-full ring-4 ring-white/15">
-              <span className="text-2xl font-black tabular-nums">{countdown}</span>
+            <div className="relative flex h-20 w-20 items-center justify-center">
+              <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90">
+                <circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="3" />
+                <circle cx="20" cy="20" r="17" fill="none" stroke="var(--color-accent)" strokeWidth="3" strokeLinecap="round" strokeDasharray={106.8} strokeDashoffset={106.8 * (1 - countdown / Math.max(1, settings.nextCountdown))} className="transition-[stroke-dashoffset] duration-1000 ease-linear" />
+              </svg>
+              <span className="text-3xl font-black tabular-nums">{countdown}</span>
             </div>
             <div className="flex gap-2">
               <button onClick={() => { setCountdown(null); onEnded?.(); }} className="rounded-full bg-fg px-6 py-2.5 font-bold text-bg">▶ Pusti sada</button>

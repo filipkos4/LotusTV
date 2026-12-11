@@ -11,9 +11,13 @@ export function Rail({ title, href, children }: { title: string; href?: string; 
   return (
     <section className="group/rail relative mx-auto max-w-[1600px] [content-visibility:auto] [contain-intrinsic-size:auto_340px]">
       <div className="mb-3 flex items-end justify-between px-4 md:px-10">
-        <h2 className="text-[22px] font-extrabold tracking-tight md:text-2xl">{title}</h2>
-        {href && (
-          <Link href={href} aria-label="Prikaži sve" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1c1c20] text-lg ring-1 ring-white/5">›</Link>
+        {href ? (
+          <Link href={href} className="group/t flex items-center gap-1 active:opacity-60">
+            <h2 className="text-[22px] font-extrabold md:text-[26px]">{title}</h2>
+            <svg viewBox="0 0 24 24" className="mt-0.5 h-5 w-5 text-fg/40 transition group-hover/t:translate-x-0.5 group-hover/t:text-fg" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+          </Link>
+        ) : (
+          <h2 className="text-[22px] font-extrabold md:text-[26px]">{title}</h2>
         )}
       </div>
       <div className="relative">

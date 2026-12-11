@@ -18,7 +18,13 @@ export function WatchPageClient() {
   const info = data?.info;
 
   // podaci moraju pripadati ovoj epizodi (inače bi auto-start pokrenuo staru epizodu)
-  if (loading || data?.key !== key) return <div className="mx-auto mt-24 aspect-video max-w-[1400px] animate-pulse rounded-2xl bg-surface md:mx-10" />;
+  if (loading || data?.key !== key)
+    return (
+      <div className="mx-auto max-w-[1400px] animate-pulse px-4 pt-[calc(env(safe-area-inset-top)+4.5rem)] md:px-10 md:pt-[calc(env(safe-area-inset-top)+2rem)]">
+        <div className="mb-3 h-7 w-1/2 max-w-sm rounded-lg bg-surface-2" />
+        <div className="aspect-video rounded-2xl bg-surface md:rounded-3xl" />
+      </div>
+    );
 
   return (
     <WatchClient

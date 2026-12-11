@@ -62,7 +62,7 @@ export function TitleClient() {
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/60 to-bg/20" />
         </div>
-        <div className="relative mx-auto grid max-w-[1600px] gap-8 px-4 pb-10 pt-[calc(env(safe-area-inset-top)+7rem)] md:grid-cols-[240px_1fr] md:px-10 md:pt-36">
+        <div className="relative mx-auto grid max-w-[1600px] gap-8 px-4 pb-10 pt-[calc(env(safe-area-inset-top)+7rem)] md:grid-cols-[240px_1fr] md:px-10 md:pt-24">
           {meta.poster && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={meta.poster} alt={meta.name} className="hidden w-full rounded-2xl ring-1 ring-white/10 md:block" />

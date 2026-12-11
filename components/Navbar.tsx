@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Logo } from "./Logo";
+import { Logo, LotusIcon } from "./Logo";
 import { selection } from "@/lib/haptics";
 import { hasNativeTabBar, setTabBarDesktop, TabBar } from "@/lib/tabbar";
 
@@ -21,7 +21,6 @@ const to = (href: string) => (href === "/" ? "/" : href + "/");
 export function Navbar() {
   const pathname = usePathname();
   const activeIndex = NAV.findIndex((n) => isActive(pathname, n.href));
-  const [scrolled, setScrolled] = useState(false);
   const router = useRouter();
 
   // iOS aplikacija: prava (nativna) Liquid Glass traka umjesto web trake
@@ -54,43 +53,37 @@ export function Navbar() {
     if (native) TabBar.select({ index: activeIndex }).catch(() => {});
   }, [native, activeIndex]);
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 30);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
     <>
-      <header
-        className={`fixed inset-x-0 top-0 z-50 hidden pt-[env(safe-area-inset-top)] transition-all duration-300 md:block ${
-          scrolled ? "bg-bg/75 shadow-lg shadow-black/30 backdrop-blur-xl" : "bg-gradient-to-b from-black/70 to-transparent"
-        }`}
-      >
-        <nav className="mx-auto flex h-14 max-w-[1600px] items-center justify-between px-4 md:h-16 md:px-10">
-          <div className="flex items-center gap-10">
-            <Logo />
-            <ul className="hidden gap-1 md:flex">
-              {NAV.map((n) => (
-                <li key={n.href}>
-                  <Link
-                    href={to(n.href)}
-                    className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                      isActive(pathname, n.href) ? "bg-white/10 text-fg" : "text-muted hover:text-fg"
-                    }`}
-                  >
-                    {n.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <Link href="/search/" aria-label="Pretraga" className="rounded-full p-2 text-fg/80 hover:bg-white/10 md:hidden">
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={NAV[1].icon} /></svg>
-          </Link>
-        </nav>
-      </header>
+      {/* iPad / Mac: bočna traka (uska s ikonama, šira s nazivima na velikom ekranu) */}
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[84px] flex-col border-r border-white/[.06] bg-[#0b0b10]/85 pb-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] backdrop-blur-2xl md:flex lg:w-[232px]">
+        <div className="mb-8 flex justify-center px-4 lg:justify-start lg:px-6">
+          <span className="lg:hidden"><Link href="/" aria-label="Početna"><LotusIcon className="h-9 w-9" /></Link></span>
+          <span className="hidden lg:block"><Logo /></span>
+        </div>
+        <ul className="flex flex-col gap-1.5 px-3">
+          {NAV.map((n) => {
+            const active = isActive(pathname, n.href);
+            return (
+              <li key={n.href}>
+                <Link
+                  href={to(n.href)}
+                  onClick={() => selection()}
+                  title={n.label}
+                  className={`group flex flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[11px] font-semibold transition lg:flex-row lg:gap-3.5 lg:px-3.5 lg:text-[15px] ${
+                    active ? "glass-lens text-fg" : "text-fg/55 hover:bg-white/[.06] hover:text-fg"
+                  }`}
+                >
+                  <svg viewBox="0 0 24 24" className="h-[26px] w-[26px] shrink-0 lg:h-6 lg:w-6" fill={active && n.href !== "/search" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={n.icon} />
+                  </svg>
+                  {n.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </aside>
 
       {/* Plutajuća "Liquid Glass" traka na mobitelu: staklena leća klizi do odabrane kartice */}
       {!native && <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[calc(env(safe-area-inset-bottom)+0.4rem)] md:hidden">

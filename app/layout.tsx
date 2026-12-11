@@ -20,7 +20,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-screen antialiased">
         <SettingsApplier />
         <Navbar />
-        <main className="pb-[calc(env(safe-area-inset-bottom)+6.5rem)] md:pb-10">{children}</main>
+        <main className="pb-[calc(env(safe-area-inset-bottom)+6.5rem)] md:pb-10 md:pl-[84px] lg:pl-[232px]">{children}</main>
       </body>
     </html>
   );

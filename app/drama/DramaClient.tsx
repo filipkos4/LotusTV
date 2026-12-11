@@ -13,7 +13,9 @@ import { ReadMore } from "@/components/ReadMore";
 import { ResumeButton } from "@/components/ResumeButton";
 import { TrackButton } from "@/components/TrackButton";
 import { EpisodeGrid, type EpisodeCardData } from "@/components/EpisodeGrid";
-import { PageSkeleton } from "@/components/Skeleton";
+import { DramaSkeleton } from "@/components/Skeleton";
+import { imageTint } from "@/lib/palette";
+import { useHeroTarget } from "@/lib/transition";
 
 const STATUS: Record<string, string> = { "Returning Series": "U emitiranju", Ended: "Završena", Canceled: "Otkazana", "In Production": "U produkciji" };
 
@@ -32,9 +34,16 @@ export function DramaClient() {
   const seasonQ = useAsync(() => (tv ? getSeason(tv.id, seasonNo).catch(() => null) : Promise.resolve(null)), [tv?.id, seasonNo]);
 
   useEffect(() => { if (tv) document.title = `${tv.name} · LotusTV`; }, [tv]);
+  // boja prema seriji
+  const [tint, setTint] = useState<string | null>(null);
+  useEffect(() => {
+    setTint(null);
+    if (tv) imageTint(img(tv.backdrop_path ?? tv.poster_path, "w300")).then(setTint);
+  }, [tv]);
+  const heroRef = useHeroTarget(Boolean(tv));
 
   if (!hasTmdb()) return <NoTmdb />;
-  if (tvQ.loading) return <PageSkeleton />;
+  if (tvQ.loading) return <DramaSkeleton />;
   if (!tv) return <p className="px-4 pt-32 text-center text-muted">Drama nije pronađena{tvQ.error ? ` (${tvQ.error.message})` : ""}.</p>;
 
   // ID za addone: IMDb (tt…) ako postoji, inače tmdb:ID
@@ -70,20 +79,21 @@ export function DramaClient() {
   const active = tabs.some((t) => t.id === tab) ? tab : "ep";
 
   return (
-    <div>
+    <div className="drama-page relative" style={tint ? ({ "--page": `hsl(${tint})` } as React.CSSProperties) : undefined}>
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[220vh] bg-[linear-gradient(to_bottom,var(--page)_0,var(--page)_85vh,var(--color-bg)_190vh)]" />
       {/* Velika slika preko cijelog zaslona, naslov i gumbi preko nje (kao Apple TV) */}
       <section className="relative">
         <div className="relative h-[64svh] min-h-[440px] overflow-hidden md:h-[80vh]">
           {tv.backdrop_path ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={img(tv.backdrop_path, "original")} alt="" className="h-full w-full animate-kenburns object-cover" />
+            <img ref={heroRef} src={img(tv.backdrop_path, "original")} alt="" className="h-full w-full animate-kenburns object-cover" />
           ) : tv.poster_path ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={img(tv.poster_path, "w780")} alt="" className="h-full w-full scale-110 object-cover blur-2xl" />
+            <img ref={heroRef} src={img(tv.poster_path, "w780")} alt="" className="h-full w-full scale-110 object-cover blur-2xl" />
           ) : null}
           <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/40 via-35% to-transparent" />
-          <div className="absolute inset-0 hidden bg-gradient-to-r from-bg via-bg/50 to-transparent md:block" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_top,var(--page)_0%,color-mix(in_srgb,var(--page)_45%,transparent)_35%,transparent_70%)]" />
+          <div className="absolute inset-0 hidden bg-[linear-gradient(to_right,var(--page),color-mix(in_srgb,var(--page)_50%,transparent)_40%,transparent_75%)] md:block" />
         </div>
 
         <BackButton />
@@ -137,12 +147,12 @@ export function DramaClient() {
             </div>
 
             {tv.overview && (
-              <div className="mt-6 text-left text-[15px] leading-relaxed text-fg/80">
+              <div className="mt-6 text-left text-[15px] leading-relaxed text-fg/80 lg:hidden">
                 <ReadMore text={tv.overview} />
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap justify-center gap-1.5 md:justify-start">
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5 md:justify-start lg:hidden">
               {tv.genres.map((g) => (
                 <Link key={g.id} href={`/search/?g=${g.id}`} className="rounded-full bg-white/[.07] px-3 py-1 text-[13px] font-semibold text-fg/75 ring-1 ring-white/10">{TV_GENRES[g.id] ?? g.name}</Link>
               ))}
@@ -154,9 +164,32 @@ export function DramaClient() {
         </div>
       </section>
 
+      <div className="mx-auto max-w-[1600px] lg:mt-10 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-10 lg:px-10 xl:grid-cols-[360px_minmax(0,1fr)]">
+      {/* iPad/Mac: lijevi stupac s plakatom i podacima */}
+      <aside className="hidden lg:block">
+        <div className="sticky top-6 space-y-5">
+          {tv.poster_path && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={img(tv.poster_path, "w500")} alt="" className="aspect-[2/3] w-full rounded-2xl object-cover shadow-2xl shadow-black/60 ring-1 ring-white/10" />
+          )}
+          {tv.overview && <div className="text-[15px] leading-relaxed text-fg/80"><ReadMore text={tv.overview} /></div>}
+          <dl className="space-y-2 rounded-2xl bg-white/[.05] p-4 text-[14px] ring-1 ring-white/10">
+            {[
+              ["Žanr", tv.genres.map((g) => TV_GENRES[g.id] ?? g.name).join(", ")],
+              ["Mreža", tv.networks?.map((n) => n.name).join(", ")],
+              ["Prva epizoda", tv.first_air_date ? new Date(tv.first_air_date).toLocaleDateString("hr-HR") : ""],
+              ["Epizoda", tv.number_of_episodes ? String(tv.number_of_episodes) : ""],
+              ["Status", tv.status ? STATUS[tv.status] ?? tv.status : ""],
+            ].filter(([, v]) => v).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4"><dt className="text-fg/50">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>
+            ))}
+          </dl>
+        </div>
+      </aside>
+      <div className="min-w-0">
       {/* Kartice: Epizode / Glumci / Slično */}
-      <div className="sticky top-0 z-30 mt-8 border-b border-white/5 bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1600px] gap-6 px-5 md:px-10">
+      <div className="sticky top-0 z-30 mt-8 border-b border-white/5 bg-[color-mix(in_srgb,var(--page)_85%,transparent)] pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:mt-0 lg:rounded-t-2xl">
+        <div className="mx-auto flex max-w-[1600px] gap-6 px-5 md:px-10 lg:px-1">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -182,7 +215,7 @@ export function DramaClient() {
         </div>
       </div>
 
-      <div className="mx-auto mt-5 min-h-[50vh] max-w-[1600px] md:mt-8">
+      <div className="mx-auto mt-5 min-h-[50vh] max-w-[1600px] md:mt-8 lg:[&>section]:px-0">
         {active === "ep" && (
           <section className="px-4 md:px-10">
             {seasonQ.loading ? (
@@ -197,7 +230,7 @@ export function DramaClient() {
           </section>
         )}
         {active === "cast" && (
-          <section className="grid grid-cols-3 gap-x-3 gap-y-6 px-4 sm:grid-cols-5 md:grid-cols-8 md:px-10">
+          <section className="grid grid-cols-3 gap-x-3 gap-y-6 px-4 sm:grid-cols-5 md:grid-cols-6 md:px-10 lg:grid-cols-5 xl:grid-cols-6">
             {cast.map((c) => (
               <PersonCard key={c.id} p={{ href: personHref(c.id), name: c.name, photo: img(c.profile_path, "w185"), role: c.roles?.[0]?.character || c.character }} grid />
             ))}
@@ -208,6 +241,8 @@ export function DramaClient() {
             <PosterGrid items={similar.map((t) => tvToPoster(t))} />
           </section>
         )}
+      </div>
+      </div>
       </div>
     </div>
   );

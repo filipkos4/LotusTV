@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AddonManager } from "./AddonManager";
+import { LotusIcon } from "@/components/Logo";
 import { TmdbKeyForm } from "./TmdbKeyForm";
 import { Button, Choice, Group, Row, Segmented, Slider, Swatches, Toggle } from "./ui";
 import { ACCENTS, DEFAULT_SETTINGS, resetSettings, SUB_COLORS, SUB_LANG_CHOICES, useSettings, type Settings } from "@/lib/settings";
@@ -34,7 +35,7 @@ const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", 
 
 function Icon({ cat, size = 44, color = false }: { cat: Cat; size?: number; color?: boolean }) {
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-[14px] bg-[#2a2a2f]" style={{ width: size, height: size, background: color ? cat.color : undefined }}>
+    <span className="flex shrink-0 items-center justify-center bg-[#2a2a2f] shadow-[inset_0_1px_0_rgba(255,255,255,.25)]" style={{ width: size, height: size, borderRadius: size * 0.27, background: color ? `linear-gradient(180deg, color-mix(in srgb, ${cat.color} 78%, white), ${cat.color})` : undefined }}>
       <svg viewBox="0 0 24 24" className="h-[52%] w-[52%]" fill="none" stroke="white" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
         <path d={cat.icon} />
       </svg>
@@ -55,24 +56,28 @@ export function SettingsClient() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)] md:px-8 md:pt-28">
+    <div className="mx-auto max-w-5xl px-4 pt-[calc(env(safe-area-inset-top)+3.5rem)] md:px-8 md:pt-[calc(env(safe-area-inset-top)+3rem)]">
       <div className="md:grid md:grid-cols-[280px_1fr] md:gap-10">
         {/* Popis kategorija: na mobitelu samo kad nijedna nije otvorena */}
         <nav className={cat ? "hidden md:block" : ""}>
-          <h1 className="mb-6 text-[2.6rem] font-black leading-none tracking-tight md:text-4xl">Postavke</h1>
-          <div className="space-y-4">
+          <h1 className="mb-5 text-[2.4rem] font-black leading-none tracking-tight md:text-4xl">Postavke</h1>
+          <ProfileCard />
+          <div className="mt-5 space-y-6">
             {GROUPS.map((ids) => (
-              <div key={ids[0]} className="overflow-hidden rounded-[1.6rem] bg-[#1a1a1d] ring-1 ring-white/5">
+              <div key={ids[0]} className="overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] ring-1 ring-white/[.06]">
                 {ids.map((id) => CATS.find((x) => x.id === id)!).map((x) => (
                   <button
                     key={x.id}
                     onClick={() => go(x.id)}
-                    className={`group flex w-full items-center gap-4 px-4 py-3.5 text-left active:bg-white/5 ${cat?.id === x.id ? "md:bg-white/10" : "hover:bg-white/5"}`}
+                    className={`group flex w-full items-center gap-3.5 pl-3.5 text-left transition active:bg-white/[.08] ${cat?.id === x.id ? "md:bg-white/[.09]" : "hover:bg-white/[.04]"}`}
                   >
-                    <Icon cat={x} />
-                    <span className="min-w-0 flex-1 border-b border-white/5 pb-3.5 -mb-3.5 group-last:border-0">
-                      <span className="block text-[17px] font-bold">{x.title}</span>
-                      <span className="block text-[15px] leading-snug text-muted">{x.desc}</span>
+                    <Icon cat={x} size={32} color />
+                    <span className="flex min-w-0 flex-1 items-center gap-2 border-b border-white/[.07] py-3 pr-3.5 group-last:border-0">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[17px] font-medium leading-tight">{x.title}</span>
+                        <span className="block truncate text-[13px] text-fg/45">{x.desc}</span>
+                      </span>
+                      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-fg/30" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
                     </span>
                   </button>
                 ))}
@@ -83,8 +88,9 @@ export function SettingsClient() {
 
         <div className={cat ? "" : "hidden md:block"}>
           {cat && (
-            <button onClick={() => go(null)} className="mb-4 flex items-center gap-1 text-accent-soft md:hidden">
-              <span className="text-2xl leading-none">‹</span> Postavke
+            <button onClick={() => go(null)} className="mb-4 flex items-center gap-0.5 text-[17px] font-medium text-accent-soft active:opacity-60 md:hidden">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+              Postavke
             </button>
           )}
           <div className="mb-6 flex items-center gap-3">
@@ -96,6 +102,39 @@ export function SettingsClient() {
           </div>
           <Panel id={cat?.id ?? "player"} s={s} set={set} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Kartica profila na vrhu (kao Apple ID u iOS postavkama) */
+function ProfileCard() {
+  const [st, setSt] = useState({ series: 0, eps: 0, hours: 0 });
+  useEffect(() => {
+    const f = () => {
+      const all = Object.values(readProgress());
+      const done = all.filter(isWatched);
+      setSt({ series: new Set(all.map((e) => e.metaId)).size, eps: done.length, hours: Math.round(all.reduce((a, e) => a + Math.min(e.time, e.duration || e.time), 0) / 3600) });
+    };
+    f();
+    return onProgressChange(f);
+  }, []);
+  return (
+    <div className="relative overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] p-4 ring-1 ring-white/[.06]">
+      <div aria-hidden className="absolute -right-10 -top-16 h-40 w-40 rounded-full bg-accent/25 blur-3xl" />
+      <div className="relative flex items-center gap-3.5">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#5a0f26] to-[#16060c] ring-1 ring-white/15">
+          <LotusIcon className="h-8 w-8" />
+        </span>
+        <div>
+          <p className="text-[19px] font-bold leading-tight">LotusTV</p>
+          <p className="text-[13px] text-fg/50">Samo na ovom uređaju</p>
+        </div>
+      </div>
+      <div className="relative mt-4 grid grid-cols-3 divide-x divide-white/[.08] rounded-xl bg-black/25 py-2.5 text-center">
+        {[[st.series, "serija"], [st.eps, "epizoda"], [st.hours, "sati"]].map(([v, l]) => (
+          <div key={l}><p className="text-lg font-black tabular-nums">{v}</p><p className="text-[11px] font-semibold uppercase tracking-wide text-fg/45">{l}</p></div>
+        ))}
       </div>
     </div>
   );

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TrackSheet } from "./TrackSheet";
 import { onTrackChange, readTracks, saveTrack, statusInfo, trackKey, watchedEpisodes, type Track } from "@/lib/tracking";
 import { readList } from "@/lib/mylist";
 import { readProgress } from "@/lib/progress";
-import { tap } from "@/lib/haptics";
+import { success, tap } from "@/lib/haptics";
 
 type Info = { tmdbId: number; metaId: string; title: string; originalTitle?: string; poster?: string; backdrop?: string; year?: string; total?: number };
 
@@ -37,15 +37,25 @@ export function TrackButton({ info }: { info: Info }) {
     return onTrackChange(load);
   }, [key, info.metaId, info.title, info.originalTitle, info.poster, info.backdrop, info.year, info.total, info.tmdbId]);
 
+  const s = track ? statusInfo(track.status ?? (eps > 0 || started ? (track.total && eps >= track.total ? "completed" : "watching") : undefined)) : undefined;
+  const count = track ? track.eps ?? eps : 0;
+  // kad se status promijeni: "pop" i vibracija
+  const prev = useRef<string | undefined | null>(null);
+  const [pop, setPop] = useState(0);
+  useEffect(() => {
+    if (!track) return;
+    const id = s?.id;
+    if (prev.current !== null && prev.current !== id) { setPop((n) => n + 1); if (id) success(); }
+    prev.current = id;
+  }, [track, s?.id]);
   if (!track) return null;
-  const s = statusInfo(track.status ?? (eps > 0 || started ? (track.total && eps >= track.total ? "completed" : "watching") : undefined));
-  const count = track.eps ?? eps;
 
   return (
     <>
       <button
+        key={pop}
         onClick={() => { tap(); setOpen(true); }}
-        className={`flex items-center gap-2 rounded-full border px-6 py-3 font-semibold transition active:scale-95 ${s ? "border-white/25 bg-white/15" : "border-white/20 bg-white/10 hover:bg-white/20"}`}
+        className={`${pop ? "pop" : ""} flex items-center gap-2 rounded-full border px-6 py-3 font-semibold transition active:scale-95 ${s ? "border-white/25 bg-white/15" : "border-white/20 bg-white/10 hover:bg-white/20"}`}
       >
         {s ? (
           <>

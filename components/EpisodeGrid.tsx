@@ -20,7 +20,7 @@ export function EpisodeGrid({ episodes }: { episodes: EpisodeCardData[] }) {
   useEffect(() => setProgress(readProgress()), []);
 
   return (
-    <ol className="grid gap-x-4 gap-y-4 sm:grid-cols-2 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4">
+    <ol className="grid gap-x-4 gap-y-4 sm:grid-cols-2 sm:gap-y-6 2xl:grid-cols-3">
       {episodes.map((e) => {
         const p = progress[e.videoId];
         const pct = p?.duration ? Math.min(100, (p.time / p.duration) * 100) : 0;
@@ -40,7 +40,9 @@ export function EpisodeGrid({ episodes }: { episodes: EpisodeCardData[] }) {
                   <svg viewBox="0 0 24 24" className="ml-0.5 h-4 w-4 sm:h-5 sm:w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
                 </span>
                 {done && (
-                  <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] font-black shadow">✓</span>
+                  <span className="check-in absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent shadow">
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="white" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                  </span>
                 )}
                 {pct > 0 && !done && (
                   <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/25"><div className="h-full bg-accent" style={{ width: `${pct}%` }} /></div>

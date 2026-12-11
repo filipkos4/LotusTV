@@ -5,8 +5,8 @@
 export function Group({ title, footer, children }: { title?: string; footer?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="mt-7 first:mt-0">
-      {title && <h3 className="mb-2 px-4 text-xs font-semibold uppercase tracking-wider text-muted">{title}</h3>}
-      <div className="overflow-hidden rounded-[1.4rem] bg-[#1a1a1d] ring-1 ring-white/5">{children}</div>
+      {title && <h3 className="mb-1.5 px-4 text-[13px] font-medium uppercase tracking-wide text-fg/45">{title}</h3>}
+      <div className="overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] ring-1 ring-white/[.06]">{children}</div>
       {footer && <p className="mt-2 px-4 text-xs leading-relaxed text-muted">{footer}</p>}
     </section>
   );
@@ -14,10 +14,10 @@ export function Group({ title, footer, children }: { title?: string; footer?: Re
 
 export function Row({ label, desc, children, stack }: { label: React.ReactNode; desc?: React.ReactNode; children?: React.ReactNode; stack?: boolean }) {
   return (
-    <div className={`border-b border-white/5 px-4 py-3.5 last:border-0 ${stack ? "space-y-3" : "flex items-center gap-4"}`}>
+    <div className={`border-b border-white/[.07] px-4 py-3 last:border-0 ${stack ? "space-y-3" : "flex items-center gap-4"}`}>
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{label}</p>
-        {desc && <p className="mt-0.5 text-xs leading-relaxed text-muted">{desc}</p>}
+        <p className="text-[16px]">{label}</p>
+        {desc && <p className="mt-0.5 text-[13px] leading-snug text-fg/45">{desc}</p>}
       </div>
       {children && <div className={stack ? "" : "shrink-0"}>{children}</div>}
     </div>
@@ -31,7 +31,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-[31px] w-[51px] rounded-full transition-colors ${checked ? "bg-accent" : "bg-white/15"}`}
+      className={`relative h-[31px] w-[51px] rounded-full transition-colors ${checked ? "bg-[#34c759]" : "bg-white/15"}`}
     >
       <span className={`absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow-md transition-all ${checked ? "left-[22px]" : "left-[2px]"}`} />
     </button>

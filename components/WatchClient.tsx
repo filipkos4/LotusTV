@@ -200,7 +200,7 @@ export function WatchClient(p: Props) {
   const failed = (groups ?? []).filter((g) => g.error);
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 pt-[calc(env(safe-area-inset-top)+4.5rem)] md:px-10 md:pt-24">
+    <div className="mx-auto max-w-[1400px] px-4 pt-[calc(env(safe-area-inset-top)+4.5rem)] md:px-10 md:pt-[calc(env(safe-area-inset-top)+2rem)]">
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
         <Link href={p.backHref} className="text-xl font-black tracking-tight hover:text-accent-soft md:text-3xl">
           {p.name}
@@ -209,14 +209,12 @@ export function WatchClient(p: Props) {
       </div>
 
       {nativeEntry && !selected ? (
-        <div className="relative flex aspect-video flex-col items-center justify-center gap-4 overflow-hidden rounded-2xl bg-surface ring-1 ring-white/10">
-          {p.poster && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
-          )}
-          <p className="relative text-muted">Reproducira se u VLC playeru</p>
-          <button onClick={() => launchNative(nativeEntry)} className="relative rounded-full bg-fg px-6 py-2.5 font-bold text-bg">▶ Nastavi gledati</button>
-        </div>
+        <Stage poster={p.poster} label={p.label} title={p.episodeTitle}>
+          <p className="text-[15px] font-semibold text-fg/75">Reproducira se u VLC playeru</p>
+          <button onClick={() => launchNative(nativeEntry)} className="mt-3 flex items-center gap-2 rounded-full bg-fg px-6 py-3 font-bold text-bg shadow-xl active:scale-95">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>Nastavi gledati
+          </button>
+        </Stage>
       ) : selected ? (
         <Player
           key={selected.key}
@@ -231,18 +229,18 @@ export function WatchClient(p: Props) {
           metaId={p.metaId}
         />
       ) : (
-        <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-2xl bg-surface ring-1 ring-white/10">
-          {p.poster && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={p.poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
-          )}
-          <p className="relative flex items-center gap-3 text-lg text-muted">
-            {(groups === null || (wantsAuto && !autoChosen.current && entries.length > 0)) && (
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-            )}
-            {groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore u addonima…") : entries.length ? "Odaberi izvor ispod" : "Nema izvora"}
+        <Stage poster={p.poster} label={p.label} title={p.episodeTitle}>
+          {(groups === null || (wantsAuto && !autoChosen.current && entries.length > 0)) ? (
+            <span className="relative mb-3 flex h-14 w-14 items-center justify-center">
+              <span className="absolute inset-0 animate-spin rounded-full border-[3px] border-white/15 border-t-accent" />
+              <svg viewBox="0 0 24 24" className="ml-0.5 h-6 w-6" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+          ) : null}
+          <p className="text-[16px] font-bold">
+            {groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore…") : entries.length ? "Odaberi izvor ispod" : "Nema izvora"}
           </p>
-        </div>
+          {groups === null && <p className="mt-1 text-[13px] text-fg/55">Pitam addone za najbolju kvalitetu</p>}
+        </Stage>
       )}
 
       <section className="mt-8">
@@ -315,6 +313,26 @@ export function WatchClient(p: Props) {
           </p>
         )}
       </section>
+    </div>
+  );
+}
+
+/** Velika slika epizode s porukom u sredini (dok se traže izvori) */
+function Stage({ poster, label, title, children }: { poster?: string; label?: string; title?: string; children: React.ReactNode }) {
+  return (
+    <div className="relative flex aspect-video flex-col items-center justify-center overflow-hidden rounded-2xl bg-surface text-center ring-1 ring-white/10 md:rounded-3xl">
+      {poster && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt="" className="absolute inset-0 h-full w-full scale-105 object-cover opacity-70 blur-[2px]" />
+      )}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,.45),rgba(0,0,0,.85))]" />
+      <div className="relative flex flex-col items-center px-6">{children}</div>
+      {(label || title) && (
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 text-left md:p-5">
+          {label && <p className="text-[12px] font-bold uppercase tracking-wider text-accent-soft">{label}</p>}
+          {title && <p className="line-clamp-1 text-[15px] font-bold md:text-lg">{title}</p>}
+        </div>
+      )}
     </div>
   );
 }

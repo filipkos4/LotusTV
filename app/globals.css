@@ -77,3 +77,27 @@ body { background: var(--color-bg); color: var(--color-fg); }
 @media (prefers-reduced-motion: reduce) {
   .page-in { animation: none; }
 }
+
+/* boja stranice serije (postupno prelazi u boju iz slike) */
+@property --page { syntax: "<color>"; inherits: true; initial-value: #08080c; }
+.drama-page { --page: var(--color-bg); transition: --page 0.9s ease; }
+
+/* View Transitions: plakat → velika slika */
+::view-transition-group(hero) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+::view-transition-old(hero), ::view-transition-new(hero) { height: 100%; object-fit: cover; overflow: clip; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
+
+/* mikroanimacije */
+@keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.1); } 70% { transform: scale(0.97); } 100% { transform: scale(1); } }
+.pop { animation: pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1); }
+@keyframes check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes check-in { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.check-in { animation: check-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.check-in path { stroke-dasharray: 24; animation: check-draw 0.4s 0.12s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .pop, .check-in, .check-in path { animation: none; } }
+
+/* tipografija: uravnoteženi naslovi, ljepše brojke, glađi font */
+h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+p { text-wrap: pretty; }
+body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11"; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
