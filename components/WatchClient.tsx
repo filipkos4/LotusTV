@@ -221,6 +221,8 @@ export function WatchClient(p: Props) {
   const sub = [p.label, epTitle].filter(Boolean);
   const resumeAt = useMemo(() => resumeTime(p.videoId), [p.videoId]);
   const refresh = () => { tap(); forgetStreams(p.type, p.videoId); setFilter("all"); setReload((n) => n + 1); };
+  // po addonu (kao u Stremiju), addon s najboljim izvorom prvi
+  const grouped = [...shown.reduce((m, e) => m.set(e.addon, [...(m.get(e.addon) ?? []), e]), new Map<string, Entry[]>())];
   const sourceList = (
     <>
     <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 py-1 md:mx-0 md:px-0">
@@ -240,18 +242,23 @@ export function WatchClient(p: Props) {
 
     {groups === null && [0, 1, 2].map((i) => <div key={i} className="h-[150px] animate-pulse rounded-2xl bg-white/[.07]" />)}
 
-    <ul className="space-y-2.5">
-      {shown.map((e) => (
-        <SourceCard
-          key={e.key}
-          e={e}
-          best={best?.key === e.key}
-          active={selected?.key === e.key || nativeEntry?.key === e.key}
-          vlc={native && playKind(e.stream) === "direct" && goesToVlc(e.stream)}
-          onPlay={() => choose(e)}
-        />
-      ))}
-    </ul>
+    {grouped.map(([addon, list]) => (
+      <section key={addon} className="space-y-2.5">
+        <h3 className="px-2 pt-3 text-[17px] font-extrabold md:text-[15px] md:text-fg/80">{addon}</h3>
+        <ul className="space-y-2.5">
+          {list.map((e) => (
+            <SourceCard
+              key={e.key}
+              e={e}
+              best={best?.key === e.key}
+              active={selected?.key === e.key || nativeEntry?.key === e.key}
+              vlc={native && playKind(e.stream) === "direct" && goesToVlc(e.stream)}
+              onPlay={() => choose(e)}
+            />
+          ))}
+        </ul>
+      </section>
+    ))}
 
     {groups && !visible.length && (
       <div className="rounded-2xl bg-white/[.07] px-4 py-5 text-center backdrop-blur-xl">
@@ -305,20 +312,29 @@ export function WatchClient(p: Props) {
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
               </Link>
             </div>
-            <div className="flex min-h-[30svh] flex-1 flex-col justify-end px-6 pb-6 md:justify-center md:px-12 md:pb-0">
-              {p.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.logo} alt={p.name} className="max-h-[110px] w-auto max-w-[78%] self-start object-contain object-left drop-shadow-[0_4px_24px_rgba(0,0,0,.6)] md:max-h-[170px] md:max-w-[85%]" />
-              ) : (
-                <h1 className="text-balance text-[34px] font-black leading-[1.05] tracking-tight drop-shadow-lg md:text-[52px]">{p.name}</h1>
-              )}
-              {sub.length > 0 && (
-                <p className="mt-4 text-[15px] font-bold text-fg/85 drop-shadow md:text-[17px]">
-                  {p.label && <span className="text-accent-soft">{p.label}</span>}
-                  {p.label && epTitle && <span className="px-1.5 text-fg/40">·</span>}
-                  {epTitle}
-                </p>
-              )}
+            <div className="flex min-h-[22svh] flex-1 flex-col justify-end px-5 pb-5 md:justify-center md:px-12 md:pb-0">
+              {/* mobitel: oznaka, naslov epizode, serija */}
+              <div className="md:hidden">
+                {p.label && <p className="text-[15px] font-extrabold drop-shadow">{p.label}</p>}
+                <h1 className="mt-0.5 text-balance text-[32px] font-black leading-[1.08] tracking-tight drop-shadow-lg">{epTitle ?? p.name}</h1>
+                {epTitle && <Link href={p.backHref} className="mt-0.5 inline-block text-[16px] font-bold text-fg/65 active:opacity-60">{p.name}</Link>}
+              </div>
+              {/* iPad / Mac: logo serije */}
+              <div className="hidden md:block">
+                {p.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.logo} alt={p.name} className="max-h-[170px] w-auto max-w-[85%] object-contain object-left drop-shadow-[0_4px_24px_rgba(0,0,0,.6)]" />
+                ) : (
+                  <h1 className="text-balance text-[52px] font-black leading-[1.05] tracking-tight drop-shadow-lg">{p.name}</h1>
+                )}
+                {sub.length > 0 && (
+                  <p className="mt-4 text-[17px] font-bold text-fg/85 drop-shadow">
+                    {p.label && <span className="text-accent-soft">{p.label}</span>}
+                    {p.label && epTitle && <span className="px-1.5 text-fg/40">·</span>}
+                    {epTitle}
+                  </p>
+                )}
+              </div>
               {p.next && (
                 <Link href={watchHref(p.type, p.metaId, p.next.videoId, true)} onClick={() => tap()} className="mt-2 flex w-fit items-center gap-1 text-[14px] font-bold text-fg/70 active:opacity-60">
                   Sljedeća: {p.next.label}
@@ -383,15 +399,15 @@ function summary(i: StreamInfo) {
 function Backdrop({ p }: { p: Props }) {
   const img = p.background ?? p.poster ?? p.seriesPoster;
   return (
-    <div className="fixed inset-0 overflow-hidden">
+    <div className="absolute inset-x-0 top-0 h-[46svh] overflow-hidden md:fixed md:inset-0 md:h-auto">
       {img ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={img} alt="" className="animate-kenburns absolute inset-0 h-full w-full object-cover" />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-accent/30 to-bg" />
       )}
-      <div className="absolute inset-0 bg-black/35" />
-      <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/80 via-45% to-transparent to-80% md:hidden" />
+      <div className="absolute inset-0 bg-black/20 md:bg-black/35" />
+      <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/50 via-30% to-transparent to-70% md:hidden" />
       <div className="absolute inset-0 hidden bg-gradient-to-r from-black/70 via-black/20 to-black/60 md:block" />
       <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/50 to-transparent" />
     </div>
@@ -480,16 +496,16 @@ function SourceCard({ e, best, active, vlc, onPlay }: { e: Entry; best: boolean;
         onClick={onPlay}
         disabled={disabled}
         aria-label={`Pusti ${summary(i)}`}
-        className={`block w-full rounded-2xl px-4 py-3.5 text-left backdrop-blur-2xl transition active:scale-[0.985] ${active ? "bg-accent/25 ring-[1.5px] ring-accent" : "bg-white/[.09] ring-1 ring-white/[.06] active:bg-white/[.14]"} ${disabled ? "opacity-50" : ""}`}
+        className={`block w-full rounded-2xl px-4 py-4 text-left transition active:scale-[0.985] md:py-3.5 md:backdrop-blur-2xl ${active ? "bg-accent/25 ring-[1.5px] ring-accent" : "bg-[#141418] active:bg-[#1c1c21] md:bg-white/[.09] md:ring-1 md:ring-white/[.06] md:active:bg-white/[.14]"} ${disabled ? "opacity-50" : ""}`}
       >
         <div className="flex items-start gap-2">
-          <p className="min-w-0 flex-1 whitespace-pre-line text-[15px] font-extrabold leading-snug">{name}</p>
+          <p className="min-w-0 flex-1 whitespace-pre-line text-[17px] font-extrabold leading-snug md:text-[15px]">{name}</p>
           {tags.map((t) => (
             <span key={t} className={`shrink-0 rounded-md px-1.5 py-[2px] text-[10px] font-black uppercase tracking-wide ${t === "Najbolje" ? "bg-accent text-white" : "bg-white/15 text-fg/80"}`}>{t}</span>
           ))}
         </div>
-        {body && <p className="mt-1 whitespace-pre-line break-words text-[13.5px] font-semibold leading-[1.55] text-fg/85">{body}</p>}
-        {bytes ? <span className="mt-2.5 inline-block rounded-md bg-black/55 px-2 py-[3px] text-[11px] font-black uppercase tracking-wide text-fg/90">Veličina {fmtBytes(bytes)}</span> : null}
+        {body && <p className="mt-1 whitespace-pre-line break-words text-[15px] font-bold leading-[1.6] tracking-[.01em] text-fg/80 md:text-[13.5px] md:font-semibold md:leading-[1.55] md:tracking-normal md:text-fg/85">{body}</p>}
+        {bytes ? <span className="mt-2.5 inline-block rounded-lg bg-white/10 px-2.5 py-1 text-[13px] font-black uppercase md:rounded-md md:bg-black/55 md:px-2 md:py-[3px] md:text-[11px] tracking-wide text-fg/90">Veličina {fmtBytes(bytes)}</span> : null}
         {warn && <p className="mt-2 text-[12px] font-semibold text-gold">{warn}</p>}
       </button>
     </li>
