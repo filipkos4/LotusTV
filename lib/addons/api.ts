@@ -17,6 +17,11 @@ export function getStreams(type: string, id: string): Promise<AddonResult<Stream
   return p;
 }
 
+/** Zaboravi spremljene izvore (gumb za osvježavanje) */
+export function forgetStreams(type: string, id: string) {
+  streamCache.delete(`${type}|${id}`);
+}
+
 /** Unaprijed dohvati izvore (npr. za sljedeću epizodu dok gledaš ovu) */
 export function prefetchStreams(type: string, id: string) {
   getStreams(type, id).catch(() => {});

@@ -21,7 +21,7 @@ export function WatchPageClient() {
   if (loading || data?.key !== key)
     return (
       <div className="animate-pulse">
-        <div className="relative h-[62svh] min-h-[420px] max-h-[720px] bg-gradient-to-b from-surface to-bg">
+        <div className="relative h-[45svh] min-h-[300px] bg-gradient-to-b from-surface to-bg">
           <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[560px] flex-col items-center px-5">
             <div className="h-3.5 w-16 rounded bg-white/10" />
             <div className="mt-3 h-8 w-3/4 rounded-lg bg-white/10" />
@@ -45,6 +45,8 @@ export function WatchPageClient() {
       name={info?.name ?? "LotusTV"}
       poster={info?.backdrop}
       seriesPoster={info?.seriesPoster}
+      background={info?.background}
+      logo={info?.logo}
       label={info?.label}
       episodeTitle={info?.episodeTitle}
       backHref={info?.backHref ?? "/"}
