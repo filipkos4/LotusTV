@@ -7,7 +7,7 @@ import type { AddonResult, Stream, Subtitle } from "@/lib/addons/types";
 import { browserWarning, labelSubtitles, pickBest, pickSubtitle, playKind, quality, setSubPref, sortStreams } from "@/lib/streams";
 import { forgetIntro, getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
 import { tap } from "@/lib/haptics";
-import { hasNativePlayer, needsVlc, VlcPlayer, vlcPrefs } from "@/lib/native";
+import { hasNativePlayer, needsVlc, setPlayerOpen, VlcPlayer, vlcPrefs } from "@/lib/native";
 import { getSettings, useSettings } from "@/lib/settings";
 import { isWatched, readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
@@ -120,24 +120,30 @@ export function WatchClient(p: Props) {
       const sp = getSeriesPrefs(p.metaId);
       const pick = pickSubtitle(labeled, sp.subLang);
       const all = readProgress();
-      await VlcPlayer.play({
-        url: e.stream.url,
-        title: p.name,
-        subtitle: [p.label, p.episodeTitle].filter(Boolean).join(" · "),
-        startTime: resumeTime(p.videoId),
-        subtitles: labeled.map(({ url, lang, label }) => ({ url, lang, label })),
-        selectedSubtitle: pick ? labeled.indexOf(pick) : undefined,
-        nextLabel: p.next?.label,
-        prefs: vlcPrefs(getSettings()),
-        series: { introStart: sp.introStart, introEnd: sp.introEnd, subDelayMs: sp.subDelayMs, audioName: sp.audioName, outroFromEnd: sp.outroFromEnd },
-        artwork: p.poster ?? p.seriesPoster,
-        systemCompatible: !needsVlc(e.stream),
-        episodes: p.episodes?.map((x) => {
-          const pr = all[x.videoId];
-          return { id: x.videoId, label: x.label, title: x.title, still: x.still, watched: pr ? isWatched(pr) : false };
-        }),
-        currentEpisode: p.videoId,
-      });
+      setPlayerOpen(true);
+      try {
+        await VlcPlayer.play({
+          url: e.stream.url,
+          title: p.name,
+          subtitle: [p.label, p.episodeTitle].filter(Boolean).join(" · "),
+          startTime: resumeTime(p.videoId),
+          subtitles: labeled.map(({ url, lang, label }) => ({ url, lang, label })),
+          selectedSubtitle: pick ? labeled.indexOf(pick) : undefined,
+          nextLabel: p.next?.label,
+          prefs: vlcPrefs(getSettings()),
+          series: { introStart: sp.introStart, introEnd: sp.introEnd, subDelayMs: sp.subDelayMs, audioName: sp.audioName, outroFromEnd: sp.outroFromEnd },
+          artwork: p.poster ?? p.seriesPoster,
+          systemCompatible: !needsVlc(e.stream),
+          episodes: p.episodes?.map((x) => {
+            const pr = all[x.videoId];
+            return { id: x.videoId, label: x.label, title: x.title, still: x.still, watched: pr ? isWatched(pr) : false };
+          }),
+          currentEpisode: p.videoId,
+        });
+      } catch (err) {
+        setPlayerOpen(false);
+        throw err;
+      }
     },
     [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label, p.poster, p.seriesPoster, p.episodes],
   );
@@ -196,7 +202,7 @@ export function WatchClient(p: Props) {
     if (!hasNativePlayer()) return;
     const handles = [
       VlcPlayer.addListener("progress", (d) => progressRef.current(d.time, d.duration)),
-      VlcPlayer.addListener("closed", (d) => { if (d.duration > 0) progressRef.current(d.time, d.duration); }),
+      VlcPlayer.addListener("closed", (d) => { if (d.duration > 0) progressRef.current(d.time, d.duration); setPlayerOpen(false); }),
       VlcPlayer.addListener("next", () => endedRef.current()),
       VlcPlayer.addListener("episode", (d) => goEpisode.current(d.videoId)),
       VlcPlayer.addListener("subtitle", (d) => {

@@ -8,6 +8,7 @@
 import { readProgress, isWatched } from "./progress";
 import { library, readTracks, saveTrack, setStatus, trackKey, type LibEntry, type Status } from "./tracking";
 import { findByImdb, getTv, img } from "./tmdb";
+import { isPlayerOpen } from "./native";
 
 const API = process.env.NEXT_PUBLIC_SIMKL_API || "https://api.simkl.com";
 const APP = "lotustv";
@@ -384,14 +385,16 @@ export function startSimkl() {
   const on = () => Boolean(read<Auth | null>(AUTH, null)?.access);
   const soon = (ms: number, o?: { pushOnly?: boolean }) => { clearTimeout(timer); timer = setTimeout(() => void syncSimkl(o), ms); };
   if (on()) soon(3000);
-  const changed = () => { if (on() && !busy) soon(15_000, { pushOnly: true }); };
+  // dok je player otvoren ne šalje se ništa; nakon zatvaranja ide sve odjednom
+  const changed = () => { if (on() && !busy && !isPlayerOpen()) soon(15_000, { pushOnly: true }); };
   window.addEventListener("lotus:track", changed);
   window.addEventListener("lotus:progress", changed);
+  window.addEventListener("lotus:player-closed", changed);
   let last = Date.now();
   document.addEventListener("visibilitychange", () => {
     if (!on()) return;
     if (document.visibilityState === "hidden") soon(0, { pushOnly: true });
-    else if (Date.now() - last > 60_000) { last = Date.now(); soon(1000); }
+    else if (Date.now() - last > 5 * 60_000) { last = Date.now(); soon(1000); }
   });
 }
 

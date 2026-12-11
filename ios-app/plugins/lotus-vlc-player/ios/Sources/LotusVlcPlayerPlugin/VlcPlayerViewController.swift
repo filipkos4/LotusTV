@@ -746,6 +746,13 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     private func setControls(visible: Bool) {
+        if visible && !isScrubbing {
+            // vrijeme se ne crta dok su kontrole skrivene: osvježi ga prije prikaza
+            let t = currentSeconds(), d = durationSeconds()
+            timeLabel.text = format(t)
+            remainingLabel.text = d > 0 ? "-" + format(d - t) : "--:--"
+            slider.value = player.position
+        }
         UIView.animate(withDuration: 0.25) { self.overlay.alpha = visible ? 1 : 0 }
         if visible { scheduleHide() } else { hideTimer?.invalidate() }
     }
@@ -1413,6 +1420,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             case .buffering:
                 if !self.player.isPlaying { self.spinner.startAnimating() }
             case .playing:
+                // dok video ide, zaslon se ne gasi; na pauzi smije (štedi bateriju)
+                UIApplication.shared.isIdleTimerDisabled = true
                 self.spinner.stopAnimating()
                 self.messageLabel.isHidden = true
                 self.scheduleHide()
@@ -1424,10 +1433,13 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                     if let f = self.pendingSlave { self.pendingSlave = nil; self.attachSubtitle(f) }
                 }
             case .paused:
+                UIApplication.shared.isIdleTimerDisabled = false
+                self.reportProgress()
                 self.setControls(visible: true)
                 self.hideTimer?.invalidate()
                 self.updateNowPlaying()
             case .error:
+                UIApplication.shared.isIdleTimerDisabled = false
                 self.spinner.stopAnimating()
                 self.messageLabel.text = "Ovaj izvor se ne može pustiti. Zatvori player i probaj drugi izvor."
                 self.messageLabel.isHidden = false
@@ -1454,6 +1466,15 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         detectOutroChapter()
     }
 
+    /// Napredak prema aplikaciji (svakih 10 s, na pauzi i pri zatvaranju)
+    private func reportProgress() {
+        let d = durationSeconds()
+        guard d > 0 else { return }
+        lastReport = Date()
+        onProgress?(currentSeconds(), d)
+        updateNowPlaying()
+    }
+
     func mediaPlayerTimeChanged(_ aNotification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
@@ -1469,15 +1490,14 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             self.updateOutro(t, d)
             let subsOn = self.player.currentVideoSubTitleIndex >= 0
             if self.delayStack?.isHidden == subsOn { self.delayStack?.isHidden = !subsOn }
-            if !self.isScrubbing {
+            // vrijeme i traka samo dok se kontrole vide (inače nepotrebno crtanje)
+            if !self.isScrubbing && self.overlay.alpha > 0.01 {
                 self.timeLabel.text = self.format(t)
                 self.remainingLabel.text = d > 0 ? "-" + self.format(d - t) : "--:--"
                 self.slider.value = self.player.position
             }
-            if Date().timeIntervalSince(self.lastReport) > 5, d > 0 {
-                self.lastReport = Date()
-                self.onProgress?(t, d)
-                self.updateNowPlaying()
+            if Date().timeIntervalSince(self.lastReport) > 10, d > 0 {
+                self.reportProgress()
             }
         }
     }

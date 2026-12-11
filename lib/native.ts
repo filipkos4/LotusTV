@@ -58,6 +58,18 @@ interface VlcPlayerPlugin {
 
 export const VlcPlayer = registerPlugin<VlcPlayerPlugin>("VlcPlayer");
 
+/**
+ * Je li nativni player otvoren. Dok gledaš, pozadinski poslovi (sinkronizacija, Simkl)
+ * miruju i pošalju se odjednom kad zatvoriš player: manje paljenja mreže, manje baterije.
+ */
+let playerOpen = false;
+export const isPlayerOpen = () => playerOpen;
+export function setPlayerOpen(open: boolean) {
+  if (playerOpen === open) return;
+  playerOpen = open;
+  window.dispatchEvent(new Event(open ? "lotus:player-open" : "lotus:player-closed"));
+}
+
 export const hasNativePlayer = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("VlcPlayer");
 
 /** Izvori koje iOS (AVPlayer) ne može pustiti, pa idu ravno u VLC player */

@@ -7,6 +7,8 @@
 // Spajanje je "trosmjerno": uspoređuje se lokalno, udaljeno i zadnje zajedničko stanje,
 // pa se brisanja ne vraćaju i ništa se ne gubi kad gledaš na dva uređaja.
 
+import { isPlayerOpen } from "./native";
+
 const API = process.env.NEXT_PUBLIC_SYNC_API || "https://api.github.com";
 const FILE = "lotustv-sync.json";
 
@@ -230,12 +232,15 @@ export function startAutoSync() {
   const soon = (ms: number) => { clearTimeout(timer); timer = setTimeout(() => void syncNow(), ms); };
   if (localStorage.getItem(TOKEN)) soon(1500);
   lastLocal = fingerprint();
-  // lokalne promjene: provjera svakih 10 s, slanje ~8 s nakon zadnje promjene
-  setInterval(() => {
-    if (!localStorage.getItem(TOKEN) || document.visibilityState !== "visible") return;
+  // lokalne promjene: slanje ~8 s nakon zadnje promjene. Dok je player otvoren ne šalje se
+  // ništa (napredak se sprema svakih 10 s), nego sve odjednom nakon zatvaranja.
+  const check = () => {
+    if (!localStorage.getItem(TOKEN) || document.visibilityState !== "visible" || isPlayerOpen()) return;
     const f = fingerprint();
     if (f !== lastLocal) { lastLocal = f; soon(8000); }
-  }, 10000);
+  };
+  for (const e of ["lotus:progress", "lotus:track", "lotus:player-closed"]) window.addEventListener(e, () => setTimeout(check, 0));
+  setInterval(check, 60_000); // lista i postavke po seriji nemaju događaj
   // povratak u aplikaciju: povuci s drugih uređaja; odlazak: pošalji odmah
   document.addEventListener("visibilitychange", () => {
     if (!localStorage.getItem(TOKEN)) return;
@@ -243,5 +248,5 @@ export function startAutoSync() {
     else if (fingerprint() !== lastLocal) void syncNow();
   });
   // povremeno povuci (npr. dok je aplikacija otvorena na iPadu, a gledaš na iPhoneu)
-  setInterval(() => { if (localStorage.getItem(TOKEN) && document.visibilityState === "visible") soon(0); }, 3 * 60 * 1000);
+  setInterval(() => { if (localStorage.getItem(TOKEN) && document.visibilityState === "visible" && !isPlayerOpen()) soon(0); }, 5 * 60 * 1000);
 }

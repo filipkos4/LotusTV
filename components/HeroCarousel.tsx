@@ -27,6 +27,8 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [i, setI] = useState(0);
   const [{ heroAutoplay, heroTrailer }] = useSettings();
   const [trailerOn, setTrailerOn] = useState(false);
+  // jedan trailer po posjeti naslovnoj (video u petlji brzo troši bateriju)
+  const [trailerDone, setTrailerDone] = useState(false);
   const [muted, setMuted] = useState(true);
   const [desk, setDesk] = useState<boolean | null>(null);
   useEffect(() => {
@@ -47,10 +49,10 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   // trailer krene 2,5 s nakon što se slajd pojavi; dok traje, nema automatskog listanja
   useEffect(() => {
     setTrailerOn(false);
-    if (!heroTrailer || !cur?.trailer || !inView) return;
+    if (!heroTrailer || !cur?.trailer || !inView || trailerDone) return;
     const t = setTimeout(() => setTrailerOn(true), 2500);
     return () => clearTimeout(t);
-  }, [i, heroTrailer, cur?.trailer, inView]);
+  }, [i, heroTrailer, cur?.trailer, inView, trailerDone]);
   useEffect(() => {
     if (slides.length < 2 || !heroAutoplay || trailerOn || !inView) return;
     const t = setInterval(() => setI((x) => (x + 1) % slides.length), 8000);
@@ -61,7 +63,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const s = slides[i];
   const go = (d: number) => { tap(); setI((x) => (x + d + slides.length) % slides.length); };
   const trailer = trailerOn && s.trailer ? (
-    <HeroTrailer key={s.trailer} ytKey={s.trailer} muted={muted} onEnd={() => { setTrailerOn(false); if (slides.length > 1) setI((x) => (x + 1) % slides.length); }} />
+    <HeroTrailer key={s.trailer} ytKey={s.trailer} muted={muted} onEnd={() => { setTrailerOn(false); setTrailerDone(true); if (slides.length > 1) setI((x) => (x + 1) % slides.length); }} />
   ) : null;
   const muteBtn = trailerOn && s.trailer ? (
     <button onClick={() => { tap(); setMuted((m) => !m); }} aria-label={muted ? "Uključi zvuk" : "Isključi zvuk"} className="glass absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 flex h-10 w-10 items-center justify-center rounded-full md:right-10 md:top-24">
