@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { PersonCard, PosterCard, PosterGrid, type PersonItem, type PosterItem } from "@/components/cards";
 import { FadeImg } from "@/components/FadeImg";
 import { Rail } from "@/components/Rail";
@@ -75,9 +75,17 @@ export function SearchClient() {
   const [loading, setLoading] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const discoverRef = useRef<HTMLElement>(null);
   const sugg = useSuggestions(focus && input.trim() !== q ? input : "");
 
+  const [stuck, setStuck] = useState(false);
   useEffect(() => setRecent(getRecent()), []);
+  useEffect(() => {
+    const on = () => setStuck(window.scrollY > 40);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   useEffect(() => setInput(q), [q]);
 
   useEffect(() => {
@@ -103,16 +111,18 @@ export function SearchClient() {
   const showSugg = focus && input.trim() && input.trim() !== q;
 
   return (
-    <div className="space-y-8">
-      <div className="mx-auto max-w-[1600px] px-4 md:px-10">
-        <h1 className="mb-5 text-[2.6rem] font-black leading-none tracking-tight md:text-5xl">Pretraga</h1>
+    <div>
+      <h1 className="mx-auto max-w-[1600px] px-4 text-[34px] font-black leading-none tracking-tight md:px-10 md:text-5xl">Pretraga</h1>
+      <div
+        className={`sticky top-0 z-30 mt-[calc(0.5rem-env(safe-area-inset-top))] pb-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] transition-colors duration-200 ${stuck ? "bg-bg/95 shadow-[0_1px_0_rgba(255,255,255,.06)] backdrop-blur-2xl" : ""}`}
+      >
         <form
-          className="relative flex items-center gap-3"
+          className="relative mx-auto flex max-w-[1600px] items-center gap-3 px-4 md:px-10"
           onSubmit={(e) => { e.preventDefault(); commit(input); }}
           role="search"
         >
           <div className="relative flex-1">
-            <svg viewBox="0 0 24 24" className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <svg viewBox="0 0 24 24" className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
               <path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" />
             </svg>
             <input
@@ -125,76 +135,85 @@ export function SearchClient() {
               onFocus={() => setFocus(true)}
               onBlur={() => setTimeout(() => setFocus(false), 150)}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Drame, glumci…"
-              className="w-full rounded-2xl bg-[#1c1c20] py-4 pl-12 pr-11 text-lg outline-none ring-1 ring-white/5 transition placeholder:text-muted focus:ring-accent/60 [&::-webkit-search-cancel-button]:hidden"
+              placeholder="Drame, glumci, kineski naziv…"
+              className="h-11 w-full rounded-xl bg-white/[.09] pl-10 pr-10 text-[17px] outline-none transition placeholder:text-muted focus:bg-white/[.12] [&::-webkit-search-cancel-button]:hidden"
             />
             {input && (
               <button type="button" aria-label="Obriši" onMouseDown={(e) => e.preventDefault()} onClick={() => { setInput(""); inputRef.current?.focus(); }}
-                className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/25 text-xs font-black text-bg">✕</button>
+                className="absolute right-3 top-1/2 flex h-[18px] w-[18px] -translate-y-1/2 items-center justify-center rounded-full bg-white/40 text-bg">
+                <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+              </button>
             )}
           </div>
           {(focus || q) && (
-            <button type="button" onClick={() => commit("")} className="shrink-0 text-[16px] font-semibold text-accent-soft">Odustani</button>
+            <button type="button" onClick={() => commit("")} className="shrink-0 text-[17px] font-medium text-accent-soft active:opacity-60">Odustani</button>
           )}
 
           {/* prijedlozi */}
           {showSugg && sugg && (sugg.tv.length > 0 || sugg.people.length > 0) && (
-            <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-[#1c1c20]/[.98] shadow-2xl shadow-black/60 ring-1 ring-white/10" onMouseDown={(e) => e.preventDefault()}>
+            <div className="absolute inset-x-4 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-[#1c1c22] md:inset-x-10 shadow-2xl shadow-black/60 ring-1 ring-white/10 backdrop-blur-2xl" onMouseDown={(e) => e.preventDefault()}>
               {sugg.tv.map((t) => (
-                <button key={t.id} type="button" onClick={() => open(dramaHref(t.id))} className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-white/5">
-                  <span className="h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-2">
+                <button key={t.id} type="button" onClick={() => open(dramaHref(t.id))} className="flex w-full items-center gap-3 px-3 py-2 text-left active:bg-white/5">
+                  <span className="h-[3.4rem] w-[2.3rem] shrink-0 overflow-hidden rounded-md bg-surface-2">
                     {t.poster_path && <FadeImg src={img(t.poster_path, "w92")} alt="" className="h-full w-full object-cover" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[16px] font-bold"><Highlight text={t.name} q={input} /></span>
+                    <span className="block truncate text-[16px] font-semibold"><Highlight text={t.name} q={input} /></span>
                     <span className="block truncate text-[13px] text-muted">
-                      {[t.original_name !== t.name ? t.original_name : null, t.first_air_date?.slice(0, 4), t.vote_count && t.vote_count >= 5 ? `★ ${(t.vote_average ?? 0).toFixed(1)}` : null].filter(Boolean).join(" · ")}
+                      {["Drama", t.first_air_date?.slice(0, 4), t.original_name !== t.name ? t.original_name : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  <span className="text-muted">›</span>
+                  {t.vote_count && t.vote_count >= 5 ? <span className="text-[13px] font-bold text-gold">★ {(t.vote_average ?? 0).toFixed(1)}</span> : null}
                 </button>
               ))}
               {sugg.people.map((p) => (
-                <button key={p.id} type="button" onClick={() => open(personHref(p.id))} className="flex w-full items-center gap-3 border-t border-white/5 px-3 py-2.5 text-left active:bg-white/5">
-                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-surface-2">
+                <button key={p.id} type="button" onClick={() => open(personHref(p.id))} className="flex w-full items-center gap-3 px-3 py-2 text-left active:bg-white/5">
+                  <span className="h-[2.3rem] w-[2.3rem] shrink-0 overflow-hidden rounded-full bg-surface-2">
                     {p.profile_path && <FadeImg src={img(p.profile_path, "w92")} alt="" className="h-full w-full object-cover" />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[16px] font-bold"><Highlight text={p.name} q={input} /></span>
+                    <span className="block truncate text-[16px] font-semibold"><Highlight text={p.name} q={input} /></span>
                     <span className="block text-[13px] text-muted">Glumac</span>
                   </span>
-                  <span className="text-muted">›</span>
                 </button>
               ))}
-              <button type="submit" className="flex w-full items-center gap-2 border-t border-white/5 px-4 py-3.5 text-left text-[15px] font-bold text-accent-soft active:bg-white/5">
+              <button type="submit" className="flex w-full items-center gap-2.5 border-t border-white/[.07] px-3.5 py-3 text-left text-[15px] font-semibold text-accent-soft active:bg-white/5">
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" /></svg>
                 Svi rezultati za „{input.trim()}”
               </button>
             </div>
           )}
         </form>
+      </div>
 
+      <div className="mx-auto max-w-[1600px] px-4 md:px-10">
         {/* nedavne pretrage */}
         {!q && recent.length > 0 && (
-          <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[13px] font-bold uppercase tracking-widest text-muted">Nedavno</h2>
-              <button onClick={() => { localStorage.removeItem(RECENT); setRecent([]); }} className="text-[13px] font-semibold text-accent-soft">Obriši</button>
+          <div className="mt-2">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-[20px] font-black tracking-tight">Nedavno</h2>
+              <button onClick={() => { tap(); localStorage.removeItem(RECENT); setRecent([]); }} className="text-[15px] font-medium text-accent-soft active:opacity-60">Obriši</button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {recent.map((r) => (
-                <button key={r} onClick={() => commit(r)} className="flex items-center gap-1.5 rounded-full bg-[#1c1c20] px-3.5 py-2 text-[14px] font-semibold ring-1 ring-white/5 active:scale-95">
-                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-muted" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
-                  {r}
-                </button>
+            <div className="mt-1 divide-y divide-white/[.07]">
+              {recent.slice(0, 4).map((r) => (
+                <div key={r} className="flex items-center">
+                  <button onClick={() => commit(r)} className="flex flex-1 items-center gap-3 py-3 text-left text-[16px] active:opacity-60">
+                    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] text-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" /></svg>
+                    <span className="truncate">{r}</span>
+                  </button>
+                  <button aria-label="Upiši" onClick={() => { setInput(r); inputRef.current?.focus(); }} className="p-2 text-muted active:opacity-60">
+                    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M17 17 7 7m0 0v8m0-8h8" /></svg>
+                  </button>
+                </div>
               ))}
             </div>
           </div>
         )}
       </div>
 
-      {!q && <GenreTiles active={g} />}
-      {!q && <Discover key={g} initialGenre={g} />}
+      <div className="mt-7 space-y-9">
+      {!q && <GenreTiles active={g} onPick={() => setTimeout(() => discoverRef.current?.scrollIntoView({ behavior: "smooth" }), 60)} />}
+      {!q && <Discover ref={discoverRef} key={g} initialGenre={g} />}
 
       {loading && (
         <div className="mx-auto grid max-w-[1600px] grid-cols-3 gap-3 px-4 sm:grid-cols-4 md:grid-cols-6 md:px-10">
@@ -203,7 +222,7 @@ export function SearchClient() {
       )}
       {!loading && empty && (
         <div className="mx-auto max-w-[1600px] px-4 py-10 text-center md:px-10">
-          <p className="text-5xl">🔍</p>
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/[.07]"><svg viewBox="0 0 24 24" className="h-7 w-7 text-muted" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm9 16-4-4" /></svg></div>
           <p className="mt-3 text-lg font-bold">Nema rezultata za „{q}”</p>
           <p className="mt-1 text-muted">Probaj engleski ili kineski naziv, ili ime glumca.</p>
         </div>
@@ -216,7 +235,7 @@ export function SearchClient() {
           )}
           {res.dramas.length > 0 && (
             <section className="mx-auto max-w-[1600px] px-4 md:px-10">
-              <h2 className="mb-4 text-[22px] font-extrabold tracking-tight md:text-2xl">Drame</h2>
+              <h2 className="mb-3 text-[22px] font-black tracking-tight">Drame</h2>
               <PosterGrid items={res.dramas} />
             </section>
           )}
@@ -225,6 +244,7 @@ export function SearchClient() {
           ))}
         </>
       )}
+      </div>
     </div>
   );
 }
@@ -234,7 +254,7 @@ function TopResult({ t }: { t: TvListItem }) {
   const bg = img(t.backdrop_path ?? t.poster_path, "w780");
   return (
     <section className="mx-auto max-w-[1600px] px-4 md:px-10">
-      <h2 className="mb-3 text-[22px] font-extrabold tracking-tight">Najbolji rezultat</h2>
+      <h2 className="mb-3 text-[22px] font-black tracking-tight">Najbolji rezultat</h2>
       <Link href={dramaHref(t.id)} onClick={() => tap()} className="group relative block aspect-[16/9] overflow-hidden rounded-[1.4rem] bg-surface-2 ring-1 ring-white/10 active:scale-[0.99] transition md:max-w-xl">
         {bg && <FadeImg src={bg} alt="" className="h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" />
@@ -250,36 +270,63 @@ function TopResult({ t }: { t: TvListItem }) {
   );
 }
 
-/** Žanrovi kao šarene pločice */
-const TILES: { id: number; label: string; from: string; to: string; icon: string }[] = [
-  { id: 10765, label: "Fantastika", from: "#7c3aed", to: "#1e1b4b", icon: "🐉" },
-  { id: 10759, label: "Akcija i wuxia", from: "#dc2626", to: "#450a0a", icon: "⚔️" },
-  { id: 18, label: "Drama", from: "#db2777", to: "#4a044e", icon: "🎭" },
-  { id: 35, label: "Komedija", from: "#f59e0b", to: "#78350f", icon: "😄" },
-  { id: 9648, label: "Misterij", from: "#0891b2", to: "#082f49", icon: "🕵️" },
-  { id: 80, label: "Krimi", from: "#475569", to: "#0f172a", icon: "🔎" },
-  { id: 10768, label: "Povijest i politika", from: "#b45309", to: "#292524", icon: "🏯" },
-  { id: 10766, label: "Sapunica", from: "#e11d48", to: "#3f0d1d", icon: "💕" },
+/** Žanrovi: pločice sa slikom najpopularnije drame tog žanra */
+const TILES: { id: number; label: string; color: string }[] = [
+  { id: 10765, label: "Fantastika", color: "124 58 237" },
+  { id: 10759, label: "Akcija i wuxia", color: "220 38 38" },
+  { id: 18, label: "Drama", color: "219 39 119" },
+  { id: 35, label: "Komedija", color: "217 119 6" },
+  { id: 9648, label: "Misterij", color: "8 145 178" },
+  { id: 80, label: "Krimi", color: "71 85 105" },
+  { id: 10768, label: "Povijest i politika", color: "180 83 9" },
+  { id: 10766, label: "Sapunica", color: "225 29 72" },
 ];
 
-function GenreTiles({ active }: { active: string }) {
+function useGenreArt() {
+  const [art, setArt] = useState<Record<number, string>>({});
+  useEffect(() => {
+    if (!hasTmdb()) return;
+    let alive = true;
+    Promise.all(TILES.map((t) => discoverCDramas({ with_genres: t.id, "vote_count.gte": 10 }).catch(() => [] as TvListItem[]))).then((lists) => {
+      if (!alive) return;
+      const used = new Set<number>();
+      const out: Record<number, string> = {};
+      lists.forEach((list, i) => {
+        const pick = list.find((x) => x.backdrop_path && !used.has(x.id));
+        if (pick) { used.add(pick.id); out[TILES[i].id] = img(pick.backdrop_path, "w780")!; }
+      });
+      setArt(out);
+    });
+    return () => { alive = false; };
+  }, []);
+  return art;
+}
+
+function GenreTiles({ active, onPick }: { active: string; onPick: () => void }) {
   const router = useRouter();
+  const art = useGenreArt();
   if (typeof window !== "undefined" && !hasTmdb()) return null;
   return (
     <section className="mx-auto max-w-[1600px] px-4 md:px-10">
-      <h2 className="mb-3 text-[22px] font-extrabold tracking-tight">Žanrovi</h2>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <h2 className="mb-3 text-[22px] font-black tracking-tight">Žanrovi</h2>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:gap-3.5">
         {TILES.map((t) => {
           const on = active === String(t.id);
           return (
             <button
               key={t.id}
-              onClick={() => { selection(); router.replace(on ? "/search/" : `/search/?g=${t.id}`, { scroll: false }); }}
-              className={`relative h-[4.6rem] overflow-hidden rounded-2xl px-4 text-left text-[16px] font-extrabold transition active:scale-95 ${on ? "ring-2 ring-white" : "ring-1 ring-white/10"}`}
-              style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }}
+              onClick={() => { selection(); router.replace(on ? "/search/" : `/search/?g=${t.id}`, { scroll: false }); if (!on) onPick(); }}
+              className={`relative aspect-[16/10] overflow-hidden rounded-[1.1rem] text-left transition active:scale-[0.97] ${on ? "ring-[2.5px] ring-white" : "ring-1 ring-white/10"}`}
+              style={{ background: `rgb(${t.color})` }}
             >
-              <span className="relative z-10">{t.label}</span>
-              <span className="absolute -bottom-2 -right-1 rotate-12 text-[2.6rem] opacity-80">{t.icon}</span>
+              {art[t.id] && <FadeImg src={art[t.id]} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+              <span className="absolute inset-0" style={{ background: `linear-gradient(200deg, rgb(${t.color} / .15), rgb(${t.color} / .55) 45%, rgb(0 0 0 / .85))` }} />
+              <span className="absolute inset-x-3 bottom-2.5 text-[17px] font-extrabold leading-tight drop-shadow md:text-[19px]">{t.label}</span>
+              {on && (
+                <span className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-black">
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+                </span>
+              )}
             </button>
           );
         })}
@@ -292,28 +339,26 @@ function GenreTiles({ active }: { active: string }) {
 const CATALOGS: { id: string; label: string; params: () => Record<string, string | number> }[] = [
   { id: "pop", label: "Popularno", params: () => ({}) },
   { id: "new", label: "Najnovije", params: () => ({ sort_by: "first_air_date.desc", "first_air_date.lte": new Date().toISOString().slice(0, 10), "vote_count.gte": 2 }) },
-  { id: "top", label: "Najbolje ocijenjene", params: () => ({ sort_by: "vote_average.desc", "vote_count.gte": 50 }) },
+  { id: "top", label: "Najbolje ocijenjeno", params: () => ({ sort_by: "vote_average.desc", "vote_count.gte": 50 }) },
   { id: "votes", label: "Najviše glasova", params: () => ({ sort_by: "vote_count.desc" }) },
 ];
 const GENRES = [10765, 10759, 18, 35, 9648, 80, 10768, 10766, 10751];
 const YEARS = Array.from({ length: 12 }, (_, i) => new Date().getFullYear() - i);
 
-function Pill({ value, onChange, children }: { value: string; onChange: (v: string) => void; children: React.ReactNode }) {
+/** Mali padajući izbornik u obliku pilule */
+function Pill({ value, label, onChange, children }: { value: string; label: string; onChange: (v: string) => void; children: React.ReactNode }) {
   return (
-    <label className="relative shrink-0">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="appearance-none rounded-2xl bg-[#1c1c20] py-3 pl-4 pr-10 text-[15px] font-bold outline-none ring-1 ring-white/5"
-      >
+    <label className={`relative flex shrink-0 items-center gap-1 rounded-full py-1.5 pl-3.5 pr-2.5 text-[14px] font-bold transition active:scale-95 ${value ? "bg-accent/20 text-accent-soft" : "bg-white/[.07] text-fg/80"}`}>
+      {label}
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 opacity-70" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round"><path d="m6 9 6 6 6-6" /></svg>
+      <select value={value} onChange={(e) => { selection(); onChange(e.target.value); }} className="absolute inset-0 opacity-0">
         {children}
       </select>
-      <svg viewBox="0 0 24 24" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="m6 9 6 6 6-6" /></svg>
     </label>
   );
 }
 
-function Discover({ initialGenre = "" }: { initialGenre?: string }) {
+const Discover = forwardRef<HTMLElement, { initialGenre?: string }>(function Discover({ initialGenre = "" }, ref) {
   const [cat, setCat] = useState("pop");
   const [genre, setGenre] = useState(initialGenre);
   const [year, setYear] = useState("");
@@ -345,40 +390,46 @@ function Discover({ initialGenre = "" }: { initialGenre?: string }) {
   if (!tmdb) return null;
 
   return (
-    <section className="mx-auto max-w-[1600px] px-4 md:px-10">
-      <h2 className="text-[2.3rem] font-black leading-none tracking-tight md:text-4xl">Otkrij</h2>
-      <div className="no-scrollbar -mx-4 mt-4 flex gap-2.5 overflow-x-auto px-4">
-        <Pill value={cat} onChange={(v) => reset(() => setCat(v))}>
-          {CATALOGS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </Pill>
-        <Pill value={genre} onChange={(v) => reset(() => setGenre(v))}>
+    <section ref={ref} className="mx-auto max-w-[1600px] scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] px-4 md:px-10">
+      <h2 className="text-[22px] font-black tracking-tight">Otkrij kineske drame</h2>
+      <div className="no-scrollbar -mx-4 mt-3 flex items-center gap-1.5 overflow-x-auto px-4 md:-mx-10 md:px-10">
+        {CATALOGS.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => { selection(); reset(() => setCat(c.id)); }}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[14px] font-bold transition active:scale-95 ${cat === c.id ? "bg-fg text-bg" : "bg-white/[.07] text-fg/80"}`}
+          >
+            {c.label}
+          </button>
+        ))}
+        <span className="mx-1 h-5 w-px shrink-0 bg-white/15" />
+        <Pill value={genre} label={genre ? TV_GENRES[Number(genre)] : "Žanr"} onChange={(v) => reset(() => setGenre(v))}>
           <option value="">Svi žanrovi</option>
           {GENRES.map((g) => <option key={g} value={g}>{TV_GENRES[g]}</option>)}
         </Pill>
-        <Pill value={year} onChange={(v) => reset(() => setYear(v))}>
+        <Pill value={year} label={year || "Godina"} onChange={(v) => reset(() => setYear(v))}>
           <option value="">Sve godine</option>
           {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
         </Pill>
       </div>
-      <p className="mb-4 mt-3 text-[15px] font-semibold text-muted">
-        Kineske drame • {CATALOGS.find((c) => c.id === cat)!.label}{genre ? ` • ${TV_GENRES[Number(genre)]}` : ""}{year ? ` • ${year}` : ""}
-      </p>
-      {items === null ? (
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
-          {Array.from({ length: 9 }, (_, i) => <div key={i} className="shimmer aspect-[2/3] rounded-2xl" />)}
-        </div>
-      ) : items.length === 0 ? (
-        <p className="text-muted">Nema rezultata za ovaj odabir.</p>
-      ) : (
-        <>
-          <PosterGrid items={items.map((t) => ({ ...tvToPoster(t), sub: undefined, rating: undefined }))} />
-          {more && (
-            <button onClick={() => setPage((p) => p + 1)} className="mx-auto mt-6 block rounded-full bg-[#1c1c20] px-8 py-3 font-bold ring-1 ring-white/10 active:scale-95">
-              Učitaj još
-            </button>
-          )}
-        </>
-      )}
+      <div className="mt-4">
+        {items === null ? (
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+            {Array.from({ length: 9 }, (_, i) => <div key={i} className="shimmer aspect-[2/3] rounded-2xl" />)}
+          </div>
+        ) : items.length === 0 ? (
+          <p className="py-8 text-center text-muted">Nema drama za ovaj odabir.</p>
+        ) : (
+          <>
+            <PosterGrid items={items.map((t) => ({ ...tvToPoster(t), sub: undefined, rating: undefined }))} />
+            {more && (
+              <button onClick={() => { tap(); setPage((p) => p + 1); }} className="mx-auto mt-7 block rounded-full bg-white/[.08] px-7 py-2.5 text-[15px] font-bold active:scale-95">
+                Prikaži još
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
-}
+});
