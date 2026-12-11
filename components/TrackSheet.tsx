@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHideTabBar } from "@/lib/tabbar";
 import { FadeImg } from "./FadeImg";
-import { saveTrack, setStatus, STATUSES, type Status, type Track } from "@/lib/tracking";
+import { removeFromLibrary, saveTrack, setStatus, STATUSES, type Status, type Track } from "@/lib/tracking";
 import { selection, tap } from "@/lib/haptics";
 import { simklHref, simklState } from "@/lib/simkl";
 
@@ -114,14 +114,27 @@ export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number;
           <span className="text-muted">↗</span>
         </a>
 
-        {t.status && (
+        <div className="mt-5 flex gap-2">
+          {t.status && (
+            <button
+              onClick={() => { tap(); setStatus(t, undefined); onClose(); }}
+              className="flex-1 rounded-2xl bg-white/[.06] py-3 text-[15px] font-bold text-fg/85 active:bg-white/10"
+            >
+              Ukloni status
+            </button>
+          )}
           <button
-            onClick={() => { tap(); setStatus(t, undefined); onClose(); }}
-            className="mt-5 w-full rounded-2xl py-3 text-[15px] font-bold text-accent-soft active:bg-white/5"
+            onClick={() => {
+              if (!confirm(`Maknuti „${t.title}” iz Biblioteke? Briše se i povijest gledanja ove serije na ovom uređaju.`)) return;
+              tap();
+              removeFromLibrary(t);
+              onClose();
+            }}
+            className="flex-1 rounded-2xl bg-accent/15 py-3 text-[15px] font-bold text-accent-soft active:bg-accent/25"
           >
-            Ukloni status
+            Makni iz Biblioteke
           </button>
-        )}
+        </div>
         <button onClick={onClose} className="mt-3 w-full rounded-2xl bg-white py-3.5 text-[17px] font-bold text-black active:scale-[0.98]">Gotovo</button>
       </div>
     </div>,

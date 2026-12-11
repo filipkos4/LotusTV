@@ -1,6 +1,6 @@
 "use client";
 
-import { isWatched, readProgress, type ProgressEntry } from "./progress";
+import { isWatched, readProgress, removeSeries, type ProgressEntry } from "./progress";
 import { readList, toggleList, type ListItem } from "./mylist";
 import { readCached } from "./storeCache";
 
@@ -70,6 +70,23 @@ export function setStatus(t: Track, status: Status | undefined) {
     toggleList({ id: t.tmdbId, title: t.title, poster: t.poster, year: t.year });
   }
   return saveTrack(t.key, { status, ...(status === "completed" && t.total ? { eps: t.total } : {}) });
+}
+
+/**
+ * Potpuno makni seriju iz Biblioteke: status, ocjenu, Moju listu i povijest gledanja
+ * (pod svim id-evima serije: tmdb:N i tt…). Inače bi se vratila iz povijesti.
+ */
+export function removeFromLibrary(t: Pick<Track, "key" | "title"> & { tmdbId?: number; metaId?: string }) {
+  const tmdb = t.tmdbId ?? (t.key.startsWith("tmdb:") ? Number(t.key.slice(5)) : undefined);
+  const ids = new Set([t.key, t.metaId, tmdb ? trackKey(tmdb) : undefined].filter(Boolean) as string[]);
+  const tracks = readTracks();
+  const gone = Object.entries(tracks).filter(([k, x]) => ids.has(k) || (x.metaId && ids.has(x.metaId)) || (tmdb != null && x.tmdbId === tmdb));
+  for (const [, x] of gone) if (x.metaId) ids.add(x.metaId);
+  if (tmdb != null && readList().some((x) => x.id === tmdb)) toggleList({ id: tmdb, title: t.title });
+  for (const id of ids) removeSeries(id);
+  const rest = { ...tracks };
+  for (const [k] of gone) delete rest[k];
+  write(rest);
 }
 
 /** Pogledane epizode iz povijesti (bilo koji id serije) */
