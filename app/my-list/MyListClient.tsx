@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { useHideTabBar } from "@/lib/tabbar";
 import { Rail } from "@/components/Rail";
 import { FadeImg } from "@/components/FadeImg";
 import { TrackSheet } from "@/components/TrackSheet";
 import { dramaHref, titleHref, watchHref } from "@/lib/mappers";
 import { getSchedule, type ScheduleItem } from "@/lib/notify";
-import { library, markMdlSynced, mdlHref, onTrackChange, STATUSES, statusInfo, type LibEntry, type Status, type Track } from "@/lib/tracking";
-import { useSettings } from "@/lib/settings";
+import { library, onTrackChange, STATUSES, statusInfo, type LibEntry, type Status, type Track } from "@/lib/tracking";
+import { onSimklChange, simklState, syncSimkl, type SimklState } from "@/lib/simkl";
+import { SimklMark } from "@/components/TrackSheet";
 import { selection, tap } from "@/lib/haptics";
 import { useLongPress } from "@/lib/useLongPress";
 
@@ -31,9 +30,9 @@ export function MyListClient() {
   const [sort, setSort] = useState<Sort>("recent");
   const [grid, setGrid] = useState(false);
   const [edit, setEdit] = useState<LibEntry | null>(null);
-  const [mdlOpen, setMdlOpen] = useState(false);
+  const [simkl, setSimkl] = useState<SimklState | null>(null);
   const [sched, setSched] = useState<{ upcoming: ScheduleItem[]; recent: ScheduleItem[] } | null>(null);
-  const [settings] = useSettings();
+  useEffect(() => { const f = () => setSimkl(simklState()); f(); return onSimklChange(f); }, []);
 
   useEffect(() => { getSchedule().then(setSched).catch(() => setSched(null)); }, []);
   useEffect(() => {
@@ -66,7 +65,6 @@ export function MyListClient() {
     const eps = sorted.reduce((n, e) => n + e.eps, 0);
     return { eps, hours: Math.round((eps * 45) / 60) };
   }, [sorted]);
-  const pending = settings.mdlTrack ? sorted.filter((e) => e.mdlPending) : [];
 
   const go = (t: Tab) => { selection(); setTab(t); sessionStorage.setItem("lotus:libTab", t); };
   const setS = (s: Sort) => { setSort(s); localStorage.setItem("lotus:libSort", s); };
@@ -113,13 +111,7 @@ export function MyListClient() {
           )}
         </div>
 
-        {pending.length > 0 && (
-          <button onClick={() => { tap(); setMdlOpen(true); }} className="mt-4 flex w-full items-center gap-2.5 rounded-xl bg-[#1e5aa8]/15 px-3 py-2 text-left active:scale-[0.99]">
-            <span className="rounded-md bg-[#1e5aa8] px-1.5 py-0.5 text-[10px] font-black text-white">MDL</span>
-            <span className="flex-1 text-[14px] font-semibold text-fg/85">{pending.length} {plural(pending.length, "promjena", "promjene", "promjena")} za upisati na MyDramaList</span>
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-fg/50" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="m9 6 6 6-6 6" /></svg>
-          </button>
-        )}
+        {simkl?.connected && <SimklRow s={simkl} />}
 
         {tab === "all" && featured && <Featured e={featured} onEdit={() => setEdit(featured)} />}
 
@@ -184,7 +176,6 @@ export function MyListClient() {
       </div>
 
       {edit && <TrackSheet track={toTrack(edit)} eps={edit.eps} onClose={() => setEdit(null)} />}
-      {mdlOpen && <MdlSheet items={pending} onClose={() => setMdlOpen(false)} />}
     </div>
   );
 }
@@ -319,57 +310,31 @@ function EmptyLibrary() {
     <div className="mx-auto max-w-md px-6 py-10 text-center">
       <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-accent to-[#7c3aed] text-4xl shadow-xl shadow-accent/20"><svg viewBox="0 0 24 24" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v14H6a2 2 0 0 0-2 2.5Zm0 0A2 2 0 0 0 6 22h12v-5" /></svg></div>
       <p className="mt-5 text-xl font-extrabold">Biblioteka je prazna</p>
-      <p className="mt-2 text-muted">Serije koje gledaš pojave se ovdje same. Na stranici serije dodirni „Dodaj u listu” za status i ocjenu, kao na MyDramaList.</p>
+      <p className="mt-2 text-muted">Serije koje gledaš pojave se ovdje same. Na stranici serije dodirni „Dodaj u listu” za status i ocjenu. Spoji Simkl u Postavkama i sve se sinkronizira s tvojim računom.</p>
       <Link href="/search/" className="mt-6 inline-block rounded-full bg-fg px-6 py-3 font-bold text-bg">Otkrij drame</Link>
     </div>
   );
 }
 
-/** Popis promjena za upisati na MyDramaList */
-function MdlSheet({ items, onClose }: { items: LibEntry[]; onClose: () => void }) {
-  useHideTabBar();
-  const [done, setDone] = useState<Set<string>>(new Set());
-  const mark = (e: LibEntry) => { tap(); markMdlSynced(e); setDone((d) => new Set(d).add(e.key)); };
-  return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
-      <div className="max-h-[85svh] w-full max-w-lg overflow-y-auto rounded-t-[1.8rem] bg-[#17171c] px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 ring-1 ring-white/10 sm:rounded-[1.8rem]" onClick={(e) => e.stopPropagation()}>
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-white/20" />
-        <div className="flex items-center gap-2 px-1">
-          <span className="rounded-md bg-[#1e5aa8] px-1.5 py-0.5 text-[11px] font-black text-white">MDL</span>
-          <h2 className="flex-1 text-xl font-black">Za MyDramaList</h2>
-        </div>
-        <p className="mt-1 px-1 text-[13px] text-muted">Otvori seriju na MDL-u, upiši status i epizode („Add to List”), pa označi ✓.</p>
-        <div className="mt-4 space-y-2">
-          {items.map((e) => {
-            const s = statusInfo(e.status)!;
-            const ok = done.has(e.key);
-            return (
-              <div key={e.key} className={`flex items-center gap-3 rounded-2xl bg-white/[.05] p-2.5 transition ${ok ? "opacity-40" : ""}`}>
-                <div className="h-16 w-11 shrink-0 overflow-hidden rounded-lg bg-surface-2">
-                  {e.poster && <FadeImg src={e.poster} alt="" className="h-full w-full object-cover" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-1 font-bold">{e.title}</p>
-                  <p className="text-[13px] text-muted">
-                    {s.mdl} · {e.eps}{e.total ? `/${e.total}` : ""} ep{e.score ? ` · ★ ${e.score}` : ""}
-                  </p>
-                </div>
-                <a href={mdlHref(e.track ?? { title: e.title })} target="_blank" rel="noreferrer" className="rounded-full bg-[#1e5aa8] px-3.5 py-2 text-[13px] font-bold text-white active:scale-95">Otvori ↗</a>
-                <button onClick={() => mark(e)} disabled={ok} aria-label="Upisano" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 font-black active:scale-90">✓</button>
-              </div>
-            );
-          })}
-        </div>
-        <button
-          onClick={() => { items.forEach((e) => !done.has(e.key) && markMdlSynced(e)); onClose(); }}
-          className="mt-5 w-full rounded-2xl bg-white/10 py-3 font-bold active:scale-[0.98]"
-        >
-          Označi sve kao upisano
-        </button>
-      </div>
-    </div>,
-    document.body,
+/** Stanje Simkla: dodir sinkronizira odmah */
+function SimklRow({ s }: { s: SimklState }) {
+  const text = s.busy ? "Sinkroniziram…" : s.error ? s.error : s.pending ? `${s.pending} ${plural(s.pending, "promjena čeka", "promjene čekaju", "promjena čeka")} slanje` : s.at ? `Sinkronizirano ${ago(s.at)}` : "Spojeno";
+  return (
+    <button onClick={() => { tap(); void syncSimkl({ force: true }); }} disabled={s.busy} className="mt-4 flex w-full items-center gap-2.5 rounded-xl bg-white/[.05] px-3 py-2 text-left ring-1 ring-white/5 active:scale-[0.99]">
+      <SimklMark className="h-6 w-6 !rounded-md" />
+      <span className={`flex-1 truncate text-[14px] font-semibold ${s.error ? "text-accent-soft" : "text-fg/85"}`}>Simkl · {text}</span>
+      <svg viewBox="0 0 24 24" className={`h-4 w-4 text-fg/50 ${s.busy ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
+    </button>
   );
+}
+
+function ago(at: number) {
+  const m = Math.round((Date.now() - at) / 60000);
+  if (m < 1) return "upravo";
+  if (m < 60) return `prije ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `prije ${h} h`;
+  return `prije ${Math.round(h / 24)} d`;
 }
 
 const DAYS = ["Ned", "Pon", "Uto", "Sri", "Čet", "Pet", "Sub"];

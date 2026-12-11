@@ -9,7 +9,7 @@ import { success, tap } from "@/lib/haptics";
 
 type Info = { tmdbId: number; metaId: string; title: string; originalTitle?: string; poster?: string; backdrop?: string; year?: string; total?: number };
 
-/** Gumb na stranici serije: status kao na MyDramaList (zamjenjuje "Moja lista") */
+/** Gumb na stranici serije: status, epizode i ocjena (zamjenjuje "Moja lista") */
 export function TrackButton({ info }: { info: Info }) {
   const key = trackKey(info.tmdbId);
   const [track, setTrack] = useState<Track | null>(null);
@@ -38,7 +38,7 @@ export function TrackButton({ info }: { info: Info }) {
   }, [key, info.metaId, info.title, info.originalTitle, info.poster, info.backdrop, info.year, info.total, info.tmdbId]);
 
   const s = track ? statusInfo(track.status ?? (eps > 0 || started ? (track.total && eps >= track.total ? "completed" : "watching") : undefined)) : undefined;
-  const count = track ? track.eps ?? eps : 0;
+  const count = track ? Math.max(track.eps ?? 0, eps) : 0;
   // kad se status promijeni: "pop" i vibracija
   const prev = useRef<string | undefined | null>(null);
   const [pop, setPop] = useState(0);

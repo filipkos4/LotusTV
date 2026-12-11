@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ACCENTS, useSettings } from "@/lib/settings";
 import { checkNewEpisodes, onNotificationTap } from "@/lib/notify";
 import { startAutoSync } from "@/lib/sync";
+import { startSimkl } from "@/lib/simkl";
 
 /** Primjenjuje postavke izgleda i pokreće provjeru novih epizoda */
 export function SettingsApplier() {
@@ -30,5 +31,7 @@ export function SettingsApplier() {
   useEffect(() => onNotificationTap((href) => router.push(href)), [router]);
   // sinkronizacija između uređaja (ako je spojena)
   useEffect(() => startAutoSync(), []);
+  // Simkl praćenje (ako je spojen)
+  useEffect(() => startSimkl(), []);
   return null;
 }

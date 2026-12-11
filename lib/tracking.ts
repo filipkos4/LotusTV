@@ -4,18 +4,17 @@ import { isWatched, readProgress, type ProgressEntry } from "./progress";
 import { readList, toggleList, type ListItem } from "./mylist";
 
 /**
- * Praćenje serija kao na MyDramaList: status, pogledane epizode i ocjena.
- * MyDramaList nema javni API za upis u listu, pa aplikacija vodi popis promjena
- * ("Za MyDramaList") i otvara seriju na MDL-u, gdje ih upišeš jednim dodirom.
+ * Praćenje serija: status, pogledane epizode i ocjena.
+ * Ako je spojen Simkl (lib/simkl.ts), promjene se same šalju na tvoj Simkl račun.
  */
 export type Status = "watching" | "plan" | "hold" | "completed" | "dropped";
 
-export const STATUSES: { id: Status; label: string; mdl: string; color: string }[] = [
-  { id: "watching", label: "Gledam", mdl: "Currently Watching", color: "#22c55e" },
-  { id: "completed", label: "Pogledano", mdl: "Completed", color: "#3b82f6" },
-  { id: "plan", label: "Želim gledati", mdl: "Plan to Watch", color: "#a855f7" },
-  { id: "hold", label: "Na čekanju", mdl: "On Hold", color: "#f59e0b" },
-  { id: "dropped", label: "Odustao", mdl: "Dropped", color: "#ef4444" },
+export const STATUSES: { id: Status; label: string; color: string }[] = [
+  { id: "watching", label: "Gledam", color: "#22c55e" },
+  { id: "completed", label: "Pogledano", color: "#3b82f6" },
+  { id: "plan", label: "Želim gledati", color: "#a855f7" },
+  { id: "hold", label: "Na čekanju", color: "#f59e0b" },
+  { id: "dropped", label: "Odustao", color: "#ef4444" },
 ];
 export const statusInfo = (s?: Status) => STATUSES.find((x) => x.id === s);
 
@@ -32,8 +31,6 @@ export interface Track {
   status?: Status; // ručno odabran (inače se zaključi iz gledanja)
   eps?: number; // ručno upisan broj epizoda
   score?: number; // 1–10
-  mdlUrl?: string;
-  synced?: { status?: Status; eps: number; score?: number; at: number };
   updatedAt: number;
 }
 
@@ -95,7 +92,6 @@ export interface LibEntry {
   href: string; // stranica serije
   playHref?: string; // nastavi / sljedeća
   nextLabel?: string;
-  mdlPending: boolean;
 }
 
 /** Sve serije u biblioteci: ručni statusi + povijest gledanja + Moja lista */
@@ -122,7 +118,7 @@ export function library(hrefs: {
     const t = byMeta.get(e.metaId) ?? tracks[e.metaId];
     const key = t?.key ?? e.metaId;
     const finished = isWatched(e) && (!e.next || (progress[e.next.videoId] && isWatched(progress[e.next.videoId])));
-    const eps = t?.eps ?? watchedEpisodes([e.metaId, t?.key], progress);
+    const eps = Math.max(t?.eps ?? 0, watchedEpisodes([e.metaId, t?.key], progress));
     const tmdbId = t?.tmdbId ?? (e.metaId.startsWith("tmdb:") ? Number(e.metaId.slice(5)) : undefined);
     const playVideo = isWatched(e) && e.next ? e.next.videoId : e.videoId;
     out.set(key, {
@@ -139,8 +135,7 @@ export function library(hrefs: {
       progress: e,
       href: tmdbId ? hrefs.drama(tmdbId) : hrefs.title(e.type, e.metaId),
       playHref: finished ? undefined : hrefs.watch(e.type, e.metaId, playVideo, true),
-      nextLabel: isWatched(e) && e.next ? e.next.label : e.label,
-      mdlPending: false,
+      nextLabel: isWatched(e) && e.next ? e.next.label : e.label
     });
   }
 
@@ -151,7 +146,7 @@ export function library(hrefs: {
     const t = tracks[key];
     out.set(key, {
       key, title: i.title, poster: i.poster, year: i.year, status: t?.status ?? "plan", eps: t?.eps ?? 0, total: t?.total,
-      score: t?.score, at: Math.max(i.addedAt, t?.updatedAt ?? 0), track: t, href: hrefs.drama(i.id), mdlPending: false,
+      score: t?.score, at: Math.max(i.addedAt, t?.updatedAt ?? 0), track: t, href: hrefs.drama(i.id),
     });
   }
 
@@ -160,35 +155,9 @@ export function library(hrefs: {
     if (!t.status || out.has(t.key) || (t.metaId && out.has(t.metaId))) continue;
     out.set(t.key, {
       key: t.key, title: t.title, poster: t.poster, year: t.year, status: t.status, eps: t.eps ?? 0, total: t.total, score: t.score,
-      at: t.updatedAt, track: t, href: t.tmdbId ? hrefs.drama(t.tmdbId) : "#", mdlPending: false,
+      at: t.updatedAt, track: t, href: t.tmdbId ? hrefs.drama(t.tmdbId) : "#",
     });
   }
 
-  for (const e of out.values()) e.mdlPending = mdlPending(e);
   return [...out.values()];
-}
-
-/** Je li se nešto promijenilo otkad je zadnji put upisano na MyDramaList */
-function mdlPending(e: LibEntry) {
-  const s = e.track?.synced;
-  if (!s) return true;
-  return s.status !== e.status || s.eps !== e.eps || (s.score ?? 0) !== (e.score ?? 0);
-}
-
-export function markMdlSynced(e: LibEntry) {
-  const tmdbId = e.key.startsWith("tmdb:") ? Number(e.key.slice(5)) : undefined;
-  saveTrack(e.key, {
-    title: e.title, poster: e.poster, tmdbId, metaId: e.track?.metaId ?? e.progress?.metaId,
-    synced: { status: e.status, eps: e.eps, score: e.score, at: Date.now() },
-  });
-}
-
-/** Stranica serije na MyDramaList (spremljena poveznica ili pretraga) */
-export function mdlHref(t: { mdlUrl?: string; title: string; originalTitle?: string }) {
-  if (t.mdlUrl) return t.mdlUrl;
-  return `https://mydramalist.com/search?q=${encodeURIComponent(t.originalTitle || t.title)}`;
-}
-
-export function isMdlUrl(u: string) {
-  return /^https:\/\/(www\.|m\.)?mydramalist\.com\/\d+-[\w-]+/i.test(u.trim());
 }

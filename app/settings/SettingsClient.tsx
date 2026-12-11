@@ -13,8 +13,8 @@ import { HOME_ROW_TITLES, hasTmdb } from "@/lib/tmdb";
 import { getAddons } from "@/lib/addons/store";
 import { langName } from "@/lib/streams";
 import { hasNativePlayer } from "@/lib/native";
-import { dramaHref, titleHref, watchHref } from "@/lib/mappers";
-import { library, markMdlSynced } from "@/lib/tracking";
+import { titleHref } from "@/lib/mappers";
+import { disconnectSimkl, onSimklChange, setSimklClient, simklState, startLogin, syncSimkl, type Login, type SimklState } from "@/lib/simkl";
 import { connectSync, disconnectSync, onSyncChange, syncNow, syncState, type SyncState } from "@/lib/sync";
 import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
 
@@ -27,13 +27,13 @@ const CATS: Cat[] = [
   { id: "obavijesti", title: "Obavijesti", desc: "Nove epizode serija koje pratiš", color: "#ea580c", icon: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0" },
   { id: "izgled", title: "Izgled i početna", desc: "Boja, opisi, redovi na početnoj", color: "#7c3aed", icon: "M12 3a9 9 0 100 18c1 0 1.5-.8 1.5-1.5 0-1-.8-1.2-.8-2.2 0-.8.7-1.3 1.5-1.3H17a4 4 0 004-4c0-5-4-9-9-9z" },
   { id: "povijest", title: "Nastavi gledati", desc: "Kada je epizoda pogledana, povijest", color: "#db2777", icon: "M12 7v5l3 2M21 12a9 9 0 11-9-9" },
-  { id: "mdl", title: "MyDramaList", desc: "Praćenje, status, ocjene", color: "#1e5aa8", icon: "M4 5h16v14H4zM8 9v6M8 9l2 3 2-3v6M16 9v6" },
+  { id: "simkl", title: "Simkl", desc: "Praćenje, statusi i ocjene na tvom računu", color: "#3f3f46", icon: "M16 8.5c-.8-1.2-2.2-2-4-2-2.3 0-4 1.2-4 3s1.7 2.4 4 2.8 4 1 4 2.9-1.7 3.3-4 3.3c-1.9 0-3.4-.8-4.2-2.2" },
   { id: "sync", title: "Sinkronizacija", desc: "iPhone, iPad i Mac: ista povijest i lista", color: "#0a84ff", icon: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" },
   { id: "podaci", title: "Podaci i kopija", desc: "Izvoz, uvoz, brisanje", color: "#0891b2", icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" },
   { id: "info", title: "O aplikaciji", desc: "Verzija i stanje", color: "#6b7280", icon: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 100-18 9 9 0 000 18z" },
 ];
 
-const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "mdl", "obavijesti"], ["sync", "podaci", "info"]];
+const GROUPS = [["izvori", "player", "titlovi", "zvuk"], ["izgled", "povijest", "simkl", "obavijesti"], ["sync", "podaci", "info"]];
 
 function Icon({ cat, size = 44, color = false }: { cat: Cat; size?: number; color?: boolean }) {
   return (
@@ -164,7 +164,7 @@ function Panel({ id, s, set }: P & { id: string }) {
     case "povijest": return <History s={s} set={set} />;
     case "podaci": return <Data />;
     case "obavijesti": return <Notifications s={s} set={set} />;
-    case "mdl": return <Mdl s={s} set={set} />;
+    case "simkl": return <Simkl />;
     case "sync": return <Sync />;
     default: return <About />;
   }
@@ -401,40 +401,87 @@ function Looks({ s, set }: P) {
   );
 }
 
-// ---------- MyDramaList ----------
-function Mdl({ s, set }: P) {
-  const [user, setUser] = useState(s.mdlUser);
-  const [msg, setMsg] = useState("");
-  const markAll = () => {
-    const all = library({ drama: dramaHref, title: titleHref, watch: watchHref }).filter((e) => e.mdlPending);
-    all.forEach(markMdlSynced);
-    setMsg(`✓ Označeno ${all.length} serija`);
+// ---------- Simkl ----------
+function Simkl() {
+  const [st, setSt] = useState<SimklState>({ client: "", connected: false, busy: false, pending: 0 });
+  const [client, setClient] = useState("");
+  const [login, setLogin] = useState<Login | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const f = () => setSt(simklState());
+    f();
+    setClient(simklState().client);
+    return onSimklChange(f);
+  }, []);
+  useEffect(() => () => login?.cancel(), [login]);
+
+  const begin = async () => {
+    setMsg(null);
+    setSimklClient(client);
+    try {
+      const l = await startLogin();
+      setLogin(l);
+      l.done.then(() => { setLogin(null); setMsg("Spojeno. Povlačim tvoju listu sa Simkla…"); }).catch((e) => { setLogin(null); setMsg((e as Error).message); });
+    } catch (e) { setMsg((e as Error).message); }
   };
+  const copy = async () => { try { await navigator.clipboard.writeText(login!.code); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {} };
+  const ago = (t?: number) => {
+    if (!t) return "još nije";
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? "upravo sada" : m < 60 ? `prije ${m} min` : new Date(t).toLocaleString("hr-HR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  };
+
+  if (st.connected) return (
+    <>
+      <Group title="Stanje" footer="Šalje se: pogledane epizode, status (Gledam, Želim gledati, Pogledano, Na čekanju, Odustao) i ocjena. Sa Simkla dolaze statusi, ocjene i broj pogledanih epizoda. Brisanje se nikad ne šalje, pa aplikacija ne može obrisati tvoju povijest na Simklu.">
+        <Row label={st.busy ? "Sinkroniziram…" : st.error ? "Greška" : st.user ? `Spojeno: ${st.user}` : "Spojeno"} desc={st.error ?? `Zadnja sinkronizacija: ${ago(st.at)}${st.pending ? ` · čeka ${st.pending}` : ""}`}>
+          <span className={`block h-3 w-3 rounded-full ${st.busy ? "animate-pulse bg-sky-400" : st.error ? "bg-red-500" : "bg-[#34c759]"}`} />
+        </Row>
+        <Button onClick={() => { void syncSimkl({ force: true }); }}>Sinkroniziraj sada</Button>
+        <a href="https://simkl.com/" target="_blank" rel="noreferrer" className="flex items-center justify-between px-4 py-3.5 font-medium text-accent-soft">Otvori Simkl <span>↗</span></a>
+        <Button danger onClick={() => { if (confirm("Odspojiti Simkl? Podaci na uređaju i na Simklu ostaju.")) disconnectSimkl(); }}>Odspoji Simkl</Button>
+      </Group>
+      {msg && <p className="mt-3 px-4 text-sm text-fg/70">{msg}</p>}
+    </>
+  );
+
   return (
     <>
-      <Group title="Praćenje" footer="Status, epizode i ocjenu postavljaš na stranici serije („Dodaj u listu”) ili u Biblioteci. Gledanje se bilježi samo od sebe.">
-        <Row label="Popis „Za MyDramaList”" desc="U Biblioteci pokazuje što se promijenilo otkad si zadnji put upisao na MDL">
-          <Toggle checked={s.mdlTrack} onChange={(v) => set({ mdlTrack: v })} />
-        </Row>
-        <Row label="Sve je već upisano" desc="Počni ispočetka: trenutno stanje označi kao upisano na MDL">
-          <button onClick={markAll} className="rounded-full bg-white/10 px-3.5 py-1.5 text-sm font-semibold">Označi</button>
-        </Row>
-        {msg && <p className="px-4 pb-3 text-sm text-accent-soft">{msg}</p>}
-      </Group>
-      <Group title="Moj profil" footer="MyDramaList nema javni API za upis u listu, pa aplikacija ne može sama mijenjati tvoj MDL račun. Zato vodi popis promjena i otvara svaku seriju izravno na MDL-u (u aplikaciji MDL ako je instalirana).">
-        <Row label="Korisničko ime" stack>
-          <div className="flex gap-2">
-            <input value={user} onChange={(e) => setUser(e.target.value)} placeholder="npr. lotusfan" autoCapitalize="off" autoCorrect="off"
-              className="min-w-0 flex-1 rounded-xl bg-black/40 px-3 py-2.5 outline-none ring-1 ring-white/10 focus:ring-accent/60" />
-            <button onClick={() => set({ mdlUser: user.trim() })} className="rounded-xl bg-white/10 px-4 font-semibold">Spremi</button>
+      {login ? (
+        <Group title="Potvrdi na Simklu" footer="Aplikacija čeka potvrdu i sama nastavlja. Kod vrijedi nekoliko minuta.">
+          <div className="px-4 py-5 text-center">
+            <p className="text-[13px] text-muted">Tvoj kod</p>
+            <button onClick={copy} className="mt-1 font-mono text-4xl font-black tracking-[.2em] active:scale-95">{login.code}</button>
+            <p className="mt-1 h-4 text-[12px] text-muted">{copied ? "Kopirano" : "Dodirni za kopiranje"}</p>
+            <a href={login.url} target="_blank" rel="noreferrer" className="mt-4 inline-block rounded-full bg-fg px-6 py-3 font-bold text-bg">Otvori simkl.com ↗</a>
+            <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted"><span className="h-2 w-2 animate-pulse rounded-full bg-sky-400" /> Čekam potvrdu…</p>
           </div>
-        </Row>
-        {s.mdlUser && (
-          <a href={`https://mydramalist.com/dramalist/${encodeURIComponent(s.mdlUser)}`} target="_blank" rel="noreferrer" className="flex items-center justify-between px-4 py-3.5 font-medium text-accent-soft">
-            Otvori moj popis na MyDramaList <span>↗</span>
-          </a>
-        )}
-      </Group>
+          <Button onClick={() => { login.cancel(); setLogin(null); }}>Odustani</Button>
+        </Group>
+      ) : (
+        <Group title="Spajanje" footer="Client ID je oznaka tvoje Simkl aplikacije i ostaje samo na ovom uređaju. Prijava se potvrđuje na simkl.com, pa lozinku nikad ne upisuješ u aplikaciju.">
+          <Row label="1. Napravi Simkl aplikaciju" desc="Simkl → Settings → Developer → „Create new app”. Ime npr. LotusTV; za Redirect URI upiši https://localhost (ne koristi se). Kopiraj „Client ID”." stack>
+            <a href="https://simkl.com/settings/developer/" target="_blank" rel="noreferrer" className="inline-block rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">Otvori Simkl ↗</a>
+          </Row>
+          <Row label="2. Upiši Client ID i prijavi se" desc="Dobit ćeš kratki kod koji potvrdiš na simkl.com." stack>
+            <div className="flex gap-2">
+              <input
+                value={client}
+                onChange={(e) => setClient(e.target.value)}
+                placeholder="Client ID"
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 rounded-xl bg-black/40 px-3 py-2.5 text-[15px] outline-none ring-1 ring-white/10 focus:ring-accent"
+              />
+              <button disabled={!client.trim()} onClick={begin} className="rounded-xl bg-fg px-4 font-bold text-bg disabled:opacity-40">Prijava</button>
+            </div>
+          </Row>
+        </Group>
+      )}
+      {msg && <p className="mt-3 px-4 text-sm text-fg/70">{msg}</p>}
     </>
   );
 }

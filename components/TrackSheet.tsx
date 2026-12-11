@@ -4,16 +4,16 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHideTabBar } from "@/lib/tabbar";
 import { FadeImg } from "./FadeImg";
-import { isMdlUrl, mdlHref, saveTrack, setStatus, STATUSES, type Status, type Track } from "@/lib/tracking";
+import { saveTrack, setStatus, STATUSES, type Status, type Track } from "@/lib/tracking";
 import { selection, tap } from "@/lib/haptics";
+import { simklHref, simklState } from "@/lib/simkl";
 
-/** Donji prozor: status, epizode, ocjena i MyDramaList (kao "Add to List" na MDL-u) */
+/** Donji prozor: status, epizode, ocjena (i Simkl, ako je spojen) */
 export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number; onClose: () => void }) {
   useHideTabBar();
   const [t, setT] = useState(track);
-  const [count, setCount] = useState(track.eps ?? eps);
-  const [link, setLink] = useState(track.mdlUrl ?? "");
-  const [linkErr, setLinkErr] = useState(false);
+  const [count, setCount] = useState(Math.max(track.eps ?? 0, eps));
+  const [simkl] = useState(() => simklState().connected);
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -35,12 +35,6 @@ export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number;
     setT(saveTrack(t.key, { eps: v, ...(t.total && v >= t.total && t.status !== "completed" ? { status: "completed" as Status } : {}), ...(v > 0 && (!t.status || t.status === "plan") ? { status: "watching" as Status } : {}) }));
   };
   const setScore = (v: number | undefined) => { selection(); setT(saveTrack(t.key, { score: v })); };
-  const saveLink = () => {
-    if (link && !isMdlUrl(link)) return setLinkErr(true);
-    setLinkErr(false);
-    tap();
-    setT(saveTrack(t.key, { mdlUrl: link.trim() || undefined }));
-  };
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
@@ -105,35 +99,20 @@ export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number;
           ))}
         </div>
 
-        <div className="mt-7 rounded-2xl bg-white/[.04] p-4 ring-1 ring-white/5">
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-[#1e5aa8] px-1.5 py-0.5 text-[11px] font-black text-white">MDL</span>
-            <span className="font-bold">MyDramaList</span>
-          </div>
-          <a
-            href={mdlHref(t)}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => tap()}
-            className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#1e5aa8] py-3 font-bold text-white active:scale-[0.98]"
-          >
-            {t.mdlUrl ? "Otvori na MyDramaList" : "Pronađi na MyDramaList"} ↗
-          </a>
-          <label className="mt-3 block text-[13px] text-muted">Poveznica na seriju (da se ubuduće otvara izravno)</label>
-          <div className="mt-1.5 flex gap-2">
-            <input
-              value={link}
-              onChange={(e) => { setLink(e.target.value); setLinkErr(false); }}
-              placeholder="https://mydramalist.com/12345-naziv"
-              inputMode="url"
-              autoCapitalize="off"
-              autoCorrect="off"
-              className={`min-w-0 flex-1 rounded-xl bg-black/30 px-3 py-2.5 text-sm outline-none ring-1 ${linkErr ? "ring-accent" : "ring-white/10"}`}
-            />
-            <button onClick={saveLink} className="rounded-xl bg-white/10 px-4 text-sm font-bold active:scale-95">Spremi</button>
-          </div>
-          {linkErr && <p className="mt-1 text-[13px] text-accent-soft">To nije poveznica na seriju s MyDramaList.</p>}
-        </div>
+        <a
+          href={simklHref(t)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => tap()}
+          className="mt-7 flex items-center gap-3 rounded-2xl bg-white/[.04] p-3.5 ring-1 ring-white/5 active:scale-[0.99]"
+        >
+          <SimklMark />
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Otvori na Simklu</span>
+            <span className="block text-[13px] text-muted">{simkl ? "Promjene se same šalju na tvoj Simkl" : "Spoji Simkl u Postavkama za sinkronizaciju"}</span>
+          </span>
+          <span className="text-muted">↗</span>
+        </a>
 
         {t.status && (
           <button
@@ -147,5 +126,13 @@ export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number;
       </div>
     </div>,
     document.body,
+  );
+}
+
+export function SimklMark({ className = "h-9 w-9" }: { className?: string }) {
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-xl bg-[#0b0b0f] ring-1 ring-white/15 ${className}`}>
+      <span className="text-[15px] font-black leading-none tracking-tight text-white">S</span>
+    </span>
   );
 }
