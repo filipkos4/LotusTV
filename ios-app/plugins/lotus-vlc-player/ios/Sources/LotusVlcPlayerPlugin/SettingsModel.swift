@@ -104,7 +104,6 @@ struct NState: Codable {
     var simkl: NSimkl
     var sync: NSync
     var history: [NHistory]
-    var notifyNative: Bool
     var info: NInfo
     var message: NMessage?
     var inset: NInset

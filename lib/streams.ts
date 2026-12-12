@@ -45,7 +45,7 @@ export function sortStreams<T extends { stream: Stream }>(list: T[]): T[] {
 }
 
 /** Nazivi jezika: OpenSubtitles koristi ISO 639-2 kodove */
-export const LANGS: Record<string, string> = {
+const LANGS: Record<string, string> = {
   hrv: "Hrvatski", hr: "Hrvatski", scc: "Srpski", srp: "Srpski", sr: "Srpski", bos: "Bosanski", bs: "Bosanski",
   slv: "Slovenski", sl: "Slovenski", de: "Njemački", it: "Talijanski", es: "Španjolski", fr: "Francuski", ko: "Korejski", ja: "Japanski", ru: "Ruski", tr: "Turski", eng: "Engleski", en: "Engleski", chi: "Kineski", zho: "Kineski", zh: "Kineski", ze: "Kineski/Engleski",
   kor: "Korejski", jpn: "Japanski", ger: "Njemački", deu: "Njemački", fre: "Francuski", fra: "Francuski",
@@ -56,14 +56,12 @@ export const LANGS: Record<string, string> = {
 export const langName = (code: string) => LANGS[code?.toLowerCase()] ?? code;
 
 /** Redoslijed jezika titlova iz postavki (s 2- i 3-slovnim kodovima) */
-export function subLangOrder(): string[] {
+function subLangOrder(): string[] {
   return getSettings().subLangs.flatMap((l) => LANG_ALIASES[l] ?? [l]);
 }
 /** Zadani redoslijed (za grupiranje) */
-export const DEFAULT_SUB_LANGS = ["hrv", "hr", "bos", "bs", "scc", "srp", "sr", "eng", "en"];
-
 const SUB_PREF_KEY = "lotus:subLang";
-export const getSubPref = () => (typeof window !== "undefined" ? localStorage.getItem(SUB_PREF_KEY) : null);
+const getSubPref = () => (typeof window !== "undefined" ? localStorage.getItem(SUB_PREF_KEY) : null);
 export const setSubPref = (lang: string | null) => localStorage.setItem(SUB_PREF_KEY, lang ? lang.toLowerCase() : "off");
 
 /** Odaberi titl: zadnji jezik koji si koristio, zatim redoslijed iz Postavki */

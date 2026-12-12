@@ -50,7 +50,6 @@ struct DrState: Codable {
     var returning: Bool
     var overview: String
     var genres: [DrGenre]
-    var networks: [String]
     var resume: DrResume?
     var trailer: String?
     var track: DrTrack
@@ -59,6 +58,7 @@ struct DrState: Codable {
     var seasons: [DrSeason]
     var season: Int
     var seasonLoading: Bool
+    var seasonFailed: Bool?
     var episodes: [DrEpisode]
     var cast: [DrCast]
     var similar: [DrSimilar]
@@ -408,7 +408,15 @@ struct DramaPage: View {
                 Spacer()
                 if s.seasonLoading { ProgressView() }
             }
-            if s.episodes.isEmpty && !s.seasonLoading {
+            if s.seasonFailed == true {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Epizode se trenutno ne mogu učitati. Provjeri internetsku vezu.")
+                        .foregroundColor(.secondary).font(.subheadline)
+                    Button { model.act("seasonRetry") } label: {
+                        Label("Pokušaj ponovno", systemImage: "arrow.clockwise").font(.subheadline.weight(.semibold))
+                    }
+                }
+            } else if s.episodes.isEmpty && !s.seasonLoading {
                 Text("Nema epizoda.").foregroundColor(.secondary).font(.subheadline)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 14, alignment: .top)], spacing: 14) {

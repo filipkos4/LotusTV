@@ -22,7 +22,7 @@ interface LibraryPlugin {
 }
 
 const Native = registerPlugin<LibraryPlugin>("LotusLibrary");
-export const hasNativeLibrary = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusLibrary");
+const hasNativeLibrary = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusLibrary");
 
 const HREFS = { drama: dramaHref, title: titleHref, watch: watchHref };
 
@@ -145,12 +145,14 @@ export function useNativeLibrary(): boolean {
       else Native.update({ state }).catch(() => {});
     };
     const loadSched = () => getSchedule().then((s) => { sched = s; push(); }).catch(() => {});
+    // povuci za osvježavanje: nativni ekran čeka odgovor, pa ga pošalji i bez promjena
+    const reload = () => loadSched().finally(() => { last = ""; push(); });
     push();
     loadSched();
     const offs = [onTrackChange(push), onProgressChange(push), onSimklChange(push)];
     window.addEventListener("resize", push);
     window.addEventListener("lotus:mylist", push);
-    const h = Native.addListener("action", ({ name, key, value }) => handle(name, key, value, data.current, (href) => router.push(href), loadSched));
+    const h = Native.addListener("action", ({ name, key, value }) => handle(name, key, value, data.current, (href) => router.push(href), reload));
     return () => {
       alive = false;
       offs.forEach((f) => f());

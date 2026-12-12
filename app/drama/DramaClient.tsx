@@ -32,7 +32,15 @@ export function DramaClient() {
 
   const seasons = (tv?.seasons ?? []).filter((s) => s.episode_count > 0).sort((a, b) => (a.season_number || 999) - (b.season_number || 999));
   const seasonNo = sParam ? Number(sParam) : (seasons.find((s) => s.season_number > 0) ?? seasons[0])?.season_number ?? 1;
-  const seasonQ = useAsync(() => (tv ? getSeason(tv.id, seasonNo).catch(() => null) : Promise.resolve(null)), [tv?.id, seasonNo]);
+  // uz epizode se pamti i serija: dok se nova serija učitava, ne prikazuju se epizode prethodne
+  const seasonQ = useAsync(
+    () => (tv
+      ? getSeason(tv.id, seasonNo).then((s) => ({ tvId: tv.id, episodes: s.episodes, failed: false }), () => ({ tvId: tv.id, episodes: [] as Episode[], failed: true }))
+      : Promise.resolve(null)),
+    [tv?.id, seasonNo],
+  );
+  const seasonEps = seasonQ.data && tv && seasonQ.data.tvId === tv.id ? seasonQ.data.episodes : [];
+  const seasonFailed = Boolean(!seasonQ.loading && seasonQ.data?.failed);
 
   useEffect(() => { if (tv) document.title = `${tv.name} · LotusTV`; }, [tv]);
   // boja prema seriji
@@ -53,13 +61,15 @@ export function DramaClient() {
       seasons,
       seasonNo,
       seasonLoading: seasonQ.loading,
-      episodes: episodeCards(tv, metaId, seasonQ.data?.episodes ?? []),
+      seasonFailed,
+      retrySeason: () => void seasonQ.reload(),
+      episodes: episodeCards(tv, metaId, seasonEps),
       cast: topCast(tv),
       similar: similarOf(tv),
       tint,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tv, seasonNo, seasonQ.loading, seasonQ.data, tint]);
+  }, [tv, seasonNo, seasonQ.loading, seasonQ.data, seasonFailed, tint]);
   const native = useNativeDrama(nativeInput, {
     back: () => { if (window.history.length > 1) router.back(); else router.push("/"); },
     go: (h) => router.push(h),
@@ -73,7 +83,7 @@ export function DramaClient() {
 
   // ID za addone: IMDb (tt…) ako postoji, inače tmdb:ID
   const metaId = tv.external_ids?.imdb_id || `tmdb:${tv.id}`;
-  const episodes = episodeCards(tv, metaId, seasonQ.data?.episodes ?? []);
+  const episodes = episodeCards(tv, metaId, seasonEps);
   const cast = topCast(tv);
   const similar = similarOf(tv);
   const year = tv.first_air_date?.slice(0, 4);
@@ -234,6 +244,11 @@ export function DramaClient() {
               </div>
             ) : episodes.length ? (
               <EpisodeGrid episodes={episodes} />
+            ) : seasonFailed ? (
+              <p className="text-muted">
+                Epizode se trenutno ne mogu učitati. Provjeri internetsku vezu.{" "}
+                <button onClick={() => void seasonQ.reload()} className="font-bold text-fg underline">Pokušaj ponovno</button>
+              </p>
             ) : (
               <p className="text-muted">Nema podataka o epizodama.</p>
             )}

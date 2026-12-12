@@ -18,7 +18,7 @@ export function setTmdbKey(key: string) {
 }
 export const hasTmdb = () => Boolean(tmdbKey());
 
-export type ImgSize = "w92" | "w185" | "w300" | "w342" | "w500" | "w780" | "w1280" | "original" | "h632";
+type ImgSize = "w92" | "w185" | "w300" | "w342" | "w500" | "w780" | "w1280" | "original" | "h632";
 export const img = (path: string | null | undefined, size: ImgSize = "w342") => (path ? `${IMG}/${size}${path}` : undefined);
 
 async function tmdb<T>(path: string, params: Record<string, string | number | undefined> = {}, ttlSec = 21600, persist = true): Promise<T> {
@@ -75,7 +75,7 @@ export interface CastMember {
   order?: number;
 }
 
-export interface TvDetails extends TvListItem {
+interface TvDetails extends TvListItem {
   tagline?: string;
   genres: { id: number; name: string }[];
   number_of_seasons: number;
@@ -115,7 +115,7 @@ export interface PersonCredit extends TvListItem {
   release_date?: string;
 }
 
-export interface Person {
+interface Person {
   id: number;
   name: string;
   also_known_as?: string[];

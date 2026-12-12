@@ -61,6 +61,8 @@ struct HmState: Codable {
 final class HomeModel: ObservableObject {
     @Published var state: HmState?
     @Published var loadError: String?
+    /// false dok je početna skrivena (druga kartica, serija, video): vrtuljak miruje
+    @Published var visible = true
     private(set) var version = 0
     var emit: (String, [String: Any]) -> Void = { _, _ in }
 
@@ -175,6 +177,7 @@ struct HomePage: View {
     let s: HmState
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var scrolled = false
+    @State private var heroOff = false
 
     private var wide: Bool { sizeClass == .regular }
     private var accent: Color { Color(hex: s.accent) }
@@ -188,7 +191,7 @@ struct HomePage: View {
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
-                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay, wide: wide, size: geo.size, top: geo.safeAreaInsets.top)
+                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wide, size: geo.size, top: geo.safeAreaInsets.top)
                         }
                         LazyVStack(alignment: .leading, spacing: wide ? 40 : 30) {
                             ForEach(s.rows) { r in
@@ -208,6 +211,9 @@ struct HomePage: View {
                 .onPreferenceChange(HmOffsetKey.self) { y in
                     let v = y + geo.safeAreaInsets.top < -40
                     if v != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = v } }
+                    // naslovna većinom izvan ekrana: bez automatskog listanja
+                    let off = y + geo.safeAreaInsets.top < -geo.size.height * 0.5
+                    if off != heroOff { heroOff = off }
                 }
                 .ignoresSafeArea(edges: .top)
                 .refreshable { await model.refresh() }
@@ -262,6 +268,8 @@ struct HmHero: View {
     let size: CGSize
     let top: CGFloat
     @State private var page = 0
+    /// promjenu slajda napravio je tajmer (ne korisnik)
+    @State private var autoStep = false
     private let timer = Timer.publish(every: 8, on: .main, in: .common).autoconnect()
 
     private var height: CGFloat {
@@ -279,11 +287,14 @@ struct HmHero: View {
         .overlay(alignment: wide ? .bottomTrailing : .bottom) { dots }
         .onReceive(timer) { _ in
             guard autoplay, slides.count > 1 else { return }
+            autoStep = true
             withAnimation(.easeInOut(duration: 0.6)) { page = (page + 1) % slides.count }
         }
         .onChange(of: slides.count) { n in if page >= n { page = 0 } }
         .onChange(of: page) { p in
-            // "Pusti" kreće odmah: izvori se traže dok gledaš slajd
+            // "Pusti" kreće odmah: izvori se traže za slajd koji si sam otvorio
+            // (ne za svaku automatsku promjenu, to bi stalno opterećivalo addone)
+            if autoStep { autoStep = false; return }
             if slides.indices.contains(p), let h = slides[p].play?.href { model.act("prefetch", h) }
         }
     }

@@ -12,7 +12,7 @@ let pending: (() => void) | null = null;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Pokreni navigaciju s prijelazom; `el` je slika koja se širi */
-export function navigateWithHero(el: HTMLElement | null, go: () => void) {
+function navigateWithHero(el: HTMLElement | null, go: () => void) {
   const d = document as DocVT;
   if (!d.startViewTransition || !el || reduced()) return go();
   el.style.viewTransitionName = "hero";

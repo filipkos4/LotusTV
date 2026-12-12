@@ -1,7 +1,7 @@
 "use client";
 
 // Pamćenje po seriji: izvor, titl, pomak titla, zvuk i uvod.
-export interface SeriesPrefs {
+interface SeriesPrefs {
   addon?: string; // ime addona zadnjeg izvora
   quality?: string;
   bingeGroup?: string;

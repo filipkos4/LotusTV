@@ -7,7 +7,7 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /** Dekodira titlove: UTF-8, a ako nije ispravan UTF-8 onda windows-1250 (hrvatski/srpski titlovi) */
-export async function decodeSubtitle(bytes: Uint8Array): Promise<string> {
+async function decodeSubtitle(bytes: Uint8Array): Promise<string> {
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzip(bytes);
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^﻿/, "");
@@ -17,7 +17,7 @@ export async function decodeSubtitle(bytes: Uint8Array): Promise<string> {
 }
 
 /** SRT → WebVTT (preglednik razumije samo VTT) */
-export function toVtt(text: string): string {
+function toVtt(text: string): string {
   const t = text.replace(/\r\n?/g, "\n").trim();
   if (t.startsWith("WEBVTT")) return t;
   const body = t

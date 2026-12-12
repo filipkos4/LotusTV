@@ -1,4 +1,4 @@
-export function RailSkeleton({ count = 7 }: { count?: number }) {
+function RailSkeleton({ count = 7 }: { count?: number }) {
   return (
     <section className="mx-auto max-w-[1600px] animate-pulse">
       <div className="mb-3 ml-4 h-6 w-48 rounded bg-surface-2 md:ml-10" />

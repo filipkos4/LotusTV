@@ -78,12 +78,6 @@ export const isWatched = (e: Pick<ProgressEntry, "time" | "duration">) =>
   e.duration > 0 && (e.time / e.duration) * 100 >= getSettings().cwWatchedAt;
 
 /** Je li epizoda pogledana (za kvačice na popisu epizoda) */
-export function watchedState(videoId: string): "watched" | "partial" | null {
-  const e = readProgress()[videoId];
-  if (!e || e.duration <= 0) return null;
-  return isWatched(e) ? "watched" : e.time > 30 ? "partial" : null;
-}
-
 /** Zadnja epizoda po seriji, najnovije prvo. Pogledane se zamijene sljedećom epizodom. */
 export function continueWatching(): ContinueItem[] {
   const s = getSettings();

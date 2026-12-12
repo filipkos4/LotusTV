@@ -58,6 +58,7 @@ public class LotusHomePlugin: CAPPlugin, CAPBridgedPlugin {
             if let vc = self.host, let m = self.model {
                 // povratak na početnu: isti ekran, isti položaj listanja
                 m.load(json)
+                m.visible = true
                 self.applyInset()
                 // ispod ostalih nativnih ekrana koji su možda još otvoreni, iznad weba
                 if let web = self.bridge?.webView, web.scrollView.superview === container {
@@ -116,6 +117,7 @@ public class LotusHomePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func hide(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard let vc = self.host, !vc.view.isHidden else { return call.resolve() }
+            self.model?.visible = false
             vc.presentedViewController?.dismiss(animated: false)
             UIView.animate(withDuration: 0.12, animations: { vc.view.alpha = 0 }) { _ in
                 // u međuvremenu je možda ponovno prikazan

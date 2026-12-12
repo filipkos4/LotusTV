@@ -375,7 +375,7 @@ function Playback({ s, set }: P) {
 }
 
 // ---------- Titlovi ----------
-export function subtitlePreviewStyle(s: Settings): React.CSSProperties {
+function subtitlePreviewStyle(s: Settings): React.CSSProperties {
   return {
     color: s.subColor,
     fontSize: `${(s.subSize / 100) * 1.15}rem`,

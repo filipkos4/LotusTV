@@ -2,7 +2,7 @@ import { getJson } from "../http";
 import type { InstalledAddon, Manifest, ManifestResource } from "./types";
 
 /** "https://x.com/abc/manifest.json" → "https://x.com/abc" (podržava i stremio:// linkove) */
-export function addonBase(manifestUrl: string): string {
+function addonBase(manifestUrl: string): string {
   const url = normalizeManifestUrl(manifestUrl);
   return url.replace(/\/manifest\.json(\?.*)?$/, "");
 }

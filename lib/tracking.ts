@@ -120,7 +120,7 @@ export function setTrackEps(t: Track, n: number) {
 }
 
 /** Pogledane epizode iz povijesti (bilo koji id serije) */
-export function watchedEpisodes(ids: (string | undefined)[], progress = readProgress()) {
+function watchedEpisodes(ids: (string | undefined)[], progress = readProgress()) {
   const set = new Set(ids.filter(Boolean));
   return Object.values(progress).filter((e) => set.has(e.metaId) && isWatched(e)).length;
 }

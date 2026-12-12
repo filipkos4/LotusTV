@@ -6,8 +6,8 @@ import { streamText } from "./streams";
 import { LANG_ALIASES, type Settings } from "./settings";
 
 // Nativni VLC player (VLCKit) u iOS aplikaciji: ios-app/plugins/lotus-vlc-player
-export interface VlcSubtitleInput { url: string; lang: string; label: string }
-export interface VlcPlayOptions {
+interface VlcSubtitleInput { url: string; lang: string; label: string }
+interface VlcPlayOptions {
   url: string;
   title: string;
   subtitle?: string;
@@ -26,7 +26,7 @@ export interface VlcPlayOptions {
   currentEpisode?: string;
 }
 /** Postavke za VLC player (iz Postavki aplikacije) */
-export interface VlcPrefs {
+interface VlcPrefs {
   seekStep: number;
   speed: number;
   autoplayNext: boolean;

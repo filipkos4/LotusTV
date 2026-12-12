@@ -20,7 +20,7 @@ function db(): Promise<IDBDatabase | null> {
   return dbp;
 }
 
-export interface Stored<T = unknown> { at: number; v: T }
+interface Stored<T = unknown> { at: number; v: T }
 
 export async function idbGet<T>(key: string): Promise<Stored<T> | undefined> {
   const d = await db();
@@ -58,8 +58,3 @@ export async function idbPrune(maxAgeMs: number): Promise<void> {
   } catch { /* ignore */ }
 }
 
-export async function idbClear(): Promise<void> {
-  const d = await db();
-  if (!d) return;
-  try { d.transaction(STORE, "readwrite").objectStore(STORE).clear(); } catch { /* ignore */ }
-}

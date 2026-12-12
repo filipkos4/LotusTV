@@ -82,7 +82,7 @@ const stamp = (v: unknown) => {
 };
 
 /** Trosmjerno spajanje jedne zbirke */
-export function merge3(base: Coll, local: Coll, remote: Coll): Coll {
+function merge3(base: Coll, local: Coll, remote: Coll): Coll {
   const out: Coll = {};
   const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)]);
   for (const k of keys) {

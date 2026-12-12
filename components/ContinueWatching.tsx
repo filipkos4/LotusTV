@@ -89,7 +89,7 @@ export function ContinueWatching() {
   );
 }
 
-export function ActionSheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
+function ActionSheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
   useHideTabBar();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();

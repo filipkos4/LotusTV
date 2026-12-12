@@ -27,9 +27,9 @@ interface HomePlugin {
 }
 
 const Native = registerPlugin<HomePlugin>("LotusHome");
-export const hasNativeHome = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusHome");
+const hasNativeHome = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusHome");
 
-export interface HomeData {
+interface HomeData {
   rows: { title: string; items: TvListItem[] }[];
   catalogs: { title: string; items: MetaPreview[] }[];
   slides: HeroSlide[];
@@ -208,7 +208,10 @@ export function useNativeHome(data: HomeData | null, nav: { go: (href: string) =
     const h = Native.addListener("action", ({ name, value }) => {
       switch (name) {
         case "open": if (value) navRef.current.go(value); break;
-        case "refresh": setVersion((v) => v + 1); navRef.current.refresh(); break;
+        case "refresh":
+          // nativni ekran čeka novo stanje: pošalji ga i kad se ništa nije promijenilo
+          Promise.resolve(navRef.current.refresh()).finally(() => { sent.current = ""; setVersion((v) => v + 1); });
+          break;
         case "cwMark": if (value) markWatched(value); break;
         case "cwRestart": if (value) removeProgress(value); break;
         case "cwRemove": if (value) removeSeries(value); break;

@@ -8,23 +8,16 @@ import { TrackSheet } from "@/components/TrackSheet";
 import { dramaHref, titleHref, watchHref } from "@/lib/mappers";
 import { getSchedule, type ScheduleItem } from "@/lib/notify";
 import { ScheduleCard } from "@/components/ScheduleCard";
-import { library, onTrackChange, STATUSES, statusInfo, type LibEntry, type Status, type Track } from "@/lib/tracking";
+import { library, onTrackChange, STATUSES, statusInfo, type LibEntry, type Status } from "@/lib/tracking";
 import { onSimklChange, simklState, syncSimkl, type SimklState } from "@/lib/simkl";
 import { SimklMark } from "@/components/TrackSheet";
 import { selection, tap } from "@/lib/haptics";
 import { useLongPress } from "@/lib/useLongPress";
-import { useNativeLibrary } from "@/lib/nativeLibrary";
+import { ago, plural, toTrack, useNativeLibrary } from "@/lib/nativeLibrary";
 
 type Sort = "recent" | "name" | "score" | "progress";
 type Tab = "all" | Status;
 const HREFS = { drama: dramaHref, title: titleHref, watch: watchHref };
-
-const toTrack = (e: LibEntry): Track => ({
-  ...(e.track ?? { key: e.key, title: e.title, poster: e.poster, year: e.year, updatedAt: 0 }),
-  tmdbId: e.track?.tmdbId ?? (e.key.startsWith("tmdb:") ? Number(e.key.slice(5)) : undefined),
-  metaId: e.track?.metaId ?? e.progress?.metaId,
-  status: e.status,
-});
 
 export function MyListClient() {
   // iOS aplikacija: Biblioteka je nativni (SwiftUI) ekran
@@ -188,13 +181,6 @@ function WebLibrary() {
   );
 }
 
-function plural(n: number, one: string, few: string, many: string) {
-  const d = n % 10, h = n % 100;
-  if (d === 1 && h !== 11) return one;
-  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few;
-  return many;
-}
-
 function Progress({ e, thick }: { e: LibEntry; thick?: boolean }) {
   if (!e.total) return null;
   return (
@@ -334,14 +320,5 @@ function SimklRow({ s }: { s: SimklState }) {
       <svg viewBox="0 0 24 24" className={`h-4 w-4 text-fg/50 ${s.busy ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
     </button>
   );
-}
-
-function ago(at: number) {
-  const m = Math.round((Date.now() - at) / 60000);
-  if (m < 1) return "upravo";
-  if (m < 60) return `prije ${m} min`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `prije ${h} h`;
-  return `prije ${Math.round(h / 24)} d`;
 }
 

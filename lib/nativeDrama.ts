@@ -22,7 +22,7 @@ interface DramaPlugin {
 }
 
 const Native = registerPlugin<DramaPlugin>("LotusDrama");
-export const hasNativeDrama = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusDrama");
+const hasNativeDrama = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusDrama");
 
 const STATUS: Record<string, string> = { "Returning Series": "U emitiranju", Ended: "Završena", Canceled: "Otkazana", "In Production": "U produkciji" };
 
@@ -32,13 +32,15 @@ export interface DramaInput {
   seasons: { season_number: number }[];
   seasonNo: number;
   seasonLoading: boolean;
+  seasonFailed: boolean;
+  retrySeason: () => void;
   episodes: EpisodeCardData[];
   cast: CastMember[];
   similar: TvListItem[];
   tint: string | null;
 }
 
-export interface DramaNav {
+interface DramaNav {
   back: () => void;
   go: (href: string) => void;
   replace: (href: string) => void;
@@ -89,7 +91,6 @@ function buildState(d: DramaInput, inset: { left: number; bottom: number }) {
     returning: tv.status === "Returning Series",
     overview: tv.overview ?? "",
     genres: tv.genres.map((g) => ({ id: g.id, name: TV_GENRES[g.id] ?? g.name })),
-    networks: (tv.networks ?? []).slice(0, 2).map((n) => n.name),
     resume: resumeFor(metaId, d.episodes[0]),
     trailer: tv.trailer ? `https://www.youtube.com/watch?v=${tv.trailer}` : null,
     track: {
@@ -107,6 +108,7 @@ function buildState(d: DramaInput, inset: { left: number; bottom: number }) {
     seasons: d.seasons.map((x) => ({ n: x.season_number, label: x.season_number === 0 ? "Posebno" : `Sezona ${x.season_number}` })),
     season: d.seasonNo,
     seasonLoading: d.seasonLoading,
+    seasonFailed: d.seasonFailed,
     episodes: d.episodes.map((e) => {
       const p = progress[e.videoId];
       const upcoming = !!e.airDate && new Date(e.airDate) > today;
@@ -147,6 +149,7 @@ function handle(name: string, value: string | undefined, d: DramaInput, nav: Dra
     case "back": nav.back(); break;
     case "play": if (value) nav.go(value); break;
     case "episode": if (value) nav.go(watchHref("series", metaId, value)); break;
+    case "seasonRetry": d.retrySeason(); break;
     case "season": if (value) nav.replace(`/drama/?id=${tv.id}&s=${value}`); break;
     case "person": if (value) nav.go(`/person/?id=${value}`); break;
     case "drama": if (value) nav.go(`/drama/?id=${value}`); break;

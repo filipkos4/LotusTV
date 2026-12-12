@@ -12,7 +12,7 @@ import { hasNativePlayer } from "./native";
 import { readList } from "./mylist";
 import { disconnectSimkl, onSimklChange, setSimklClient, simklState, startLogin, syncSimkl, type Login } from "./simkl";
 import { connectSync, disconnectSync, onSyncChange, syncNow, syncState } from "./sync";
-import { canNotify, checkNewEpisodes, testNotification } from "./notify";
+import { checkNewEpisodes, testNotification } from "./notify";
 import { applyBackup, backupFileName, exportData, parseBackup, wipeData } from "./backup";
 
 // Postavke kao pravi iOS (SwiftUI) ekran. JS i dalje drži sve podatke i radi sve poslove
@@ -99,7 +99,6 @@ function state() {
     simkl: { client: sk.client, connected: sk.connected, user: sk.user ?? null, at: sk.at ?? null, error: sk.error ?? null, busy: sk.busy, pending: sk.pending, login: login ? { code: login.code, url: login.url } : null },
     sync: { connected: sy.connected, at: sy.at ?? null, error: sy.error ?? null, busy: sy.busy || syncWorking },
     history: history(),
-    notifyNative: canNotify(),
     info: {
       build: process.env.NEXT_PUBLIC_BUILD ?? "lokalna",
       native: hasNativePlayer(),
