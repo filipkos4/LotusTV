@@ -18,7 +18,7 @@ import { disconnectSimkl, onSimklChange, setSimklClient, simklState, startLogin,
 import { connectSync, disconnectSync, onSyncChange, syncNow, syncState, type SyncState } from "@/lib/sync";
 import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
 import { hasNativeSettings, setNativeSettingsInset, showNativeSettings } from "@/lib/nativeSettings";
-import { applyBackup, backupFileName, exportData, parseBackup, wipeData } from "@/lib/backup";
+import { applyBackup, backupFileName, exportData, parseBackup, restartApp, wipeData } from "@/lib/backup";
 
 type Glyph = { d: string; stroke?: boolean; o?: number };
 type Cat = { id: string; title: string; desc: string; color: string; icon: Glyph[] };
@@ -143,7 +143,7 @@ function NativeSettingsHost() {
       const left = aside && getComputedStyle(aside).display !== "none" ? Math.round(aside.getBoundingClientRect().width) : 0;
       return { left, bottom: left ? 0 : 72 };
     };
-    const hide = showNativeSettings(page, { go: (h) => router.push(h), reload: () => location.reload() }, layout());
+    const hide = showNativeSettings(page, { go: (h) => router.push(h), reload: restartApp }, layout());
     const f = () => setNativeSettingsInset(layout());
     window.addEventListener("resize", f);
     return () => { window.removeEventListener("resize", f); hide(); };
@@ -785,13 +785,13 @@ function Data() {
     if (!data) return setMsg("Ovo nije ispravna LotusTV kopija.");
     if (!confirm("Uvesti kopiju? Trenutne postavke, addoni i povijest bit će zamijenjeni.")) return;
     applyBackup(data);
-    location.reload();
+    restartApp();
   }
 
   function wipe(keys: string[] | "all", question: string) {
     if (!confirm(question)) return;
     wipeData(keys);
-    location.reload();
+    restartApp();
   }
 
   return (

@@ -241,13 +241,13 @@ async function handle(name: string, value: string | undefined, index: number | u
       const data = parseBackup(value ?? "");
       if (!data) { say("podaci", "Ovo nije ispravna LotusTV kopija.", false); break; }
       applyBackup(data);
-      nav.reload();
+      await hideAndReload(nav);
       return;
     }
     case "resetSettings": resetSettings(); say("podaci", "Postavke vraćene na zadano"); break;
     case "forgetLast": wipeData(["lotus:subLang", "lotus:binge"]); say("podaci", "Zaboravljeni zadnji titl i izvor"); break;
-    case "clearList": wipeData(["lotus:mylist"]); nav.reload(); return;
-    case "wipeAll": wipeData("all"); nav.reload(); return;
+    case "clearList": wipeData(["lotus:mylist"]); await hideAndReload(nav); return;
+    case "wipeAll": wipeData("all"); await hideAndReload(nav); return;
 
     // ---- Navigacija
     case "stats": nav.go("/stats/"); return;
@@ -256,6 +256,13 @@ async function handle(name: string, value: string | undefined, index: number | u
 }
 
 type Nav = { go: (href: string) => void; reload: () => void };
+
+/** Zatvori nativne Postavke i pokreni aplikaciju ispočetka (nakon uvoza ili brisanja) */
+async function hideAndReload(nav: Nav) {
+  open = false;
+  await Native.hide().catch(() => {});
+  nav.reload();
+}
 
 /** Prikaži nativne Postavke; vraća funkciju koja ih skriva */
 export function showNativeSettings(page: string | null, nav: Nav, layout: { left: number; bottom: number }): () => void {

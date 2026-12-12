@@ -35,3 +35,12 @@ export function wipeData(keys: string[] | "all") {
   if (keys === "all") Object.keys(localStorage).filter((k) => k.startsWith("lotus:")).forEach((k) => localStorage.removeItem(k));
   else keys.forEach((k) => localStorage.removeItem(k));
 }
+
+/**
+ * Ponovno pokreni aplikaciju od početne. Na iOS-u Capacitor za svaku adresu bez
+ * nastavka (npr. /settings/) poslužuje početnu index.html, pa bi reload na drugoj
+ * stranici učitao krivu stranicu i aplikacija bi stala.
+ */
+export function restartApp() {
+  location.replace("/");
+}

@@ -22,6 +22,36 @@ public class LotusSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerD
     private var host: UIHostingController<SettingsRoot>?
     private var model: SettingsModel?
     private var leading: NSLayoutConstraint?
+    private var loadObserver: NSKeyValueObservation?
+
+    /// Ako se web stranica ponovno učita (uvoz kopije, brisanje podataka), stari JS više
+    /// ne može sakriti nativni ekran: skini ga sam, inače bi ostao preko aplikacije.
+    private func watchReloads() {
+        guard loadObserver == nil, let web = bridge?.webView else { return }
+        loadObserver = web.observe(\.isLoading, options: [.new]) { [weak self] web, _ in
+            guard web.isLoading else { return }
+            DispatchQueue.main.async { self?.removeHost(animated: false) }
+        }
+    }
+
+    private func removeHost(animated: Bool) {
+        guard let vc = host else { return }
+        host = nil
+        model = nil
+        leading = nil
+        vc.view.endEditing(true)
+        vc.presentedViewController?.dismiss(animated: false)
+        let done = {
+            vc.willMove(toParent: nil)
+            vc.view.removeFromSuperview()
+            vc.removeFromParent()
+        }
+        if animated {
+            UIView.animate(withDuration: 0.12, animations: { vc.view.alpha = 0 }) { _ in done() }
+        } else {
+            done()
+        }
+    }
 
     @objc func show(_ call: CAPPluginCall) {
         let json = call.getString("state") ?? "{}"
@@ -69,6 +99,7 @@ public class LotusSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerD
             self.model = m
             self.leading = lead
             self.applyInset()
+            self.watchReloads()
             UIView.animate(withDuration: 0.18) { vc.view.alpha = 1 }
             call.resolve()
         }
@@ -85,16 +116,7 @@ public class LotusSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerD
 
     @objc func hide(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            guard let vc = self.host else { return call.resolve() }
-            self.host = nil
-            self.model = nil
-            self.leading = nil
-            vc.view.endEditing(true)
-            UIView.animate(withDuration: 0.12, animations: { vc.view.alpha = 0 }) { _ in
-                vc.willMove(toParent: nil)
-                vc.view.removeFromSuperview()
-                vc.removeFromParent()
-            }
+            self.removeHost(animated: true)
             call.resolve()
         }
     }
