@@ -206,6 +206,7 @@ struct DramaPage: View {
                     .padding(.top, 60)
             }
         }
+        .modifier(BottomFade())
         .tint(accent)
         .sheet(isPresented: $showTrack) {
             DrTrackSheet(model: model, s: s).modifier(HalfSheet())

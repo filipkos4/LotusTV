@@ -124,6 +124,24 @@ struct HmPress: ButtonStyle {
     }
 }
 
+/// Tamni prijelaz ispod donje trake s karticama: sadržaj se ne vidi oštro ispod i oko nje
+struct BottomFade: ViewModifier {
+    func body(content: Content) -> some View {
+        content.overlay(
+            GeometryReader { g in
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(0.8), Color.black],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: g.safeAreaInsets.bottom * 0.8 + 28)
+                }
+                .ignoresSafeArea(edges: .bottom)
+            }
+            .allowsHitTesting(false)
+        )
+    }
+}
+
 private struct HmOffsetKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
@@ -167,10 +185,6 @@ struct HomePage: View {
                 Color.black.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        GeometryReader { g in
-                            Color.clear.preference(key: HmOffsetKey.self, value: g.frame(in: .named("home")).minY)
-                        }
-                        .frame(height: 0)
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
@@ -184,17 +198,24 @@ struct HomePage: View {
                         .padding(.top, s.slides.isEmpty ? 0 : (wide ? -36 : 6))
                         .padding(.bottom, 32)
                     }
+                    // položaj sadržaja u odnosu na ekran (ne na ScrollView): za gornju traku
+                    .background(
+                        GeometryReader { g in
+                            Color.clear.preference(key: HmOffsetKey.self, value: g.frame(in: .named("homeRoot")).minY)
+                        }
+                    )
                 }
-                .coordinateSpace(name: "home")
                 .onPreferenceChange(HmOffsetKey.self) { y in
-                    let v = y < -40
+                    let v = y + geo.safeAreaInsets.top < -40
                     if v != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = v } }
                 }
                 .ignoresSafeArea(edges: .top)
                 .refreshable { await model.refresh() }
                 if !wide { topBar }
             }
+            .coordinateSpace(name: "homeRoot")
         }
+        .modifier(BottomFade())
         .tint(accent)
     }
 

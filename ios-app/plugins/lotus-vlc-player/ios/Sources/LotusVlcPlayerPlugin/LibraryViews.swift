@@ -157,6 +157,7 @@ struct LibraryPage: View {
             .refreshable { await model.refresh() }
         }
         .background(Color.black.ignoresSafeArea())
+        .modifier(BottomFade())
         .tint(accent)
         .onChange(of: s.entries.count) { _ in
             if tab != "all" && count(tab) == 0 { tab = "all" }
