@@ -9,6 +9,16 @@ import { readList, type ListItem } from "@/lib/mylist";
 import { dramaHref } from "@/lib/mappers";
 import { img } from "@/lib/tmdb";
 
+/** Nove i nadolazeće (do 8 dana) epizode serija koje pratiš */
+export async function loadFollowing() {
+  const { recent, upcoming } = await getSchedule();
+  const soon = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
+  return [...recent.map((x) => ({ x, fresh: true })), ...upcoming.filter((x) => x.date <= soon).map((x) => ({ x, fresh: false }))];
+}
+
+/** Moja lista, najnovije prvo */
+export const sortedList = () => [...readList()].sort((a, b) => b.addedAt - a.addedAt);
+
 /** Nove i nadolazeće epizode serija koje pratiš (gledane zadnja 4 mjeseca + Moja lista) */
 export function FollowingRail() {
   const [items, setItems] = useState<{ x: ScheduleItem; fresh: boolean }[]>([]);
@@ -16,13 +26,7 @@ export function FollowingRail() {
     let alive = true;
     // nakon prvog prikaza početne, da ne usporava otvaranje
     const t = setTimeout(() => {
-      getSchedule()
-        .then(({ recent, upcoming }) => {
-          if (!alive) return;
-          const soon = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
-          setItems([...recent.map((x) => ({ x, fresh: true })), ...upcoming.filter((x) => x.date <= soon).map((x) => ({ x, fresh: false }))]);
-        })
-        .catch(() => {});
+      loadFollowing().then((r) => { if (alive) setItems(r); }).catch(() => {});
     }, 600);
     return () => { alive = false; clearTimeout(t); };
   }, []);
@@ -38,7 +42,7 @@ export function FollowingRail() {
 export function MyListRail() {
   const [list, setList] = useState<ListItem[]>([]);
   useEffect(() => {
-    const f = () => setList([...readList()].sort((a, b) => b.addedAt - a.addedAt));
+    const f = () => setList(sortedList());
     f();
     window.addEventListener("lotus:mylist", f);
     return () => window.removeEventListener("lotus:mylist", f);

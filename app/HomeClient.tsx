@@ -16,6 +16,8 @@ import { useAsync } from "@/lib/useAsync";
 import { useSettings } from "@/lib/settings";
 import { clearCache } from "@/lib/http";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { useNativeHome } from "@/lib/nativeHome";
+import { useRouter } from "next/navigation";
 
 const STATUS: Record<string, string> = { "Returning Series": "U tijeku", Ended: "Završeno", Canceled: "Otkazano", "In Production": "Uskoro", Planned: "Uskoro" };
 
@@ -49,7 +51,11 @@ export function HomeClient() {
   const { data, loading, reload } = useAsync(loadHome, []);
   const refresh = () => { clearCache(); return reload(); };
   const [{ hiddenRows }] = useSettings();
+  const router = useRouter();
+  // iOS aplikacija: početna je nativni (SwiftUI) ekran
+  const native = useNativeHome(data && data.tmdb ? data : null, { go: (h) => router.push(h), refresh });
 
+  if (native) return <div className="min-h-svh" />;
   if (loading || !data) return <HomeSkeleton />;
 
   const { tmdb, rows, catalogs, slides } = data;
