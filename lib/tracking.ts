@@ -89,6 +89,36 @@ export function removeFromLibrary(t: Pick<Track, "key" | "title"> & { tmdbId?: n
   write(rest);
 }
 
+export type TrackInfo = { tmdbId: number; metaId: string; title: string; originalTitle?: string; poster?: string; backdrop?: string; year?: string; total?: number };
+
+/**
+ * Zapis praćenja za stranicu serije: osvježi podatke serije, a status zaključi iz
+ * gledanja ako nije ručno odabran (Moja lista = "Želim gledati").
+ */
+export function resolveTrack(info: TrackInfo): { track: Track; eps: number; started: boolean; status?: Status; count: number } {
+  const key = trackKey(info.tmdbId);
+  const all = readTracks();
+  let t = all[key];
+  // stari zapis pod id-em iz povijesti (tt…) prebaci na TMDB id
+  const old = all[info.metaId];
+  if (!t && old && old.key !== key) t = saveTrack(key, { ...old, key });
+  const fresh = { title: info.title, originalTitle: info.originalTitle, poster: info.poster, backdrop: info.backdrop, year: info.year, total: info.total, tmdbId: info.tmdbId, metaId: info.metaId };
+  if (!t || t.total !== info.total || t.metaId !== info.metaId || t.title !== info.title) t = saveTrack(key, { ...fresh, status: t?.status });
+  const mine = readList().some((x) => x.id === info.tmdbId);
+  const progress = readProgress();
+  const eps = watchedEpisodes([info.metaId, key], progress);
+  const started = Object.values(progress).some((e) => e.metaId === info.metaId || e.metaId === key);
+  const track = t.status || !mine || eps ? t : { ...t, status: "plan" as Status };
+  const status = track.status ?? (eps > 0 || started ? (track.total && eps >= track.total ? "completed" : "watching") : undefined);
+  return { track, eps, started, status, count: Math.max(track.eps ?? 0, eps) };
+}
+
+/** Promjena broja pogledanih epizoda (kao u prozoru za praćenje) */
+export function setTrackEps(t: Track, n: number) {
+  const v = Math.max(0, t.total ? Math.min(t.total, n) : n);
+  return saveTrack(t.key, { eps: v, ...(t.total && v >= t.total && t.status !== "completed" ? { status: "completed" as Status } : {}), ...(v > 0 && (!t.status || t.status === "plan") ? { status: "watching" as Status } : {}) });
+}
+
 /** Pogledane epizode iz povijesti (bilo koji id serije) */
 export function watchedEpisodes(ids: (string | undefined)[], progress = readProgress()) {
   const set = new Set(ids.filter(Boolean));

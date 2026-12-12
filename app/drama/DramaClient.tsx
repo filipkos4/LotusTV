@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { getSeason, getTv, hasTmdb, img, TV_GENRES } from "@/lib/tmdb";
+import { useEffect, useMemo, useState } from "react";
+import { getSeason, getTv, hasTmdb, img, TV_GENRES, type Episode, type TvFull as TvDetails } from "@/lib/tmdb";
 import { dramaHref, personHref, tvToPoster, watchHref } from "@/lib/mappers";
 import { useAsync } from "@/lib/useAsync";
 import { PersonCard, PosterGrid } from "@/components/cards";
@@ -16,6 +16,7 @@ import { EpisodeGrid, type EpisodeCardData } from "@/components/EpisodeGrid";
 import { DramaSkeleton } from "@/components/Skeleton";
 import { imageTint } from "@/lib/palette";
 import { useHeroTarget } from "@/lib/transition";
+import { useNativeDrama, type DramaInput } from "@/lib/nativeDrama";
 
 const STATUS: Record<string, string> = { "Returning Series": "U emitiranju", Ended: "Završena", Canceled: "Otkazana", "In Production": "U produkciji" };
 
@@ -42,30 +43,39 @@ export function DramaClient() {
   }, [tv]);
   const heroRef = useHeroTarget(Boolean(tv));
 
+  // iOS aplikacija: stranica serije je nativni (SwiftUI) ekran
+  const nativeInput = useMemo<DramaInput | null>(() => {
+    if (!tv) return null;
+    const metaId = tv.external_ids?.imdb_id || `tmdb:${tv.id}`;
+    return {
+      tv,
+      metaId,
+      seasons,
+      seasonNo,
+      seasonLoading: seasonQ.loading,
+      episodes: episodeCards(tv, metaId, seasonQ.data?.episodes ?? []),
+      cast: topCast(tv),
+      similar: similarOf(tv),
+      tint,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tv, seasonNo, seasonQ.loading, seasonQ.data, tint]);
+  const native = useNativeDrama(nativeInput, {
+    back: () => { if (window.history.length > 1) router.back(); else router.push("/"); },
+    go: (h) => router.push(h),
+    replace: (h) => router.replace(h, { scroll: false }),
+  });
+
   if (!hasTmdb()) return <NoTmdb />;
+  if (native && tv) return <div className="min-h-svh" />;
   if (tvQ.loading) return <DramaSkeleton />;
   if (!tv) return <p className="px-4 pt-32 text-center text-muted">Drama nije pronađena{tvQ.error ? ` (${tvQ.error.message})` : ""}.</p>;
 
   // ID za addone: IMDb (tt…) ako postoji, inače tmdb:ID
   const metaId = tv.external_ids?.imdb_id || `tmdb:${tv.id}`;
-  const episodes: EpisodeCardData[] = (seasonQ.data?.episodes ?? []).map((e) => {
-    const videoId = `${metaId}:${e.season_number}:${e.episode_number}`;
-    return {
-      videoId,
-      href: watchHref("series", metaId, videoId),
-      number: e.episode_number,
-      title: e.name && !/^Episode \d+$/i.test(e.name) ? e.name : `Epizoda ${e.episode_number}`,
-      still: img(e.still_path, "w300") ?? img(tv.backdrop_path, "w300"),
-      overview: e.overview,
-      runtime: e.runtime,
-      airDate: e.air_date,
-    };
-  });
-
-  const cast = [...(tv.aggregate_credits?.cast ?? [])]
-    .sort((a, b) => (b.total_episode_count ?? 0) - (a.total_episode_count ?? 0) || (a.order ?? 99) - (b.order ?? 99))
-    .slice(0, 24);
-  const similar = (tv.recommendations?.results.length ? tv.recommendations.results : tv.similar?.results ?? []).slice(0, 20);
+  const episodes = episodeCards(tv, metaId, seasonQ.data?.episodes ?? []);
+  const cast = topCast(tv);
+  const similar = similarOf(tv);
   const year = tv.first_air_date?.slice(0, 4);
   const original = tv.original_name && tv.original_name !== tv.name ? tv.original_name : undefined;
   const first = episodes[0];
@@ -247,6 +257,29 @@ export function DramaClient() {
     </div>
   );
 }
+
+function episodeCards(tv: TvDetails, metaId: string, eps: Episode[]): EpisodeCardData[] {
+  return eps.map((e) => {
+    const videoId = `${metaId}:${e.season_number}:${e.episode_number}`;
+    return {
+      videoId,
+      href: watchHref("series", metaId, videoId),
+      number: e.episode_number,
+      title: e.name && !/^Episode \d+$/i.test(e.name) ? e.name : `Epizoda ${e.episode_number}`,
+      still: img(e.still_path, "w300") ?? img(tv.backdrop_path, "w300"),
+      overview: e.overview,
+      runtime: e.runtime,
+      airDate: e.air_date,
+    };
+  });
+}
+
+const topCast = (tv: TvDetails) =>
+  [...(tv.aggregate_credits?.cast ?? [])]
+    .sort((a, b) => (b.total_episode_count ?? 0) - (a.total_episode_count ?? 0) || (a.order ?? 99) - (b.order ?? 99))
+    .slice(0, 24);
+
+const similarOf = (tv: TvDetails) => (tv.recommendations?.results.length ? tv.recommendations.results : tv.similar?.results ?? []).slice(0, 20);
 
 /** Stakleni gumb za povratak u gornjem lijevom kutu */
 function BackButton() {

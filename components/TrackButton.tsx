@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { TrackSheet } from "./TrackSheet";
-import { onTrackChange, readTracks, saveTrack, statusInfo, trackKey, watchedEpisodes, type Track } from "@/lib/tracking";
-import { readList } from "@/lib/mylist";
-import { readProgress } from "@/lib/progress";
+import { onTrackChange, resolveTrack, statusInfo, trackKey, type Track, type TrackInfo } from "@/lib/tracking";
 import { success, tap } from "@/lib/haptics";
 
-type Info = { tmdbId: number; metaId: string; title: string; originalTitle?: string; poster?: string; backdrop?: string; year?: string; total?: number };
+type Info = TrackInfo;
 
 /** Gumb na stranici serije: status, epizode i ocjena (zamjenjuje "Moja lista") */
 export function TrackButton({ info }: { info: Info }) {
@@ -19,22 +17,14 @@ export function TrackButton({ info }: { info: Info }) {
 
   useEffect(() => {
     const load = () => {
-      const all = readTracks();
-      let t = all[key];
-      // stari zapis pod id-em iz povijesti (tt…) prebaci na TMDB id
-      const old = all[info.metaId];
-      if (!t && old && old.key !== key) t = saveTrack(key, { ...old, key });
-      const fresh = { title: info.title, originalTitle: info.originalTitle, poster: info.poster, backdrop: info.backdrop, year: info.year, total: info.total, tmdbId: info.tmdbId, metaId: info.metaId };
-      if (!t || t.total !== info.total || t.metaId !== info.metaId || t.title !== info.title) t = saveTrack(key, { ...fresh, status: t?.status });
-      // na Mojoj listi = "Želim gledati"
-      const mine = readList().some((x) => x.id === info.tmdbId);
-      const w = watchedEpisodes([info.metaId, key]);
-      setEps(w);
-      setStarted(Object.values(readProgress()).some((e) => e.metaId === info.metaId || e.metaId === key));
-      setTrack(t.status || !mine || w ? t : { ...t, status: "plan" });
+      const r = resolveTrack(info);
+      setEps(r.eps);
+      setStarted(r.started);
+      setTrack(r.track);
     };
     load();
     return onTrackChange(load);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, info.metaId, info.title, info.originalTitle, info.poster, info.backdrop, info.year, info.total, info.tmdbId]);
 
   const s = track ? statusInfo(track.status ?? (eps > 0 || started ? (track.total && eps >= track.total ? "completed" : "watching") : undefined)) : undefined;

@@ -84,8 +84,9 @@ jobs:
           # provjera: VLC plugin i VLCKit moraju biti u aplikaciji
           { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q VlcPlayerPlugin
           { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusSettingsPlugin
+          { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusDramaPlugin
           { ls Payload/LotusTV.app/Frameworks | grep -qi vlc; } || { nm -U Payload/LotusTV.app/App | grep -qi VLCMediaPlayer; }
-          echo "VLC player i nativne Postavke su u IPA ✓"
+          echo "VLC player, nativne Postavke i stranica serije su u IPA ✓"
 
       - uses: actions/upload-artifact@v4
         with:

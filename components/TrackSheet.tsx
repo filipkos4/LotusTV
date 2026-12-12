@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHideTabBar } from "@/lib/tabbar";
 import { FadeImg } from "./FadeImg";
-import { removeFromLibrary, saveTrack, setStatus, STATUSES, type Status, type Track } from "@/lib/tracking";
+import { removeFromLibrary, saveTrack, setStatus, setTrackEps, STATUSES, type Status, type Track } from "@/lib/tracking";
 import { selection, tap } from "@/lib/haptics";
 import { simklHref, simklState } from "@/lib/simkl";
 
@@ -32,7 +32,7 @@ export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number;
     const v = Math.max(0, t.total ? Math.min(t.total, n) : n);
     setCount(v);
     selection();
-    setT(saveTrack(t.key, { eps: v, ...(t.total && v >= t.total && t.status !== "completed" ? { status: "completed" as Status } : {}), ...(v > 0 && (!t.status || t.status === "plan") ? { status: "watching" as Status } : {}) }));
+    setT(setTrackEps(t, v));
   };
   const setScore = (v: number | undefined) => { selection(); setT(saveTrack(t.key, { score: v })); };
 

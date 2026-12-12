@@ -229,3 +229,6 @@ export async function searchPeople(query: string) {
     "/search/person", { query, language: "en-US" }, 3600, false);
   return r.results.filter((p) => p.known_for_department === "Acting" || p.profile_path);
 }
+
+/** Serija s izračunatim logom i trailerom (rezultat getTv). */
+export type TvFull = Awaited<ReturnType<typeof getTv>>;
