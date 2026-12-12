@@ -17,6 +17,8 @@ import { titleHref } from "@/lib/mappers";
 import { disconnectSimkl, onSimklChange, setSimklClient, simklState, startLogin, syncSimkl, type Login, type SimklState } from "@/lib/simkl";
 import { connectSync, disconnectSync, onSyncChange, syncNow, syncState, type SyncState } from "@/lib/sync";
 import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
+import { hasNativeSettings, setNativeSettingsInset, showNativeSettings } from "@/lib/nativeSettings";
+import { applyBackup, backupFileName, exportData, parseBackup, wipeData } from "@/lib/backup";
 
 type Glyph = { d: string; stroke?: boolean; o?: number };
 type Cat = { id: string; title: string; desc: string; color: string; icon: Glyph[] };
@@ -123,6 +125,34 @@ function useSummaries(s: Settings): Record<string, string> {
 }
 
 export function SettingsClient() {
+  // iOS aplikacija: Postavke su pravi nativni (SwiftUI) ekran
+  const [mode, setMode] = useState<"?" | "web" | "native">("?");
+  useEffect(() => setMode(hasNativeSettings() ? "native" : "web"), []);
+  if (mode === "?") return <div className="min-h-svh" />;
+  return mode === "native" ? <NativeSettingsHost /> : <WebSettings />;
+}
+
+function NativeSettingsHost() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const page = params.get("c");
+  useEffect(() => {
+    // iPad/Mac: lijevo je bočna traka; iPhone: dolje je nativna traka s karticama
+    const layout = () => {
+      const aside = document.querySelector("aside");
+      const left = aside && getComputedStyle(aside).display !== "none" ? Math.round(aside.getBoundingClientRect().width) : 0;
+      return { left, bottom: left ? 0 : 72 };
+    };
+    const hide = showNativeSettings(page, { go: (h) => router.push(h), reload: () => location.reload() }, layout());
+    const f = () => setNativeSettingsInset(layout());
+    window.addEventListener("resize", f);
+    return () => { window.removeEventListener("resize", f); hide(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
+  return <div className="min-h-svh" />;
+}
+
+function WebSettings() {
   const params = useSearchParams();
   const router = useRouter();
   const c = params.get("c");
@@ -724,15 +754,6 @@ function Sync() {
 }
 
 // ---------- Podaci ----------
-const exportData = () => {
-  const out: Record<string, string> = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i)!;
-    if (k.startsWith("lotus:") && k !== "lotus:syncBase") out[k] = localStorage.getItem(k)!;
-  }
-  return JSON.stringify({ app: "LotusTV", version: 1, date: new Date().toISOString(), data: out }, null, 1);
-};
-
 function Data() {
   const [msg, setMsg] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -740,7 +761,7 @@ function Data() {
 
   async function doExport() {
     const json = exportData();
-    const file = new File([json], `lotustv-kopija-${new Date().toISOString().slice(0, 10)}.json`, { type: "application/json" });
+    const file = new File([json], backupFileName(), { type: "application/json" });
     try {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: "LotusTV kopija" });
@@ -760,21 +781,16 @@ function Data() {
   }
 
   function doImport(json: string) {
-    try {
-      const parsed = JSON.parse(json);
-      if (parsed?.app !== "LotusTV" || typeof parsed.data !== "object") throw new Error();
-      if (!confirm("Uvesti kopiju? Trenutne postavke, addoni i povijest bit će zamijenjeni.")) return;
-      for (const [k, v] of Object.entries(parsed.data as Record<string, string>)) if (k.startsWith("lotus:")) localStorage.setItem(k, v);
-      location.reload();
-    } catch {
-      setMsg("Ovo nije ispravna LotusTV kopija.");
-    }
+    const data = parseBackup(json);
+    if (!data) return setMsg("Ovo nije ispravna LotusTV kopija.");
+    if (!confirm("Uvesti kopiju? Trenutne postavke, addoni i povijest bit će zamijenjeni.")) return;
+    applyBackup(data);
+    location.reload();
   }
 
   function wipe(keys: string[] | "all", question: string) {
     if (!confirm(question)) return;
-    if (keys === "all") Object.keys(localStorage).filter((k) => k.startsWith("lotus:")).forEach((k) => localStorage.removeItem(k));
-    else keys.forEach((k) => localStorage.removeItem(k));
+    wipeData(keys);
     location.reload();
   }
 
