@@ -13,6 +13,7 @@ import { onSimklChange, simklState, syncSimkl, type SimklState } from "@/lib/sim
 import { SimklMark } from "@/components/TrackSheet";
 import { selection, tap } from "@/lib/haptics";
 import { useLongPress } from "@/lib/useLongPress";
+import { useNativeLibrary } from "@/lib/nativeLibrary";
 
 type Sort = "recent" | "name" | "score" | "progress";
 type Tab = "all" | Status;
@@ -26,6 +27,12 @@ const toTrack = (e: LibEntry): Track => ({
 });
 
 export function MyListClient() {
+  // iOS aplikacija: Biblioteka je nativni (SwiftUI) ekran
+  const native = useNativeLibrary();
+  return native ? <div className="min-h-svh" /> : <WebLibrary />;
+}
+
+function WebLibrary() {
   const [entries, setEntries] = useState<LibEntry[] | null>(null);
   const [tab, setTab] = useState<Tab>("all");
   const [sort, setSort] = useState<Sort>("recent");

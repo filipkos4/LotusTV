@@ -113,7 +113,7 @@ struct DrImage: View {
     }
 }
 
-private struct HalfSheet: ViewModifier {
+struct HalfSheet: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 16.0, *) {
             content.presentationDetents([.medium, .large])
@@ -562,15 +562,68 @@ struct DrEpisodeRow: View {
 
 // MARK: Praćenje (Moja lista, epizode, ocjena)
 
+/// Stranica serije: uređivač praćenja s podacima iz stanja serije
 struct DrTrackSheet: View {
     @ObservedObject var model: DramaModel
     let s: DrState
+
+    /// uvijek najnovije stanje (sheet ostaje otvoren dok JS šalje promjene)
+    private var cur: DrState { model.state ?? s }
+
+    var body: some View {
+        TrackEditor(
+            title: cur.title,
+            statuses: cur.statuses,
+            status: cur.track.status,
+            manual: cur.track.manual,
+            count: cur.track.count,
+            total: cur.track.total,
+            score: cur.track.score,
+            inLibrary: cur.track.inLibrary,
+            simklUrl: cur.simkl.connected ? cur.simkl.url : nil
+        ) { name, value in
+            switch name {
+            case "status": model.act("trackStatus", value)
+            case "eps": model.act("trackEps", value)
+            case "score": model.act("trackScore", value)
+            case "remove": model.act("trackRemove")
+            default: break
+            }
+        }
+    }
+}
+
+/// Status, broj pogledanih epizoda, ocjena i uklanjanje. Javlja radnje
+/// "status" / "eps" / "score" / "remove" s vrijednošću.
+struct TrackEditor: View {
+    let title: String
+    let statuses: [DrStatus]
+    let status: String?
+    let manual: Bool
+    let count: Int
+    let total: Int?
+    let score: Double?
+    let inLibrary: Bool
+    let simklUrl: String?
+    let act: (String, String?) -> Void
+
     @Environment(\.presentationMode) private var presentation
     @Environment(\.openURL) private var openURL
     @State private var confirmRemove = false
 
-    /// uvijek najnovije stanje (sheet ostaje otvoren dok JS šalje promjene)
-    private var cur: DrState { model.state ?? s }
+    init(title: String, statuses: [DrStatus], status: String?, manual: Bool, count: Int, total: Int?, score: Double?,
+         inLibrary: Bool, simklUrl: String?, act: @escaping (String, String?) -> Void) {
+        self.title = title
+        self.statuses = statuses
+        self.status = status
+        self.manual = manual
+        self.count = count
+        self.total = total
+        self.score = score
+        self.inLibrary = inLibrary
+        self.simklUrl = simklUrl
+        self.act = act
+    }
 
     var body: some View {
         NavigationView {
@@ -579,20 +632,20 @@ struct DrTrackSheet: View {
                     statusGrid
                     episodesStepper
                     scoreRow
-                    if cur.simkl.connected, let u = cur.simkl.url, let url = URL(string: u) {
+                    if let u = simklUrl, let url = URL(string: u) {
                         Button { openURL(url) } label: {
                             Label("Otvori na Simklu", systemImage: "arrow.up.right.square")
                                 .font(.subheadline.weight(.semibold))
                         }
                     }
-                    if cur.track.inLibrary {
+                    if inLibrary {
                         Button(role: .destructive) { confirmRemove = true } label: {
                             Label("Makni iz Biblioteke", systemImage: "trash")
                                 .font(.subheadline.weight(.semibold))
                         }
-                        .confirmationDialog("Makni „\(cur.title)” iz Biblioteke?", isPresented: $confirmRemove, titleVisibility: .visible) {
+                        .confirmationDialog("Makni „\(title)” iz Biblioteke?", isPresented: $confirmRemove, titleVisibility: .visible) {
                             Button("Makni", role: .destructive) {
-                                model.act("trackRemove")
+                                act("remove", nil)
                                 presentation.wrappedValue.dismiss()
                             }
                             Button("Odustani", role: .cancel) {}
@@ -603,7 +656,7 @@ struct DrTrackSheet: View {
                 }
                 .padding(20)
             }
-            .navigationTitle(cur.title)
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -619,9 +672,9 @@ struct DrTrackSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Status").font(.headline)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(cur.statuses, id: \.self) { st in
-                    let on = cur.track.status == st.id
-                    Button { model.act("trackStatus", on && cur.track.manual ? "" : st.id) } label: {
+                ForEach(statuses, id: \.self) { st in
+                    let on = status == st.id
+                    Button { act("status", on && manual ? "" : st.id) } label: {
                         HStack(spacing: 8) {
                             Circle().fill(Color(hex: st.color)).frame(width: 10, height: 10)
                             Text(st.label).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -643,10 +696,10 @@ struct DrTrackSheet: View {
                     .buttonStyle(.plain)
                 }
             }
-            if cur.track.status != nil && !cur.track.manual {
+            if status != nil && !manual {
                 Text("Status je zaključen iz gledanja.").font(.caption).foregroundColor(.secondary)
-            } else if cur.track.manual {
-                Button("Vrati automatski status") { model.act("trackStatus", "") }.font(.caption.weight(.semibold))
+            } else if manual {
+                Button("Vrati automatski status") { act("status", "") }.font(.caption.weight(.semibold))
             }
         }
     }
@@ -655,11 +708,11 @@ struct DrTrackSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Pogledane epizode").font(.headline)
             HStack(spacing: 16) {
-                stepButton("minus", enabled: cur.track.count > 0) { model.act("trackEps", String(cur.track.count - 1)) }
-                Text(cur.track.total.map { "\(cur.track.count) / \($0)" } ?? "\(cur.track.count)")
+                stepButton("minus", enabled: count > 0) { act("eps", String(count - 1)) }
+                Text(total.map { "\(count) / \($0)" } ?? "\(count)")
                     .font(.title3.monospacedDigit().weight(.bold))
                     .frame(minWidth: 90)
-                stepButton("plus", enabled: cur.track.total.map { cur.track.count < $0 } ?? true) { model.act("trackEps", String(cur.track.count + 1)) }
+                stepButton("plus", enabled: total.map { count < $0 } ?? true) { act("eps", String(count + 1)) }
             }
         }
     }
@@ -682,12 +735,12 @@ struct DrTrackSheet: View {
             HStack {
                 Text("Ocjena").font(.headline)
                 Spacer()
-                if let sc = cur.track.score { Text("\(Int(sc))/10").font(.subheadline.weight(.semibold)).foregroundColor(.secondary) }
+                if let sc = score { Text("\(Int(sc))/10").font(.subheadline.weight(.semibold)).foregroundColor(.secondary) }
             }
             HStack(spacing: 4) {
                 ForEach(1...10, id: \.self) { n in
-                    let on = Int(cur.track.score ?? 0) >= n
-                    Button { model.act("trackScore", Int(cur.track.score ?? 0) == n ? "0" : String(n)) } label: {
+                    let on = Int(score ?? 0) >= n
+                    Button { act("score", Int(score ?? 0) == n ? "0" : String(n)) } label: {
                         Image(systemName: on ? "star.fill" : "star")
                             .font(.system(size: 20))
                             .foregroundColor(on ? Color(hex: "#facc15") : Color.white.opacity(0.35))

@@ -86,8 +86,9 @@ jobs:
           { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusSettingsPlugin
           { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusDramaPlugin
           { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusHomePlugin
+          { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusLibraryPlugin
           { ls Payload/LotusTV.app/Frameworks | grep -qi vlc; } || { nm -U Payload/LotusTV.app/App | grep -qi VLCMediaPlayer; }
-          echo "VLC player i nativni ekrani (Početna, Postavke, serija) su u IPA ✓"
+          echo "VLC player i nativni ekrani (Početna, Biblioteka, Postavke, serija) su u IPA ✓"
 
       - uses: actions/upload-artifact@v4
         with:
