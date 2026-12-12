@@ -1,0 +1,65 @@
+# PRIVREMENO: slike nativnih Postavki iz simulatora (grana se briše nakon snimanja)
+name: Slike (privremeno)
+on:
+  push:
+    branches: [claude/shots-tmp]
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Xcode
+        run: |
+          X="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)"
+          [ -n "$X" ] || X="$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$X"; xcodebuild -version
+      - name: Web + sync
+        run: |
+          npm ci && npm run build
+          cd ios-app && npm ci && npx cap sync ios
+          grep -A5 packageClassList ios/App/App/capacitor.config.json
+      - name: Build (simulator)
+        working-directory: ios-app/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | head -40; tail -40 build.log; exit 1; }
+      - name: Slike
+        working-directory: ios-app/ios/App
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/App.app
+          mkdir -p "$GITHUB_WORKSPACE/shots"
+          xcrun simctl list devices available | grep -E "iPhone|iPad" | head -30
+          shoot() {
+            NAME="$1"; TAG="$2"
+            UDID=$(xcrun simctl list devices available | grep -E "^ +$NAME \(" | head -1 | grep -oE '[0-9A-F-]{36}')
+            [ -n "$UDID" ] || { echo "nema $NAME"; return; }
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl ui "$UDID" appearance dark || true
+            xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+            xcrun simctl install "$UDID" "$APP"
+            xcrun simctl launch "$UDID" hr.lotustv.app
+            sleep 9
+            for p in root izvori player titlovi izgled povijest simkl podaci info; do
+              xcrun simctl io "$UDID" screenshot "$GITHUB_WORKSPACE/shots/$TAG-$p.png"
+              sleep 7
+            done
+            xcrun simctl shutdown "$UDID" || true
+          }
+          PH=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+ Pro" | sort -V | tail -1)
+          PAD=$(xcrun simctl list devices available | grep -oE "iPad Air [^(]*\(M[0-9]\)|iPad Pro [^(]*\(M[0-9]\)" | head -1 | sed 's/ *$//')
+          echo "iPhone: $PH  iPad: $PAD"
+          shoot "$PH" ph
+          [ -n "$PAD" ] && shoot "$(echo "$PAD" | sed 's/[()]/\\\\&/g')" pad || true
+          ls -l "$GITHUB_WORKSPACE/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots

@@ -46,6 +46,26 @@ export function SettingsApplier() {
     }
   }, [notifyNew, notifyHour]);
 
+  // PRIVREMENO (samo grana za slike): obiđi nativne Postavke
+  useEffect(() => {
+    if (sessionStorage.getItem("shots")) return;
+    sessionStorage.setItem("shots", "1");
+    const now = Date.now();
+    const ep = (id: string, name: string, t: number, d: number, ago: number) => [id, { videoId: id, metaId: id.split(":")[0], type: "series", name, time: t, duration: d, updatedAt: now - ago }];
+    localStorage.setItem("lotus:progress", JSON.stringify(Object.fromEntries([
+      ep("tt1:1:1", "Lotus u vatri", 2700, 2700, 1e6), ep("tt1:1:2", "Lotus u vatri", 2700, 2700, 9e5), ep("tt1:1:3", "Lotus u vatri", 900, 2700, 8e5),
+      ep("tt2:1:1", "Mjesečeva rijeka", 2600, 2600, 5e7), ep("tt3:1:1", "Dugi put kući", 400, 2600, 9e7),
+    ])));
+    const pages = ["", "izvori", "player", "titlovi", "izgled", "povijest", "simkl", "podaci", "info"];
+    let i = 0;
+    const step = () => {
+      router.push(pages[i] ? `/settings/?c=${pages[i]}` : "/settings/");
+      i++;
+      if (i < pages.length) setTimeout(step, 7000);
+    };
+    setTimeout(step, 4000);
+  }, [router]);
+
   useEffect(() => onNotificationTap((href) => router.push(href)), [router]);
   // sinkronizacija između uređaja (ako je spojena)
   useEffect(() => startAutoSync(), []);
