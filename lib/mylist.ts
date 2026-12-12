@@ -14,5 +14,6 @@ export function toggleList(item: Omit<ListItem, "addedAt">): boolean {
   const has = list.some((x) => x.id === item.id);
   const next = has ? list.filter((x) => x.id !== item.id) : [{ ...item, addedAt: Date.now() }, ...list];
   localStorage.setItem(KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(KEY));
   return !has;
 }

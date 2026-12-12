@@ -119,6 +119,8 @@ final class SettingsModel: ObservableObject {
     @Published var page: String?
     var inset = NInset(left: 0, bottom: 0)
     var emit: (String, [String: Any]) -> Void = { _, _ in }
+    /// otvori sistemski odabir datoteke za uvoz kopije
+    var pickBackup: () -> Void = {}
 
     func load(_ json: String) {
         do {

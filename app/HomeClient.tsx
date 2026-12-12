@@ -6,6 +6,7 @@ import { PosterCard, TopTenCard } from "@/components/cards";
 import { HomeTopBar } from "@/components/HomeTopBar";
 import { BecauseYouWatched } from "@/components/BecauseYouWatched";
 import { ContinueWatching } from "@/components/ContinueWatching";
+import { FollowingRail, MyListRail } from "@/components/HomeExtras";
 import { NoTmdb } from "@/components/NoTmdb";
 import { HomeSkeleton } from "@/components/Skeleton";
 import { homeCatalogs } from "@/lib/addons/catalog";
@@ -59,6 +60,7 @@ export function HomeClient() {
       {!tmdb && <NoTmdb />}
       <div className={`relative z-10 space-y-10 md:space-y-14 ${slides.length ? "mt-4 md:-mt-10" : "mt-6"}`}>
         <ContinueWatching />
+        {tmdb && <FollowingRail />}
         {rows.filter((r) => !hiddenRows.includes(r.title)).map((r, i) => (
           <div key={r.title} className="space-y-10 md:space-y-14">
             {i === 0 && r.title === "Popularno sada" ? (
@@ -71,6 +73,7 @@ export function HomeClient() {
               </Rail>
             )}
             {i === 0 && <BecauseYouWatched />}
+            {i === 0 && <MyListRail />}
           </div>
         ))}
         {catalogs.filter((c) => !hiddenRows.includes(c.title)).map((c) => (

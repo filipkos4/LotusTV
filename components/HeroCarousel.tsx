@@ -66,7 +66,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
     <HeroTrailer key={s.trailer} ytKey={s.trailer} muted={muted} onEnd={() => { setTrailerOn(false); setTrailerDone(true); if (slides.length > 1) setI((x) => (x + 1) % slides.length); }} />
   ) : null;
   const muteBtn = trailerOn && s.trailer ? (
-    <button onClick={() => { tap(); setMuted((m) => !m); }} aria-label={muted ? "Uključi zvuk" : "Isključi zvuk"} className="glass absolute right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 flex h-10 w-10 items-center justify-center rounded-full md:right-10 md:top-24">
+    <button onClick={() => { tap(); setMuted((m) => !m); }} aria-label={muted ? "Uključi zvuk" : "Isključi zvuk"} className="glass absolute right-4 top-[calc(env(safe-area-inset-top)+3.75rem)] z-10 flex h-10 w-10 items-center justify-center rounded-full md:right-10 md:top-24">
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         <path d="M5 10v4h3l5 4V6L8 10H5z" fill="currentColor" />
         {muted ? <path d="m17 9 5 6m0-6-5 6" /> : <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}

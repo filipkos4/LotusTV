@@ -1110,14 +1110,13 @@ struct DataPage: View {
     @ObservedObject var model: SettingsModel
     @State private var pasting = false
     @State private var text = ""
-    @State private var picking = false
     @State private var ask: (title: String, action: String, button: String)?
 
     var body: some View {
         List {
             Section {
                 Button { model.action("export") } label: { Label("Izvezi kopiju", systemImage: "square.and.arrow.up") }
-                Button { picking = true } label: { Label("Uvezi iz datoteke", systemImage: "doc") }
+                Button { model.pickBackup() } label: { Label("Uvezi iz datoteke", systemImage: "doc") }
                 Button { pasting.toggle() } label: { Label("Uvezi zalijepljeni tekst", systemImage: "doc.on.clipboard") }
                 if pasting {
                     TextEditor(text: $text)
@@ -1150,15 +1149,6 @@ struct DataPage: View {
                     model.action(a.action, value: a.action == "import" ? text : nil)
                     ask = nil
                 }
-            }
-        }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.json, .plainText, .data]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            if let s = try? String(contentsOf: url, encoding: .utf8) {
-                text = s
-                ask = ("Uvesti kopiju? Trenutne postavke, addoni i povijest bit će zamijenjeni.", "import", "Uvezi")
             }
         }
     }

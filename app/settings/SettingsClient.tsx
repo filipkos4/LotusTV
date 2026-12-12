@@ -812,7 +812,7 @@ function Data() {
               <button onClick={() => doImport(text)} disabled={!text.trim()} className="rounded-full bg-fg px-5 py-2 text-sm font-bold text-bg disabled:opacity-40">Uvezi</button>
               <label className="cursor-pointer rounded-full bg-white/10 px-5 py-2 text-sm">
                 Iz datoteke
-                <input type="file" accept="application/json,.json,text/plain" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) doImport(await f.text()); }} />
+                <input type="file" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) doImport(await f.text()); }} />
               </label>
             </div>
           </div>

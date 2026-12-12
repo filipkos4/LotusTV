@@ -7,6 +7,7 @@ import { FadeImg } from "@/components/FadeImg";
 import { TrackSheet } from "@/components/TrackSheet";
 import { dramaHref, titleHref, watchHref } from "@/lib/mappers";
 import { getSchedule, type ScheduleItem } from "@/lib/notify";
+import { ScheduleCard } from "@/components/ScheduleCard";
 import { library, onTrackChange, STATUSES, statusInfo, type LibEntry, type Status, type Track } from "@/lib/tracking";
 import { onSimklChange, simklState, syncSimkl, type SimklState } from "@/lib/simkl";
 import { SimklMark } from "@/components/TrackSheet";
@@ -337,31 +338,3 @@ function ago(at: number) {
   return `prije ${Math.round(h / 24)} d`;
 }
 
-const DAYS = ["Ned", "Pon", "Uto", "Sri", "Čet", "Pet", "Sub"];
-function when(date: string) {
-  const d = new Date(`${date}T12:00:00`);
-  const today = new Date(); today.setHours(12, 0, 0, 0);
-  const diff = Math.round((d.getTime() - today.getTime()) / 864e5);
-  if (diff === 0) return "Danas";
-  if (diff === 1) return "Sutra";
-  if (diff === -1) return "Jučer";
-  return `${DAYS[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`;
-}
-
-function ScheduleCard({ x, fresh }: { x: ScheduleItem; fresh?: boolean }) {
-  return (
-    <Link href={x.href} className="group relative block w-[64vw] max-w-[300px] shrink-0 snap-start active:scale-[0.98] transition sm:w-72">
-      <div className="shimmer relative aspect-video overflow-hidden rounded-[1.3rem] ring-1 ring-white/10">
-        {(x.backdrop ?? x.poster) && <FadeImg src={x.backdrop ?? x.poster} alt="" loading="lazy" className="h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/20 to-transparent" />
-        <span className={`absolute left-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold ${fresh ? "bg-accent" : "glass-lite"}`}>
-          {fresh ? `Novo · ${when(x.date)}` : when(x.date)}
-        </span>
-        <div className="absolute inset-x-3 bottom-2.5">
-          <p className="text-[12px] font-extrabold text-fg/85">S{x.season} E{x.episode}</p>
-          <p className="line-clamp-1 font-extrabold">{x.name}</p>
-        </div>
-      </div>
-    </Link>
-  );
-}
