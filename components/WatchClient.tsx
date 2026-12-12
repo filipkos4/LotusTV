@@ -12,7 +12,8 @@ import { getSettings, useSettings } from "@/lib/settings";
 import { isWatched, readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
 import { watchHref } from "@/lib/mappers";
-import { forgetStreams, getStreams, getSubtitles, prefetchStreams } from "@/lib/addons/api";
+import { forgetStreams, getStreams, getSubtitles } from "@/lib/addons/api";
+import { nearEnd, prepareEpisode } from "@/lib/prefetch";
 import { streamInfo, type StreamInfo } from "@/lib/streamInfo";
 import { FadeImg } from "@/components/FadeImg";
 
@@ -75,12 +76,9 @@ export function WatchClient(p: Props) {
     getStreams(p.type, p.videoId).then(setGroups).catch(() => setGroups([]));
   }, [p.type, p.videoId, reload]);
 
-  // sljedeća epizoda: izvori se traže unaprijed, pa krene odmah
-  useEffect(() => {
-    if (!groups || !p.next) return;
-    const t = setTimeout(() => prefetchStreams(p.type, p.next!.videoId), 4000);
-    return () => clearTimeout(t);
-  }, [groups, p.type, p.next]);
+  // sljedeća epizoda: pred kraj ove pripremi podatke, izvore i titlove, pa krene odmah
+  // (ranije bi izvori zastarjeli prije kraja epizode, a i nepotrebno troši mrežu)
+  const nextPrepared = useRef(false);
 
   const entries: Entry[] = useMemo(
     () =>
@@ -93,6 +91,8 @@ export function WatchClient(p: Props) {
 
   // 3) titlovi: addoni + titlovi iz samog streama (s imenom datoteke za bolje podudaranje)
   useEffect(() => {
+    // trebaju samo ugrađenom playeru, tek kad je izvor odabran (VLC ih traži sam)
+    if (!selected) return void setSubs([]);
     const extra: Record<string, string> = {};
     const bh = selected?.stream.behaviorHints;
     if (bh?.filename) extra.filename = bh.filename;
@@ -177,11 +177,16 @@ export function WatchClient(p: Props) {
   const startAt = useMemo(() => resumeTime(p.videoId), [p.videoId]);
 
   const onProgress = useCallback(
-    (time: number, duration: number) =>
+    (time: number, duration: number) => {
       saveProgress({
         videoId: p.videoId, metaId: p.metaId, type: p.type, name: p.name, poster: p.poster, seriesPoster: p.seriesPoster,
         label: p.label, episodeTitle: p.episodeTitle, next: p.next, time, duration, updatedAt: Date.now(),
-      }),
+      });
+      if (p.next && !nextPrepared.current && nearEnd(time, duration)) {
+        nextPrepared.current = true;
+        void prepareEpisode(p.type, p.metaId, p.next.videoId);
+      }
+    },
     [p.videoId, p.metaId, p.type, p.name, p.poster, p.seriesPoster, p.label, p.episodeTitle, p.next],
   );
 

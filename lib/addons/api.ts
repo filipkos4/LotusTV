@@ -33,10 +33,23 @@ async function fetchStreams(type: string, id: string): Promise<AddonResult<Strea
   return results.map((r) => ({ addon: r.addon.manifest.name, addonId: addonKey(r.addon), items: r.value?.streams ?? [], error: r.error }));
 }
 
-/** Titlovi iz svih addona (filename/videoSize poboljšavaju podudaranje) */
-export async function getSubtitles(type: string, id: string, extra?: Record<string, string>): Promise<AddonResult<Subtitle>[]> {
+const subCache = new Map<string, { at: number; p: Promise<AddonResult<Subtitle>[]> }>();
+const SUB_TTL = 30 * 60 * 1000;
+
+/** Titlovi iz svih addona (filename/videoSize poboljšavaju podudaranje); pamte se 30 min */
+export function getSubtitles(type: string, id: string, extra?: Record<string, string>): Promise<AddonResult<Subtitle>[]> {
+  const hasExtra = !!extra && Object.keys(extra).length > 0;
+  const key = `${type}|${id}|${hasExtra ? JSON.stringify(extra) : ""}`;
+  const hit = subCache.get(key);
+  if (hit && Date.now() - hit.at < SUB_TTL) return hit.p;
+  const p = fetchSubtitles(type, id, hasExtra ? extra : undefined);
+  subCache.set(key, { at: Date.now(), p });
+  p.then((r) => { if (r.every((g) => g.error)) subCache.delete(key); }, () => subCache.delete(key));
+  return p;
+}
+
+async function fetchSubtitles(type: string, id: string, extra?: Record<string, string>): Promise<AddonResult<Subtitle>[]> {
   const addons = getEnabledAddons().filter((a) => supports(a, "subtitles", type, id));
-  const hasExtra = extra && Object.keys(extra).length > 0;
-  const results = await fanOut(addons, (a) => callResource<{ subtitles?: Subtitle[] }>(a, "subtitles", type, id, hasExtra ? extra : undefined));
+  const results = await fanOut(addons, (a) => callResource<{ subtitles?: Subtitle[] }>(a, "subtitles", type, id, extra));
   return results.map((r) => ({ addon: r.addon.manifest.name, addonId: addonKey(r.addon), items: r.value?.subtitles ?? [], error: r.error }));
 }
