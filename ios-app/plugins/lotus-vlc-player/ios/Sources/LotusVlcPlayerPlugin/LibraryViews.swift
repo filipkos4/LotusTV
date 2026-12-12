@@ -144,7 +144,7 @@ struct LibraryPage: View {
                     if s.entries.isEmpty {
                         empty
                     } else {
-                        chips.padding(.top, 16)
+                        if Set(s.entries.map { $0.status }).count > 1 || tab != "all" { chips.padding(.top, 16) }
                         if tab == "all" {
                             allSections(width: geo.size.width).padding(.top, 22)
                         } else {
@@ -285,16 +285,23 @@ struct LibraryPage: View {
     private func allSections(width: CGFloat) -> some View {
         let watching = sorted.filter { $0.status == "watching" }
         return VStack(alignment: .leading, spacing: 28) {
-            if !watching.isEmpty {
+            if let first = watching.first {
+                // zadnja serija velika, ostale kao kompaktni redovi (kao "Sljedeće" u aplikaciji TV)
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Nastavi gledati")
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(watching) { e in
-                                watchingCard(e, width: watching.count == 1 && !wide ? width - pad * 2 : (wide ? 400 : min(width * 0.82, 400)))
-                            }
+                    watchingCard(first, width: min(width - pad * 2, 640))
+                        .padding(.horizontal, pad)
+                    if watching.count > 1 {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 10)], spacing: 10) {
+                            ForEach(watching.dropFirst().prefix(6)) { e in upNextRow(e) }
                         }
                         .padding(.horizontal, pad)
+                        if watching.count > 7 {
+                            Button("Sve serije koje gledam (\(watching.count))") { withAnimation { tab = "watching" } }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(.white.opacity(0.6))
+                                .padding(.horizontal, pad)
+                        }
                     }
                 }
             }
@@ -346,11 +353,65 @@ struct LibraryPage: View {
                     }
                 }
             }
-            Text("Zadrži prst na seriji za status, ocjenu i epizode")
-                .font(.caption.weight(.semibold))
-                .foregroundColor(.white.opacity(0.35))
-                .frame(maxWidth: .infinity)
+            statsCard
         }
+    }
+
+    /// Kompaktni red: sličica, sljedeća epizoda, napredak, ▶
+    private func upNextRow(_ e: LbEntry) -> some View {
+        Button { model.act("open", e.playHref ?? e.href) } label: {
+            HStack(spacing: 12) {
+                HmImage(url: e.backdrop)
+                    .frame(width: 112, height: 63)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(e.title).font(.system(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(1)
+                    Text([e.nextLabel.map { "Dalje: \($0)" } ?? "Nastavi", e.total.map { "\(e.eps) od \($0)" }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.white.opacity(0.55))
+                        .lineLimit(1)
+                    if e.total != nil { progressBar(e, height: 3).frame(maxWidth: 160).padding(.top, 3) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "play.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(width: 34, height: 34)
+                    .background(Color.white, in: Circle())
+            }
+            .padding(10)
+            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HmPress())
+        .contextMenu { entryMenu(e) }
+    }
+
+    /// Ulaz u statistiku i godišnji pregled
+    private var statsCard: some View {
+        Button { model.act("open", "/stats/") } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "chart.bar.xaxis")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(width: 44, height: 44)
+                    .background(
+                        LinearGradient(colors: [accent, Color(hex: "#7c3aed")], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Statistika i godišnji pregled").font(.system(size: 16, weight: .bold)).foregroundColor(.white)
+                    Text(s.stats).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundColor(.white.opacity(0.35))
+            }
+            .padding(12)
+            .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(HmPress())
+        .padding(.horizontal, pad)
+        .frame(maxWidth: 700 + pad * 2, alignment: .leading)
     }
 
     private func progressBar(_ e: LbEntry, height: CGFloat = 4) -> some View {
