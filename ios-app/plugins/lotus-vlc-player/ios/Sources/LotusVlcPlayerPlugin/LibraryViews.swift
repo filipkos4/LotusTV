@@ -527,7 +527,7 @@ struct LibraryPage: View {
                                 .font(.system(size: 11, weight: .heavy))
                                 .foregroundColor(Lt.gold)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(.ultraThinMaterial, in: Capsule())
+                                .background(Lt.ink.opacity(0.62), in: Capsule())
                                 .padding(6)
                         }
                     }

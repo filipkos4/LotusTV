@@ -101,20 +101,8 @@ struct HmImage: View {
     var alignment: Alignment = .center
     var body: some View {
         Color.white.opacity(0.06)
-            .overlay(inner, alignment: alignment)
+            .overlay(LtImage(url: url, alignment: alignment))
             .clipped()
-    }
-
-    @ViewBuilder private var inner: some View {
-        if let u = url, let url = URL(string: u) {
-            AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
-                if case .success(let img) = phase {
-                    img.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Color.clear
-                }
-            }
-        }
     }
 }
 
@@ -270,7 +258,7 @@ struct HmHero: View {
     @State private var page = 0
     /// promjenu slajda napravio je tajmer (ne korisnik)
     @State private var autoStep = false
-    private let timer = Timer.publish(every: 8, on: .main, in: .common).autoconnect()
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     private var height: CGFloat {
         wide ? min(max(size.height * 0.78, 480), 760) + top : max(size.height * 0.84, 540) + top
@@ -285,17 +273,26 @@ struct HmHero: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .frame(height: height)
         .overlay(alignment: wide ? .bottomTrailing : .bottom) { dots }
-        .onReceive(timer) { _ in
-            guard autoplay, slides.count > 1 else { return }
-            autoStep = true
-            withAnimation(.easeInOut(duration: 0.6)) { page = (page + 1) % slides.count }
+        // tajmer postoji samo dok se vrtuljak smije listati (ne budi procesor dok je
+        // početna skrivena, odlistana, tijekom gledanja ili u načinu štednje energije)
+        .task(id: autoplay && slides.count > 1 && !lowPower) {
+            guard autoplay, slides.count > 1, !lowPower else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                if Task.isCancelled { return }
+                autoStep = true
+                withAnimation(.easeInOut(duration: 0.6)) { page = (page + 1) % slides.count }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            DispatchQueue.main.async { lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled }
         }
         .onChange(of: slides.count) { n in if page >= n { page = 0 } }
         .onChange(of: page) { p in
             // "Pusti" kreće odmah: izvori se traže za slajd koji si sam otvorio
             // (ne za svaku automatsku promjenu, to bi stalno opterećivalo addone)
             if autoStep { autoStep = false; return }
-            if slides.indices.contains(p), let h = slides[p].play?.href { model.act("prefetch", h) }
+            if !lowPower, slides.indices.contains(p), let h = slides[p].play?.href { model.act("prefetch", h) }
         }
     }
 
@@ -524,7 +521,6 @@ struct HmRowView: View {
             .overlay(alignment: .topTrailing) { badge(c).padding(12) }
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
-            .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
         }
         .buttonStyle(HmPress())
         .contextMenu {
@@ -552,7 +548,7 @@ struct HmRowView: View {
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(Lt.ivory)
                     .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.ultraThinMaterial))
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Lt.ink.opacity(0.62)))
             }
         }
     }
@@ -601,13 +597,12 @@ struct HmRowView: View {
                         }
                         .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .background(Lt.ink.opacity(0.62), in: Capsule())
                         .padding(6)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.05), lineWidth: 1))
-                .shadow(color: .black.opacity(0.4), radius: 8, y: 4)
                 Text(c.title)
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(Lt.ivory)
@@ -633,7 +628,6 @@ struct HmRowView: View {
                     .frame(width: w, height: w * 1.5)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.5), radius: 8, y: 4)
             }
         }
         .buttonStyle(HmPress())

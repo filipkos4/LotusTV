@@ -30,6 +30,7 @@ export function setSeriesPrefs(metaId: string, patch: Partial<SeriesPrefs>) {
   for (const k of Object.keys(next) as (keyof SeriesPrefs)[]) if (next[k] === undefined || next[k] === null) delete next[k];
   a[metaId] = next;
   localStorage.setItem(KEY, JSON.stringify(a));
+  window.dispatchEvent(new Event(KEY)); // za sinkronizaciju
 }
 
 export function forgetIntro(metaId: string) {

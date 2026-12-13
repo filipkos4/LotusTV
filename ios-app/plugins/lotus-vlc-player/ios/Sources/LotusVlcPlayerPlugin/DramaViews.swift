@@ -96,20 +96,8 @@ struct DrImage: View {
     var mode: ContentMode = .fill
     var body: some View {
         Color.white.opacity(0.06)
-            .overlay(inner)
+            .overlay(LtImage(url: url, mode: mode))
             .clipped()
-    }
-
-    @ViewBuilder private var inner: some View {
-        if let u = url, let url = URL(string: u) {
-            AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.2))) { phase in
-                if case .success(let img) = phase {
-                    img.resizable().aspectRatio(contentMode: mode)
-                } else {
-                    Color.clear
-                }
-            }
-        }
     }
 }
 
@@ -542,7 +530,7 @@ struct DrEpisodeRow: View {
                             .font(.system(size: 14))
                             .foregroundColor(Lt.ivory)
                             .frame(width: 32, height: 32)
-                            .background(.ultraThinMaterial, in: Circle())
+                            .background(Lt.ink.opacity(0.55), in: Circle())
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

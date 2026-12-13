@@ -229,7 +229,14 @@ export function startAutoSync() {
   if (started || typeof window === "undefined") return;
   started = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const soon = (ms: number) => { clearTimeout(timer); timer = setTimeout(() => void syncNow(), ms); };
+  const soon = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      // player se otvorio u međuvremenu: šalje se nakon zatvaranja (lotus:player-closed)
+      if (isPlayerOpen()) { lastLocal = ""; return; }
+      void syncNow();
+    }, ms);
+  };
   if (localStorage.getItem(TOKEN)) soon(1500);
   lastLocal = fingerprint();
   // lokalne promjene: slanje ~8 s nakon zadnje promjene. Dok je player otvoren ne šalje se
@@ -239,8 +246,8 @@ export function startAutoSync() {
     const f = fingerprint();
     if (f !== lastLocal) { lastLocal = f; soon(8000); }
   };
-  for (const e of ["lotus:progress", "lotus:track", "lotus:player-closed"]) window.addEventListener(e, () => setTimeout(check, 0));
-  setInterval(check, 60_000); // lista i postavke po seriji nemaju događaj
+  // samo po događajima (bez periodične provjere: aplikacija ne budi procesor ni kad miruje)
+  for (const e of [...Object.values(KEYS), "lotus:player-closed"]) window.addEventListener(e, () => setTimeout(check, 0));
   // povratak u aplikaciju: povuci s drugih uređaja; odlazak: pošalji odmah
   document.addEventListener("visibilitychange", () => {
     if (!localStorage.getItem(TOKEN)) return;
