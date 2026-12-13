@@ -14,11 +14,11 @@ export function LotusIcon({ className = "h-7 w-7" }: { className?: string }) {
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 font-bold text-xl tracking-tight">
+    <Link href="/" className="flex items-center gap-2 font-serif font-bold text-xl tracking-tight">
       <LotusIcon />
       <span>
         {siteConfig.name.replace("TV", "")}
-        <span className="text-accent">TV</span>
+        <span className="text-gold">TV</span>
       </span>
     </Link>
   );

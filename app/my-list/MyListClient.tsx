@@ -302,7 +302,7 @@ function WatchingCard({ e, onEdit }: { e: LibEntry; onEdit: () => void }) {
 function EmptyLibrary() {
   return (
     <div className="mx-auto max-w-md px-6 py-10 text-center">
-      <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-accent to-[#7c3aed] text-4xl shadow-xl shadow-accent/20"><svg viewBox="0 0 24 24" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v14H6a2 2 0 0 0-2 2.5Zm0 0A2 2 0 0 0 6 22h12v-5" /></svg></div>
+      <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-accent to-gold text-4xl shadow-xl shadow-accent/20"><svg viewBox="0 0 24 24" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v14H6a2 2 0 0 0-2 2.5Zm0 0A2 2 0 0 0 6 22h12v-5" /></svg></div>
       <p className="mt-5 text-xl font-extrabold">Biblioteka je prazna</p>
       <p className="mt-2 text-muted">Serije koje gledaš pojave se ovdje same. Na stranici serije dodirni „Dodaj u listu” za status i ocjenu. Spoji Simkl u Postavkama i sve se sinkronizira s tvojim računom.</p>
       <Link href="/search/" className="mt-6 inline-block rounded-full bg-fg px-6 py-3 font-bold text-bg">Otkrij drame</Link>

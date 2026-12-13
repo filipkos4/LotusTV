@@ -133,7 +133,7 @@ struct BottomFade: ViewModifier {
             GeometryReader { g in
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(0.8), Color.black],
+                    LinearGradient(colors: [Lt.ink.opacity(0), Lt.ink.opacity(0.8), Lt.ink],
                                    startPoint: .top, endPoint: .bottom)
                         .frame(height: g.safeAreaInsets.bottom * 0.8 + 28)
                 }
@@ -159,7 +159,7 @@ struct HomeRoot: View {
                 HomePage(model: model, s: s)
             } else {
                 ZStack {
-                    Color.black.ignoresSafeArea()
+                    Lt.ink.ignoresSafeArea()
                     if let e = model.loadError {
                         Text("Greška prikaza: \(e)").font(.footnote).foregroundColor(.secondary).padding()
                     } else {
@@ -185,7 +185,7 @@ struct HomePage: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                Color.black.ignoresSafeArea()
+                Lt.ink.ignoresSafeArea()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if s.slides.isEmpty {
@@ -229,15 +229,15 @@ struct HomePage: View {
         HStack {
             HStack(spacing: 8) {
                 LotusShape().frame(width: 28, height: 28)
-                (Text("Lotus") + Text("TV").foregroundColor(accent))
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.white)
+                (Text("Lotus") + Text("TV").foregroundColor(Lt.gold))
+                    .font(Lt.serif(21, .bold))
+                    .foregroundColor(Lt.ivory)
             }
             Spacer()
             Button { model.act("open", "/settings/") } label: {
                 Image(systemName: "person")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Lt.ivory)
                     .frame(width: 36, height: 36)
                     .background(.ultraThinMaterial, in: Circle())
             }
@@ -250,7 +250,7 @@ struct HomePage: View {
                 if scrolled {
                     Rectangle().fill(.ultraThinMaterial)
                 } else {
-                    LinearGradient(colors: [Color.black.opacity(0.6), Color.clear], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [Lt.ink.opacity(0.6), Color.clear], startPoint: .top, endPoint: .bottom)
                 }
             }
             .ignoresSafeArea(edges: .top)
@@ -304,7 +304,7 @@ struct HmHero: View {
             HStack(spacing: 7) {
                 ForEach(slides.indices, id: \.self) { n in
                     Capsule()
-                        .fill(Color.white.opacity(n == page ? 1 : 0.45))
+                        .fill(n == page ? Lt.gold : Color.white.opacity(0.4))
                         .frame(width: n == page ? 26 : 7, height: 7)
                         .onTapGesture { withAnimation { page = n } }
                 }
@@ -322,10 +322,10 @@ struct HmHero: View {
                 .contentShape(Rectangle())
                 .onTapGesture { model.act("open", sl.href) }
             if wide {
-                LinearGradient(colors: [Color.black.opacity(0.9), Color.black.opacity(0.4), Color.clear], startPoint: .leading, endPoint: UnitPoint(x: 0.75, y: 0.5))
+                LinearGradient(colors: [Lt.ink.opacity(0.9), Lt.ink.opacity(0.4), Color.clear], startPoint: .leading, endPoint: UnitPoint(x: 0.75, y: 0.5))
                     .allowsHitTesting(false)
             }
-            LinearGradient(colors: [Color.black.opacity(0.45), Color.clear, Color.clear, Color.black.opacity(0.55), Color.black],
+            LinearGradient(colors: [Lt.ink.opacity(0.45), Color.clear, Color.clear, Lt.ink.opacity(0.55), Lt.ink],
                            startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
             if wide { wideInfo(sl) } else { phoneInfo(sl) }
@@ -336,9 +336,9 @@ struct HmHero: View {
 
     @ViewBuilder private func logoOrTitle(_ sl: HmSlide, maxW: CGFloat, maxH: CGFloat, leading: Bool) -> some View {
         let title = Text(sl.title)
-            .font(.system(size: wide ? 52 : 36, weight: .black))
+            .font(Lt.serif(wide ? 52 : 38, .bold))
             .multilineTextAlignment(leading ? .leading : .center)
-            .foregroundColor(.white)
+            .foregroundColor(Lt.ivory)
             .shadow(color: .black.opacity(0.6), radius: 10)
         if let l = sl.logo, let url = URL(string: l) {
             AsyncImage(url: url) { phase in
@@ -365,10 +365,11 @@ struct HmHero: View {
             HStack(spacing: 10) {
                 if let st = sl.status {
                     Text(st.uppercased())
-                        .font(.system(size: 12, weight: .bold))
+                        .font(Lt.serif(12, .semibold))
                         .kerning(1.4)
+                        .foregroundColor(Lt.gold)
                         .padding(.horizontal, 9).padding(.vertical, 3)
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.white.opacity(0.6), lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Lt.gold.opacity(0.6), lineWidth: 1))
                 }
                 if sl.status != nil && sl.rating != nil { Text("•").foregroundColor(.white.opacity(0.5)) }
                 if let r = sl.rating { ratingBadge(r) }
@@ -382,9 +383,9 @@ struct HmHero: View {
     private func wideInfo(_ sl: HmSlide) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("POPULARNO U KINI")
-                .font(.system(size: 12, weight: .bold))
+                .font(Lt.serif(13, .semibold))
                 .kerning(3)
-                .foregroundColor(Color(hex: "#f5c56b"))
+                .foregroundColor(Lt.gold)
             logoOrTitle(sl, maxW: 440, maxH: 130, leading: true)
             HStack(spacing: 8) {
                 if let r = sl.rating { ratingBadge(r) }
@@ -413,10 +414,10 @@ struct HmHero: View {
         HStack(spacing: 5) {
             Text("TMDB")
                 .font(.system(size: 10, weight: .black))
-                .foregroundColor(.black)
+                .foregroundColor(Lt.ink)
                 .padding(.horizontal, 4).padding(.vertical, 1)
-                .background(Color(hex: "#f5c56b"), in: RoundedRectangle(cornerRadius: 3))
-            Text(r).font(.system(size: 14, weight: .bold)).foregroundColor(Color(hex: "#f5c56b"))
+                .background(Lt.gold, in: RoundedRectangle(cornerRadius: 3))
+            Text(r).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.gold)
         }
     }
 
@@ -429,8 +430,8 @@ struct HmHero: View {
                         .lineLimit(1)
                         .padding(.horizontal, 26)
                         .frame(height: 48)
-                        .background(Color.white, in: Capsule())
-                        .foregroundColor(.black)
+                        .background(Lt.ivory, in: Capsule())
+                        .foregroundColor(Lt.ink)
                 }
                 .buttonStyle(HmPress())
             }
@@ -441,7 +442,7 @@ struct HmHero: View {
                     .frame(height: 48)
                     .background(.ultraThinMaterial, in: Capsule())
                     .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
-                    .foregroundColor(.white)
+                    .foregroundColor(Lt.ivory)
             }
             .buttonStyle(HmPress())
         }
@@ -461,12 +462,8 @@ struct HmRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(row.title)
-                    .font(.system(size: wide ? 24 : 21, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
+            HStack(alignment: .center, spacing: 12) {
+                LtSectionTitle(text: row.title, size: wide ? 25 : 22)
                 if let m = row.more {
                     Button { model.act("open", m) } label: {
                         HStack(spacing: 3) {
@@ -506,15 +503,15 @@ struct HmRowView: View {
         return Button { open(c) } label: {
             ZStack(alignment: .bottomLeading) {
                 HmImage(url: c.image)
-                LinearGradient(colors: [Color.black.opacity(0.95), Color.black.opacity(0.35), Color.clear], startPoint: .bottom, endPoint: .top)
+                LinearGradient(colors: [Lt.ink.opacity(0.95), Lt.ink.opacity(0.35), Color.clear], startPoint: .bottom, endPoint: .top)
                 VStack(alignment: .leading, spacing: 1) {
                     if let l = c.label { Text(l).font(.system(size: 12, weight: .heavy)).foregroundColor(.white.opacity(0.9)) }
-                    Text(c.title).font(.system(size: 18, weight: .heavy)).foregroundColor(.white).lineLimit(1)
+                    Text(c.title).font(Lt.serif(19, .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                     if let s = c.sub { Text(s).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.6)).lineLimit(1) }
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.white.opacity(0.15))
-                            Capsule().fill(Color.white).frame(width: g.size.width * CGFloat(min(max(c.progress ?? 0, 0), 1)))
+                            Capsule().fill(accent).frame(width: g.size.width * CGFloat(min(max(c.progress ?? 0, 0), 1)))
                         }
                     }
                     .frame(height: 3)
@@ -548,19 +545,15 @@ struct HmRowView: View {
     @ViewBuilder private func badge(_ c: HmCard) -> some View {
         if let b = c.badge {
             let on = c.badgeAccent ?? false
-            Text(b)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(.white)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(
-                    Group {
-                        if on {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(accent)
-                        } else {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.ultraThinMaterial)
-                        }
-                    }
-                )
+            if on {
+                LtSeal(text: b, color: accent)
+            } else {
+                Text(b)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(Lt.ivory)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.ultraThinMaterial))
+            }
         }
     }
 
@@ -570,10 +563,10 @@ struct HmRowView: View {
         return Button { open(c) } label: {
             ZStack(alignment: .bottomLeading) {
                 HmImage(url: c.image)
-                LinearGradient(colors: [Color.black.opacity(0.95), Color.black.opacity(0.2), Color.clear], startPoint: .bottom, endPoint: .top)
+                LinearGradient(colors: [Lt.ink.opacity(0.95), Lt.ink.opacity(0.2), Color.clear], startPoint: .bottom, endPoint: .top)
                 VStack(alignment: .leading, spacing: 1) {
                     if let l = c.label { Text(l).font(.system(size: 12, weight: .heavy)).foregroundColor(.white.opacity(0.85)).lineLimit(1) }
-                    Text(c.title).font(.system(size: 16, weight: .heavy)).foregroundColor(.white).lineLimit(1)
+                    Text(c.title).font(.system(size: 16, weight: .heavy)).foregroundColor(Lt.ivory).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 10)
@@ -596,15 +589,15 @@ struct HmRowView: View {
                         HmImage(url: c.image)
                     } else {
                         LinearGradient(colors: [accent.opacity(0.35), Color.white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Text(c.title).font(.system(size: 14, weight: .bold)).foregroundColor(.white).padding(10)
+                        Text(c.title).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory).padding(10)
                     }
                 }
                 .frame(width: w, height: w * 1.5)
                 .overlay(alignment: .topLeading) {
                     if let r = c.rating {
                         HStack(spacing: 2) {
-                            Text("★").foregroundColor(Color(hex: "#f5c56b"))
-                            Text(r).foregroundColor(.white)
+                            Text("★").foregroundColor(Lt.gold)
+                            Text(r).foregroundColor(Lt.ivory)
                         }
                         .font(.system(size: 11, weight: .bold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
@@ -617,7 +610,7 @@ struct HmRowView: View {
                 .shadow(color: .black.opacity(0.4), radius: 8, y: 4)
                 Text(c.title)
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Lt.ivory)
                     .lineLimit(1)
                     .padding(.top, 5)
                 if let s = c.sub, !s.isEmpty {
@@ -649,15 +642,15 @@ struct HmRowView: View {
 
     /// Broj s obrubom: bijele kopije pomaknute oko crnog broja
     private func rank(_ n: Int, size: CGFloat) -> some View {
-        let t = Text("\(n)").font(.system(size: size, weight: .black)).kerning(-size * 0.08)
+        let t = Text("\(n)").font(Lt.serif(size, .black)).kerning(-size * 0.06)
         let d: CGFloat = 1.6
         return ZStack {
             ForEach(0..<8, id: \.self) { i in
                 let a = Double(i) * .pi / 4
-                t.foregroundColor(Color.white.opacity(0.55))
+                t.foregroundColor(Lt.gold.opacity(0.7))
                     .offset(x: CGFloat(cos(a)) * d, y: CGFloat(sin(a)) * d)
             }
-            t.foregroundColor(.black)
+            t.foregroundColor(Lt.ink)
         }
         .fixedSize()
         .offset(y: size * 0.12)

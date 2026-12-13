@@ -133,7 +133,7 @@ struct DramaRoot: View {
                 DramaPage(model: model, s: s)
             } else {
                 ZStack {
-                    Color.black.ignoresSafeArea()
+                    Lt.ink.ignoresSafeArea()
                     if let e = model.loadError {
                         Text("Greška prikaza: \(e)").font(.footnote).foregroundColor(.secondary).padding()
                     } else {
@@ -158,7 +158,7 @@ struct DramaPage: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var tint: Color { Color(hex: s.tint ?? "#1a1a1a") }
-    private var accent: Color { Color(hex: s.accent ?? "#e11d48") }
+    private var accent: Color { Color(hex: s.accent ?? "#d4472f") }
     private var wide: Bool { sizeClass == .regular }
 
     private var tabs: [DrTab] {
@@ -175,7 +175,7 @@ struct DramaPage: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [tint.opacity(0.9), .black], startPoint: .top, endPoint: .init(x: 0.5, y: 0.7))
+                LinearGradient(colors: [tint.opacity(0.9), Lt.ink], startPoint: .top, endPoint: .init(x: 0.5, y: 0.7))
                     .ignoresSafeArea()
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -221,7 +221,7 @@ struct DramaPage: View {
             .frame(height: h)
             .frame(maxWidth: .infinity)
             .overlay(
-                LinearGradient(colors: [.black.opacity(0.35), .clear, tint.opacity(0.6), .black],
+                LinearGradient(colors: [.black.opacity(0.35), .clear, tint.opacity(0.6), Lt.ink],
                                startPoint: .top, endPoint: .bottom)
             )
     }
@@ -230,7 +230,7 @@ struct DramaPage: View {
         Button { model.act("back") } label: {
             Image(systemName: "chevron.left")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundColor(Lt.ivory)
                 .frame(width: 40, height: 40)
                 .background(.ultraThinMaterial, in: Circle())
         }
@@ -253,7 +253,7 @@ struct DramaPage: View {
                 titleText
             }
             if let o = s.original {
-                Text(o).font(.subheadline).foregroundColor(.white.opacity(0.6))
+                Text(o).font(Lt.serif(16, .regular)).foregroundColor(Lt.gold.opacity(0.9))
             }
             metaLine
             actions.padding(.top, 4)
@@ -267,7 +267,7 @@ struct DramaPage: View {
                     if s.overview.count > 140 {
                         Button(expanded ? "Manje" : "Više") { withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() } }
                             .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.white)
+                            .foregroundColor(Lt.ivory)
                     }
                 }
                 .padding(.top, 6)
@@ -282,7 +282,7 @@ struct DramaPage: View {
                                     .font(.footnote.weight(.medium))
                                     .padding(.horizontal, 12).padding(.vertical, 6)
                                     .background(.ultraThinMaterial, in: Capsule())
-                                    .foregroundColor(.white)
+                                    .foregroundColor(Lt.ivory)
                             }
                         }
                     }
@@ -294,9 +294,9 @@ struct DramaPage: View {
 
     private var titleText: some View {
         Text(s.title)
-            .font(.system(size: wide ? 40 : 30, weight: .heavy))
+            .font(Lt.serif(wide ? 40 : 30, .bold))
             .multilineTextAlignment(wide ? .leading : .center)
-            .foregroundColor(.white)
+            .foregroundColor(Lt.ivory)
             .shadow(color: .black.opacity(0.5), radius: 8)
     }
 
@@ -305,7 +305,7 @@ struct DramaPage: View {
             if let r = s.rating {
                 Label(r, systemImage: "star.fill")
                     .labelStyle(.titleAndIcon)
-                    .foregroundColor(Color(hex: "#facc15"))
+                    .foregroundColor(Lt.gold)
                 Text("·").foregroundColor(.white.opacity(0.4))
             }
             Text(s.meta.joined(separator: " · ")).foregroundColor(.white.opacity(0.75))
@@ -313,8 +313,8 @@ struct DramaPage: View {
                 Text(st)
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background((s.returning ? Color.green : Color.white).opacity(0.18), in: Capsule())
-                    .foregroundColor(s.returning ? Color.green : Color.white.opacity(0.8))
+                    .background((s.returning ? Lt.jade : Color.white).opacity(0.18), in: Capsule())
+                    .foregroundColor(s.returning ? Lt.jade : Color.white.opacity(0.8))
             }
         }
         .font(.footnote.weight(.medium))
@@ -332,8 +332,8 @@ struct DramaPage: View {
                         .frame(maxWidth: wide ? nil : .infinity)
                         .padding(.horizontal, wide ? 28 : 12)
                         .frame(height: 48)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .foregroundColor(.black)
+                        .background(Lt.ivory, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .foregroundColor(Lt.ink)
                 }
             }
             Button { showTrack = true } label: {
@@ -346,7 +346,7 @@ struct DramaPage: View {
                 .padding(.horizontal, 14)
                 .frame(height: 48)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .foregroundColor(.white)
+                .foregroundColor(Lt.ivory)
             }
             if let t = s.trailer, let url = URL(string: t) {
                 Button { openURL(url) } label: {
@@ -354,7 +354,7 @@ struct DramaPage: View {
                         .font(.system(size: 17, weight: .semibold))
                         .frame(width: 48, height: 48)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .foregroundColor(.white)
+                        .foregroundColor(Lt.ivory)
                 }
                 .accessibilityLabel("Trailer")
             }
@@ -397,13 +397,13 @@ struct DramaPage: View {
                             Text(s.seasons.first(where: { $0.n == s.season })?.label ?? "Sezona \(s.season)")
                             Image(systemName: "chevron.down").font(.caption.weight(.bold))
                         }
-                        .font(.headline)
-                        .foregroundColor(.white)
+                        .font(Lt.serif(17, .semibold))
+                        .foregroundColor(Lt.ivory)
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(.ultraThinMaterial, in: Capsule())
                     }
                 } else {
-                    Text("Epizode").font(.title3.weight(.bold))
+                    Text("Epizode").font(Lt.serif(21, .bold))
                 }
                 Spacer()
                 if s.seasonLoading { ProgressView() }
@@ -451,7 +451,7 @@ struct DramaPage: View {
                                     Image(systemName: "person.fill").font(.title).foregroundColor(Color.white.opacity(0.4))
                                 }
                             }
-                        Text(c.name).font(.caption.weight(.semibold)).foregroundColor(.white).lineLimit(2).multilineTextAlignment(.center)
+                        Text(c.name).font(.caption.weight(.semibold)).foregroundColor(Lt.ivory).lineLimit(2).multilineTextAlignment(.center)
                         if !c.role.isEmpty {
                             Text(c.role).font(.caption2).foregroundColor(.white.opacity(0.55)).lineLimit(1)
                         }
@@ -476,12 +476,12 @@ struct DramaPage: View {
                                     Text("★ \(r)")
                                         .font(.caption2.weight(.bold))
                                         .padding(.horizontal, 5).padding(.vertical, 2)
-                                        .background(Color.black.opacity(0.6), in: Capsule())
-                                        .foregroundColor(.white)
+                                        .background(Lt.ink.opacity(0.6), in: Capsule())
+                                        .foregroundColor(Lt.ivory)
                                         .padding(5)
                                 }
                             }
-                        Text(t.title).font(.caption.weight(.semibold)).foregroundColor(.white).lineLimit(2)
+                        Text(t.title).font(.caption.weight(.semibold)).foregroundColor(Lt.ivory).lineLimit(2)
                         if !t.year.isEmpty { Text(t.year).font(.caption2).foregroundColor(.white.opacity(0.55)) }
                     }
                 }
@@ -495,12 +495,12 @@ struct DramaPage: View {
             ForEach(s.details, id: \.self) { d in
                 HStack(alignment: .top) {
                     Text(d.k).foregroundColor(.white.opacity(0.55)).frame(width: 120, alignment: .leading)
-                    Text(d.v).foregroundColor(.white)
+                    Text(d.v).foregroundColor(Lt.ivory)
                     Spacer(minLength: 0)
                 }
                 .font(.subheadline)
                 .padding(.vertical, 10)
-                Divider().background(Color.white.opacity(0.1))
+                Divider().background(Lt.gold.opacity(0.18))
             }
         }
         .frame(maxWidth: 620, alignment: .leading)
@@ -540,7 +540,7 @@ struct DrEpisodeRow: View {
                     if !e.upcoming {
                         Image(systemName: "play.fill")
                             .font(.system(size: 14))
-                            .foregroundColor(.white)
+                            .foregroundColor(Lt.ivory)
                             .frame(width: 32, height: 32)
                             .background(.ultraThinMaterial, in: Circle())
                     }
@@ -550,7 +550,7 @@ struct DrEpisodeRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(e.number). \(e.title)")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Lt.ivory)
                     .lineLimit(2)
                 if !e.info.isEmpty {
                     Text(e.info)
@@ -700,7 +700,7 @@ struct TrackEditor: View {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .stroke(on ? Color(hex: st.color) : Color.clear, lineWidth: 1.5)
                         )
-                        .foregroundColor(.white)
+                        .foregroundColor(Lt.ivory)
                     }
                     .buttonStyle(.plain)
                 }
@@ -732,7 +732,7 @@ struct TrackEditor: View {
                 .font(.system(size: 16, weight: .bold))
                 .frame(width: 44, height: 44)
                 .background(Color.white.opacity(0.1), in: Circle())
-                .foregroundColor(.white)
+                .foregroundColor(Lt.ivory)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -752,7 +752,7 @@ struct TrackEditor: View {
                     Button { act("score", Int(score ?? 0) == n ? "0" : String(n)) } label: {
                         Image(systemName: on ? "star.fill" : "star")
                             .font(.system(size: 20))
-                            .foregroundColor(on ? Color(hex: "#facc15") : Color.white.opacity(0.35))
+                            .foregroundColor(on ? Lt.gold : Color.white.opacity(0.35))
                             .frame(maxWidth: .infinity, minHeight: 36)
                     }
                     .buttonStyle(.plain)

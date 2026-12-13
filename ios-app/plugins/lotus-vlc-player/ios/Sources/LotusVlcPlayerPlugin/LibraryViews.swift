@@ -90,7 +90,7 @@ struct LibraryRoot: View {
                 LibraryPage(model: model, s: s)
             } else {
                 ZStack {
-                    Color.black.ignoresSafeArea()
+                    Lt.ink.ignoresSafeArea()
                     if let e = model.loadError {
                         Text("Greška prikaza: \(e)").font(.footnote).foregroundColor(.secondary).padding()
                     } else {
@@ -156,7 +156,7 @@ struct LibraryPage: View {
             }
             .refreshable { await model.refresh() }
         }
-        .background(Color.black.ignoresSafeArea())
+        .background(Lt.ink.ignoresSafeArea())
         .modifier(BottomFade())
         .tint(accent)
         .onChange(of: s.entries.count) { _ in
@@ -192,8 +192,8 @@ struct LibraryPage: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Biblioteka")
-                    .font(.system(size: 34, weight: .heavy))
-                    .foregroundColor(.white)
+                    .font(Lt.serif(34, .bold))
+                    .foregroundColor(Lt.ivory)
                 if !s.entries.isEmpty {
                     Text(s.stats)
                         .font(.subheadline.weight(.semibold))
@@ -223,7 +223,7 @@ struct LibraryPage: View {
     private func circleIcon(_ name: String) -> some View {
         Image(systemName: name)
             .font(.system(size: 15, weight: .semibold))
-            .foregroundColor(.white)
+            .foregroundColor(Lt.ivory)
             .frame(width: 38, height: 38)
             .background(Color.white.opacity(0.1), in: Circle())
     }
@@ -238,7 +238,7 @@ struct LibraryPage: View {
                 Text(s.simkl.text).lineLimit(1)
             }
             .font(.footnote.weight(.semibold))
-            .foregroundColor(s.simkl.error ? Color(hex: "#fb7185") : .white.opacity(0.7))
+            .foregroundColor(s.simkl.error ? Color(hex: "#f0876d") : .white.opacity(0.7))
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(Color.white.opacity(0.07), in: Capsule())
         }
@@ -264,12 +264,12 @@ struct LibraryPage: View {
             HStack(spacing: 6) {
                 if let c = color { Circle().fill(Color(hex: c)).frame(width: 7, height: 7) }
                 Text(label)
-                Text("\(n)").foregroundColor(on ? Color.black.opacity(0.45) : Color.white.opacity(0.45)).monospacedDigit()
+                Text("\(n)").foregroundColor(on ? Lt.ink.opacity(0.45) : Color.white.opacity(0.45)).monospacedDigit()
             }
             .font(.system(size: 14, weight: .bold))
-            .foregroundColor(on ? .black : .white.opacity(0.85))
+            .foregroundColor(on ? Lt.ink : Color.white.opacity(0.85))
             .padding(.horizontal, 14).frame(height: 34)
-            .background(on ? Color.white : Color.white.opacity(0.08), in: Capsule())
+            .background(on ? Lt.ivory : Color.white.opacity(0.08), in: Capsule())
         }
         .buttonStyle(HmPress())
     }
@@ -277,9 +277,7 @@ struct LibraryPage: View {
     // MARK: Sve
 
     private func sectionTitle(_ t: String) -> some View {
-        Text(t)
-            .font(.system(size: wide ? 22 : 20, weight: .bold))
-            .foregroundColor(.white)
+        LtSectionTitle(text: t, size: wide ? 23 : 21)
             .padding(.horizontal, pad)
     }
 
@@ -322,7 +320,7 @@ struct LibraryPage: View {
                     sectionTitle("Uskoro izlazi")
                     VStack(spacing: 0) {
                         ForEach(Array(s.upcoming.prefix(8).enumerated()), id: \.element.id) { i, x in
-                            if i > 0 { Divider().background(Color.white.opacity(0.06)).padding(.leading, 72) }
+                            if i > 0 { Divider().background(Lt.gold.opacity(0.12)).padding(.leading, 72) }
                             upcomingRow(x)
                         }
                     }
@@ -333,12 +331,12 @@ struct LibraryPage: View {
             }
             ForEach(s.statuses.filter { $0.id != "watching" && count($0.id) > 0 }, id: \.self) { st in
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .center, spacing: 8) {
                         Text(st.label)
-                            .font(.system(size: wide ? 22 : 20, weight: .bold))
-                            .foregroundColor(.white)
-                        Text("\(count(st.id))").font(.headline).foregroundColor(.white.opacity(0.4))
-                        Spacer()
+                            .font(Lt.serif(wide ? 23 : 21, .bold))
+                            .foregroundColor(Lt.ivory)
+                        Text("\(count(st.id))").font(Lt.serif(17, .semibold)).foregroundColor(Lt.gold.opacity(0.8))
+                        GoldRule().padding(.top, 3).padding(.horizontal, 4)
                         Button("Sve") { withAnimation { tab = st.id } }
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(.white.opacity(0.6))
@@ -366,7 +364,7 @@ struct LibraryPage: View {
                     .frame(width: 112, height: 63)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(e.title).font(.system(size: 15, weight: .bold)).foregroundColor(.white).lineLimit(1)
+                    Text(e.title).font(.system(size: 15, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                     Text([e.nextLabel.map { "Dalje: \($0)" } ?? "Nastavi", e.total.map { "\(e.eps) od \($0)" }].compactMap { $0 }.joined(separator: " · "))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white.opacity(0.55))
@@ -376,9 +374,9 @@ struct LibraryPage: View {
                 Spacer(minLength: 0)
                 Image(systemName: "play.fill")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(.black)
+                    .foregroundColor(Lt.ink)
                     .frame(width: 34, height: 34)
-                    .background(Color.white, in: Circle())
+                    .background(Lt.ivory, in: Circle())
             }
             .padding(10)
             .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -394,14 +392,14 @@ struct LibraryPage: View {
             HStack(spacing: 14) {
                 Image(systemName: "chart.bar.xaxis")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Lt.ivory)
                     .frame(width: 44, height: 44)
                     .background(
-                        LinearGradient(colors: [accent, Color(hex: "#7c3aed")], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        LinearGradient(colors: [accent, Lt.gold], startPoint: .topLeading, endPoint: .bottomTrailing),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                     )
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Statistika i godišnji pregled").font(.system(size: 16, weight: .bold)).foregroundColor(.white)
+                    Text("Statistika i godišnji pregled").font(.system(size: 16, weight: .bold)).foregroundColor(Lt.ivory)
                     Text(s.stats).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -434,12 +432,12 @@ struct LibraryPage: View {
         Button { model.act("open", e.playHref ?? e.href) } label: {
             ZStack(alignment: .bottomLeading) {
                 HmImage(url: e.backdrop)
-                LinearGradient(colors: [Color.black.opacity(0.95), Color.black.opacity(0.3), Color.clear], startPoint: .bottom, endPoint: .top)
+                LinearGradient(colors: [Lt.ink.opacity(0.95), Lt.ink.opacity(0.3), Color.clear], startPoint: .bottom, endPoint: .top)
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(e.title)
-                            .font(.system(size: 20, weight: .heavy))
-                            .foregroundColor(.white)
+                            .font(Lt.serif(21, .bold))
+                            .foregroundColor(Lt.ivory)
                             .lineLimit(2)
                         Text([e.nextLabel.map { "Dalje: \($0)" } ?? "Nastavi", e.total.map { "\(e.eps) od \($0)" }].compactMap { $0 }.joined(separator: " · "))
                             .font(.system(size: 13, weight: .semibold))
@@ -448,9 +446,9 @@ struct LibraryPage: View {
                     }
                     Image(systemName: "play.fill")
                         .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(.black)
+                        .foregroundColor(Lt.ink)
                         .frame(width: 46, height: 46)
-                        .background(Color.white, in: Circle())
+                        .background(Lt.ivory, in: Circle())
                 }
                 .padding(14)
             }
@@ -466,20 +464,16 @@ struct LibraryPage: View {
         Button { model.act("open", x.href) } label: {
             ZStack(alignment: .bottomLeading) {
                 HmImage(url: x.image)
-                LinearGradient(colors: [Color.black.opacity(0.95), Color.black.opacity(0.2), Color.clear], startPoint: .bottom, endPoint: .top)
+                LinearGradient(colors: [Lt.ink.opacity(0.95), Lt.ink.opacity(0.2), Color.clear], startPoint: .bottom, endPoint: .top)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(x.label).font(.system(size: 12, weight: .heavy)).foregroundColor(.white.opacity(0.85)).lineLimit(1)
-                    Text(x.title).font(.system(size: 16, weight: .heavy)).foregroundColor(.white).lineLimit(1)
+                    Text(x.title).font(.system(size: 16, weight: .heavy)).foregroundColor(Lt.ivory).lineLimit(1)
                 }
                 .padding(12)
             }
             .frame(width: width, height: width * 9 / 16)
             .overlay(alignment: .topLeading) {
-                Text("Novo · \(x.when)")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                LtSeal(text: "Novo · \(x.when)", color: accent)
                     .padding(12)
             }
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -491,13 +485,13 @@ struct LibraryPage: View {
         Button { model.act("open", x.href) } label: {
             HStack(spacing: 14) {
                 VStack(spacing: 0) {
-                    Text(x.weekday.uppercased()).font(.system(size: 11, weight: .bold)).foregroundColor(accent)
-                    Text(x.day).font(.system(size: 22, weight: .bold)).foregroundColor(.white)
+                    Text(x.weekday.uppercased()).font(.system(size: 11, weight: .bold)).foregroundColor(Lt.gold)
+                    Text(x.day).font(Lt.serif(22, .bold)).foregroundColor(Lt.ivory)
                 }
                 .frame(width: 44, height: 48)
-                .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Lt.gold.opacity(0.35), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(x.title).font(.system(size: 16, weight: .semibold)).foregroundColor(.white).lineLimit(1)
+                    Text(x.title).font(.system(size: 16, weight: .semibold)).foregroundColor(Lt.ivory).lineLimit(1)
                     Text(x.label).font(.system(size: 13)).foregroundColor(.white.opacity(0.55)).lineLimit(1)
                 }
                 Spacer(minLength: 8)
@@ -520,7 +514,7 @@ struct LibraryPage: View {
                                 HmImage(url: e.poster)
                             } else {
                                 LinearGradient(colors: [accent.opacity(0.35), Color.white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                    .overlay(Text(e.title).font(.system(size: 13, weight: .bold)).foregroundColor(.white).padding(8), alignment: .bottomLeading)
+                                    .overlay(Text(e.title).font(.system(size: 13, weight: .bold)).foregroundColor(Lt.ivory).padding(8), alignment: .bottomLeading)
                             }
                             if let t = e.total, e.eps > 0, e.eps < t {
                                 progressBar(e, height: 3).padding(8)
@@ -531,7 +525,7 @@ struct LibraryPage: View {
                         if let sc = e.score {
                             Text("★ \(Int(sc))")
                                 .font(.system(size: 11, weight: .heavy))
-                                .foregroundColor(Color(hex: "#f5c56b"))
+                                .foregroundColor(Lt.gold)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(.ultraThinMaterial, in: Capsule())
                                 .padding(6)
@@ -539,7 +533,7 @@ struct LibraryPage: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
-                Text(e.title).font(.system(size: 14, weight: .bold)).foregroundColor(.white).lineLimit(1).padding(.top, 5)
+                Text(e.title).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1).padding(.top, 5)
                 Text(e.eps > 0 || e.total != nil ? epsText(e) : (e.year ?? ""))
                     .font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
             }
@@ -576,12 +570,12 @@ struct LibraryPage: View {
                         .frame(width: 52, height: 78)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(e.title).font(.system(size: 16, weight: .bold)).foregroundColor(.white).lineLimit(1)
+                        Text(e.title).font(.system(size: 16, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                         HStack(spacing: 5) {
                             Circle().fill(Color(hex: e.color)).frame(width: 7, height: 7)
                             Text(e.statusLabel)
                             if e.eps > 0 || e.total != nil { Text("· \(epsText(e))") }
-                            if let sc = e.score { Text("· ★ \(Int(sc))").foregroundColor(Color(hex: "#f5c56b")) }
+                            if let sc = e.score { Text("· ★ \(Int(sc))").foregroundColor(Lt.gold) }
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white.opacity(0.55))
@@ -597,7 +591,7 @@ struct LibraryPage: View {
                 Button { model.act("open", p) } label: {
                     Image(systemName: "play.fill")
                         .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(Lt.ivory)
                         .frame(width: 38, height: 38)
                         .background(Color.white.opacity(0.1), in: Circle())
                 }
@@ -661,13 +655,13 @@ struct LibraryPage: View {
         VStack(spacing: 14) {
             Image(systemName: "books.vertical.fill")
                 .font(.system(size: 34, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundColor(Lt.ivory)
                 .frame(width: 80, height: 80)
                 .background(
-                    LinearGradient(colors: [accent, Color(hex: "#7c3aed")], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    LinearGradient(colors: [accent, Lt.gold], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 24, style: .continuous)
                 )
-            Text("Biblioteka je prazna").font(.title3.weight(.heavy)).foregroundColor(.white)
+            Text("Biblioteka je prazna").font(Lt.serif(22, .bold)).foregroundColor(Lt.ivory)
             Text("Serije koje gledaš pojave se ovdje same. Na stranici serije dodirni „Moja lista” za status i ocjenu. Spoji Simkl u Postavkama i sve se sinkronizira s tvojim računom.")
                 .font(.subheadline)
                 .foregroundColor(.white.opacity(0.55))
@@ -675,9 +669,9 @@ struct LibraryPage: View {
             Button { model.act("open", "/search/") } label: {
                 Text("Otkrij drame")
                     .font(.headline)
-                    .foregroundColor(.black)
+                    .foregroundColor(Lt.ink)
                     .padding(.horizontal, 24).frame(height: 46)
-                    .background(Color.white, in: Capsule())
+                    .background(Lt.ivory, in: Capsule())
             }
             .buttonStyle(HmPress())
             .padding(.top, 6)

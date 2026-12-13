@@ -32,7 +32,7 @@ function CwCard({ e, onMenu }: { e: ContinueItem; onMenu: () => void }) {
             <FadeImg src={e.poster} alt="" draggable={false} className="pointer-events-none h-full w-full object-cover duration-500 group-hover:scale-105" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 via-50% to-transparent" />
-          <span className={`absolute right-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold tracking-wide ${e.isNext ? "bg-accent shadow-lg" : "glass-lite"}`}>
+          <span className={`absolute right-3 top-3 px-2.5 py-1 text-[12px] font-bold tracking-wide ${e.isNext ? "seal shadow-lg" : "glass-lite rounded-xl"}`}>
             {e.isNext ? "Sljedeća" : pct >= 1 ? `${Math.round(pct)}% pogledano` : "Započeto"}
           </span>
           <div className="absolute inset-x-4 bottom-3">

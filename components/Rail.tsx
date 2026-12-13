@@ -10,7 +10,7 @@ export function Rail({ title, href, children }: { title: string; href?: string; 
 
   return (
     <section className="group/rail relative mx-auto max-w-[1600px] [content-visibility:auto] [contain-intrinsic-size:auto_340px]">
-      <div className="mb-3 flex items-end justify-between px-4 md:px-10">
+      <div className="mb-3 flex items-center gap-4 px-4 md:px-10">
         {href ? (
           <Link href={href} className="group/t flex items-center gap-1 active:opacity-60">
             <h2 className="text-[22px] font-extrabold md:text-[26px]">{title}</h2>
@@ -19,6 +19,7 @@ export function Rail({ title, href, children }: { title: string; href?: string; 
         ) : (
           <h2 className="text-[22px] font-extrabold md:text-[26px]">{title}</h2>
         )}
+        <span aria-hidden className="gold-rule mt-1" />
       </div>
       <div className="relative">
         <button

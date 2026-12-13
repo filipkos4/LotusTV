@@ -13,7 +13,7 @@ struct SettingsCategory: Identifiable {
 
 let settingsCategories: [[SettingsCategory]] = [
     [
-        SettingsCategory(id: "izvori", title: "Izvori i addoni", symbol: "puzzlepiece.extension.fill", color: Color(hex: "#e11d48")),
+        SettingsCategory(id: "izvori", title: "Izvori i addoni", symbol: "puzzlepiece.extension.fill", color: Color(hex: "#d4472f")),
         SettingsCategory(id: "player", title: "Reprodukcija", symbol: "play.rectangle.fill", color: Color(hex: "#3b82f6")),
         SettingsCategory(id: "titlovi", title: "Titlovi", symbol: "captions.bubble.fill", color: Color(hex: "#f59e0b")),
         SettingsCategory(id: "zvuk", title: "Zvuk", symbol: "speaker.wave.2.fill", color: Color(hex: "#22c55e")),
@@ -33,6 +33,18 @@ let settingsCategories: [[SettingsCategory]] = [
 
 struct SettingsRoot: View {
     @ObservedObject var model: SettingsModel
+
+    init(model: SettingsModel) {
+        self.model = model
+        // naslovi u serifnom fontu (New York), kao u ostatku aplikacije
+        let nav = UINavigationBar.appearance()
+        if let d = UIFont.systemFont(ofSize: 34, weight: .bold).fontDescriptor.withDesign(.serif) {
+            nav.largeTitleTextAttributes = [.font: UIFont(descriptor: d, size: 34)]
+        }
+        if let d = UIFont.systemFont(ofSize: 17, weight: .semibold).fontDescriptor.withDesign(.serif) {
+            nav.titleTextAttributes = [.font: UIFont(descriptor: d, size: 17)]
+        }
+    }
 
     var body: some View {
         NavigationView {
@@ -228,7 +240,7 @@ struct SettingsList: View {
         case "zvuk":
             return ["zh": "Mandarinski", "yue": "Kantonski", "en": "Engleski", "any": "Kako je u datoteci"][s.audioLang] ?? ""
         case "izgled":
-            let name = st.accents.first { $0.value.lowercased() == s.accent.lowercased() }?.name ?? "Lotus"
+            let name = st.accents.first { $0.value.lowercased() == s.accent.lowercased() }?.name ?? "Cinober"
             return "\(name) · opisi \(s.descLang == "hr" ? "na hrvatskom" : "na engleskom")"
         case "povijest":
             return s.cwShow ? "Pogledano nakon \(Int(s.cwWatchedAt)) %" : "Skriveno na početnoj"
@@ -280,7 +292,7 @@ struct ProfileSection: View {
                 .frame(width: 58, height: 58)
                 .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("LotusTV").font(.title3.bold())
+                    Text("LotusTV").font(Lt.serif(20, .bold))
                     Text(model.state?.sync.connected == true ? "Sinkronizirano s GitHubom" : "Samo na ovom uređaju")
                         .font(.subheadline).foregroundColor(.secondary)
                 }
@@ -1171,7 +1183,7 @@ struct AboutPage: View {
                         }
                         .frame(width: 58, height: 58)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("LotusTV").font(.title3.bold())
+                            Text("LotusTV").font(Lt.serif(20, .bold))
                             Text("Verzija \(i.build)").font(.subheadline).foregroundColor(.secondary)
                         }
                     }

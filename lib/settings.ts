@@ -73,7 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   subBold: false,
   subOutline: true,
   audioLang: "zh",
-  accent: "#e11d48",
+  accent: "#d4472f",
   descLang: "hr",
   heroAutoplay: true,
   heroTrailer: true,
@@ -90,7 +90,8 @@ const EVENT = "lotus:settings";
 
 export function getSettings(): Settings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
-  return { ...DEFAULT_SETTINGS, ...readCached<Partial<Settings>>(KEY, () => ({})) };
+  const s = { ...DEFAULT_SETTINGS, ...readCached<Partial<Settings>>(KEY, () => ({})) };
+  return { ...s, accent: normAccent(s.accent) };
 }
 
 export function setSettings(patch: Partial<Settings>) {
@@ -121,18 +122,27 @@ export function useSettings(): [Settings, (p: Partial<Settings>) => void] {
   return [s, (p) => setS(setSettings(p))];
 }
 
-/** Boje naglaska */
+/** Boje naglaska (tradicionalne kineske boje) */
 export const ACCENTS: { name: string; value: string; soft: string }[] = [
-  { name: "Lotus", value: "#e11d48", soft: "#fb7185" },
-  { name: "Crvena", value: "#dc2626", soft: "#f87171" },
-  { name: "Narančasta", value: "#ea580c", soft: "#fb923c" },
-  { name: "Zlatna", value: "#d97706", soft: "#fbbf24" },
-  { name: "Smaragd", value: "#059669", soft: "#34d399" },
-  { name: "Tirkizna", value: "#0891b2", soft: "#22d3ee" },
-  { name: "Plava", value: "#2563eb", soft: "#60a5fa" },
-  { name: "Ljubičasta", value: "#7c3aed", soft: "#a78bfa" },
-  { name: "Ružičasta", value: "#db2777", soft: "#f472b6" },
+  { name: "Cinober", value: "#d4472f", soft: "#f0876d" },
+  { name: "Lotos", value: "#d9467a", soft: "#f08fb0" },
+  { name: "Zlato", value: "#c8933a", soft: "#e6c27a" },
+  { name: "Žad", value: "#2f9b78", soft: "#6fcfa9" },
+  { name: "Tirkiz", value: "#1690a3", soft: "#62cfdd" },
+  { name: "Tinta", value: "#4b5fc4", soft: "#8d9df0" },
+  { name: "Šljiva", value: "#8e44ad", soft: "#c08ad8" },
 ];
+
+/** Stare boje naglaska → najbliža nova */
+const OLD_ACCENTS: Record<string, string> = {
+  "#e11d48": "#d4472f", "#dc2626": "#d4472f", "#ea580c": "#d4472f", "#d97706": "#c8933a",
+  "#059669": "#2f9b78", "#0891b2": "#1690a3", "#2563eb": "#4b5fc4", "#7c3aed": "#8e44ad", "#db2777": "#d9467a",
+};
+function normAccent(v: string): string {
+  const x = (v || "").toLowerCase();
+  if (ACCENTS.some((a) => a.value === x)) return x;
+  return OLD_ACCENTS[x] ?? ACCENTS[0].value;
+}
 
 export const SUB_COLORS = [
   { name: "Bijela", value: "#ffffff" },

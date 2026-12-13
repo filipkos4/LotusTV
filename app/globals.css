@@ -1,16 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #08080c;
-  --color-surface: #13131a;
-  --color-surface-2: #1d1d26;
-  --color-border: #2a2a36;
-  --color-fg: #f5f5f7;
-  --color-muted: #9b9ba7;
-  --color-accent: #e11d48;
-  --color-accent-soft: #fb7185;
-  --color-gold: #f5c56b;
+  --color-bg: #0c0a09;
+  --color-surface: #171312;
+  --color-surface-2: #221c1a;
+  --color-border: #352c28;
+  --color-fg: #f3ece0;
+  --color-muted: #a39789;
+  --color-accent: #d4472f;
+  --color-accent-soft: #f0876d;
+  --color-gold: #d6a95c;
+  --color-jade: #5bb394;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* naslovi: New York (sistemski serif na iOS-u/macOS-u) */
+  --font-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
 
   --animate-fadeup: fadeup 0.7s ease-out both;
   --animate-kenburns: kenburns 12s ease-out both;
@@ -66,7 +69,7 @@ body { background: var(--color-bg); color: var(--color-fg); }
 .fade-img.loaded { opacity: 1; }
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 /* mirna podloga ispod slike (animirana podloga iza svakog plakata usporavala je skrolanje) */
-.shimmer { background: linear-gradient(135deg, #17171d, #202028); }
+.shimmer { background: linear-gradient(135deg, #18130f, #221b17); }
 
 /* staklo bez zamućenja pozadine: za male oznake na karticama (jeftino za GPU) */
 .glass-lite {
@@ -80,7 +83,7 @@ body { background: var(--color-bg); color: var(--color-fg); }
 }
 
 /* boja stranice serije (postupno prelazi u boju iz slike) */
-@property --page { syntax: "<color>"; inherits: true; initial-value: #08080c; }
+@property --page { syntax: "<color>"; inherits: true; initial-value: #0c0a09; }
 .drama-page { --page: var(--color-bg); transition: --page 0.9s ease; }
 
 /* View Transitions: plakat → velika slika */
@@ -99,6 +102,18 @@ body { background: var(--color-bg); color: var(--color-fg); }
 
 /* tipografija: uravnoteženi naslovi, ljepše brojke, glađi font */
 h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+/* identitet: serifni naslovi (male naslove u velikim slovima ostavljamo bez serifa) */
+h1, h2:not(.uppercase), .font-serif { font-family: var(--font-serif); letter-spacing: -0.01em; }
+
+/* tanka zlatna linija uz naslov sekcije */
+.gold-rule { height: 1px; flex: 1; min-width: 24px; background: linear-gradient(90deg, color-mix(in srgb, var(--color-gold) 55%, transparent), transparent); }
+
+/* pečat: oznake "Novo", status… */
+.seal {
+  background: var(--color-accent); color: #fbf3e6;
+  border-radius: 4px; font-family: var(--font-serif); font-weight: 700; letter-spacing: 0.04em;
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 220, 0.25);
+}
 p { text-wrap: pretty; }
 body { -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11"; }
 .tabular-nums { font-variant-numeric: tabular-nums; }

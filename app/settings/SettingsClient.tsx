@@ -23,7 +23,7 @@ import { applyBackup, backupFileName, exportData, parseBackup, restartApp, wipeD
 type Glyph = { d: string; stroke?: boolean; o?: number };
 type Cat = { id: string; title: string; desc: string; color: string; icon: Glyph[] };
 const CATS: Cat[] = [
-  { id: "izvori", title: "Izvori i addoni", desc: "TMDB ključ, AIOStreams, OpenSubtitles", color: "#e11d48", icon: [
+  { id: "izvori", title: "Izvori i addoni", desc: "TMDB ključ, AIOStreams, OpenSubtitles", color: "#d4472f", icon: [
     { d: "M6.5 5H10V4a2 2 0 0 1 4 0v1h3.5A1.5 1.5 0 0 1 19 6.5V10h1a2 2 0 0 1 0 4h-1v3.5a1.5 1.5 0 0 1-1.5 1.5H14v-1a2 2 0 0 0-4 0v1H6.5A1.5 1.5 0 0 1 5 17.5V14h1a2 2 0 0 0 0-4H5V6.5A1.5 1.5 0 0 1 6.5 5z" },
   ] },
   { id: "player", title: "Reprodukcija", desc: "Player, nastavak, sljedeća epizoda, kvaliteta", color: "#3b82f6", icon: [
@@ -115,7 +115,7 @@ function useSummaries(s: Settings): Record<string, string> {
     titlovi: s.subAuto ? `${langs} · ${s.subSize} %` : `Ručno · ${s.subSize} %`,
     zvuk: AUDIO_LABEL[s.audioLang],
     obavijesti: s.notifyNew ? `Uključeno · u ${s.notifyHour}:00` : "Isključeno",
-    izgled: `${ACCENTS.find((a) => a.value === s.accent)?.name ?? "Lotus"} · opisi ${s.descLang === "hr" ? "na hrvatskom" : "na engleskom"}`,
+    izgled: `${ACCENTS.find((a) => a.value === s.accent)?.name ?? "Cinober"} · opisi ${s.descLang === "hr" ? "na hrvatskom" : "na engleskom"}`,
     povijest: s.cwShow ? `Pogledano nakon ${s.cwWatchedAt} %` : "Skriveno na početnoj",
     simkl: live.simkl,
     sync: live.sync,

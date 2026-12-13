@@ -29,7 +29,7 @@ struct NSettings: Codable, Equatable {
     var subBold = false
     var subOutline = true
     var audioLang = "zh"
-    var accent = "#e11d48"
+    var accent = "#d4472f"
     var descLang = "hr"
     var heroAutoplay = true
     var heroTrailer = true

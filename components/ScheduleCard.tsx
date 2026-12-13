@@ -24,7 +24,7 @@ export function ScheduleCard({ x, fresh }: { x: ScheduleItem; fresh?: boolean })
       <div className="shimmer relative aspect-video overflow-hidden rounded-[1.3rem] ring-1 ring-white/10">
         {(x.backdrop ?? x.poster) && <FadeImg src={x.backdrop ?? x.poster} alt="" loading="lazy" className="h-full w-full object-cover" />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/20 to-transparent" />
-        <span className={`absolute left-3 top-3 rounded-xl px-2.5 py-1 text-[12px] font-bold ${fresh ? "bg-accent" : "glass-lite"}`}>
+        <span className={`absolute left-3 top-3 px-2.5 py-1 text-[12px] font-bold ${fresh ? "seal" : "glass-lite rounded-xl"}`}>
           {fresh ? `Novo · ${whenText(x.date)}` : whenText(x.date)}
         </span>
         <div className="absolute inset-x-3 bottom-2.5">
