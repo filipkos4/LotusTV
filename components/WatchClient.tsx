@@ -171,8 +171,14 @@ export function WatchClient(p: Props) {
     if (best) {
       autoChosen.current = true;
       choose(best);
+      // "auto=1" vrijedi samo jednom: povratak na ovu stranicu (natrag/naprijed) ne pokreće epizodu sam
+      if (p.auto) {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("auto");
+        window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+      }
     }
-  }, [entries, choose, wantsAuto, p.metaId]);
+  }, [entries, choose, wantsAuto, p.metaId, p.auto]);
 
   const startAt = useMemo(() => resumeTime(p.videoId), [p.videoId]);
 

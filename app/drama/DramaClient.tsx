@@ -20,6 +20,15 @@ import { useNativeDrama, type DramaInput } from "@/lib/nativeDrama";
 
 const STATUS: Record<string, string> = { "Returning Series": "U emitiranju", Ended: "Završena", Canceled: "Otkazana", "In Production": "U produkciji" };
 
+/** Natrag jednom: dvostruki dodir je prije vraćao dva koraka (npr. na epizodu koja se sama pokrene) */
+let lastBack = 0;
+function goBack(router: { back: () => void; push: (h: string) => void }) {
+  const now = Date.now();
+  if (now - lastBack < 1200) return;
+  lastBack = now;
+  if (window.history.length > 1) router.back(); else router.push("/");
+}
+
 export function DramaClient() {
   const sp = useSearchParams();
   const id = sp.get("id") ?? "";
@@ -71,7 +80,7 @@ export function DramaClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tv, seasonNo, seasonQ.loading, seasonQ.data, seasonFailed, tint]);
   const native = useNativeDrama(nativeInput, {
-    back: () => { if (window.history.length > 1) router.back(); else router.push("/"); },
+    back: () => goBack(router),
     go: (h) => router.push(h),
     replace: (h) => router.replace(h, { scroll: false }),
   });
@@ -302,7 +311,7 @@ function BackButton() {
   return (
     <div className="absolute left-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-20 md:hidden">
       <button
-        onClick={() => { tap(); if (window.history.length > 1) router.back(); else router.push("/"); }}
+        onClick={() => { tap(); goBack(router); }}
         aria-label="Natrag"
         className="glass flex h-10 w-10 items-center justify-center rounded-full active:scale-90"
       >
