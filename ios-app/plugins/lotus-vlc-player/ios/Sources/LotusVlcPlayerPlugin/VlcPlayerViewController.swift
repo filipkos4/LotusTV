@@ -119,6 +119,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private let creditsButton = UIButton(type: .system)
     private let scrubBubble = UILabel()
     private var delayStack: UIStackView?
+    private var delayShown = false
     private var outroTimer: Timer?
     private var outroLeft = 0
     private var outroCancelled = false
@@ -431,6 +432,27 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         ])
     }
 
+    /// Gumb bez pozadine: zlatna ikona i tekst (donji red playera)
+    private func textButton(_ button: UIButton, _ title: String, symbol name: String) {
+        var c = UIButton.Configuration.plain()
+        c.title = title
+        c.baseForegroundColor = Pal.ivory
+        c.image = symbol(name, 14, weight: .semibold)?.withTintColor(Pal.gold, renderingMode: .alwaysOriginal)
+        c.imagePadding = 7
+        c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+        c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var outgoing = incoming
+            outgoing.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+            return outgoing
+        }
+        button.configuration = c
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = 0.5
+        button.layer.shadowRadius = 6
+        button.layer.shadowOffset = .zero
+        button.translatesAutoresizingMaskIntoConstraints = false
+    }
+
     /// Gumb u obliku kapsule s ikonom i tekstom
     private func pill(_ button: UIButton, _ title: String, symbol name: String?, filled: Bool = false) {
         var c = baseConfig(filled: filled, radius: 19)
@@ -485,11 +507,11 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         overlay.layer.addSublayer(bottomGradient)
 
         // --- Gornja traka: zatvori | slika u slici, zaključaj
-        circle(closeButton, "xmark", size: 15, diameter: 42)
+        bare(closeButton, "xmark", size: 19, diameter: 44)
         closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
-        circle(lockButton, "lock.open.fill", size: 15, diameter: 42)
+        bare(lockButton, "lock.open.fill", size: 18, diameter: 44)
         lockButton.addTarget(self, action: #selector(lockTapped), for: .touchUpInside)
-        circle(pipButton, "pip.enter", size: 15, diameter: 42)
+        bare(pipButton, "pip.enter", size: 18, diameter: 44)
         pipButton.addTarget(self, action: #selector(pipTapped), for: .touchUpInside)
         pipButton.isHidden = !(config.systemCompatible && AVPictureInPictureController.isPictureInPictureSupported())
         let topSpacer = UIView()
@@ -499,23 +521,23 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
         // --- Sredina: natrag, play/pauza, naprijed
         let step = prefs.seekStep
-        bare(backButton, "gobackward.\(step)", size: 30, diameter: 64)
-        bare(playButton, "pause.fill", size: 46, diameter: 86)
-        bare(forwardButton, "goforward.\(step)", size: 30, diameter: 64)
+        bare(backButton, "gobackward.\(step)", size: 27, diameter: 64)
+        bare(playButton, "pause.fill", size: 40, diameter: 80)
+        bare(forwardButton, "goforward.\(step)", size: 27, diameter: 64)
         backButton.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
         playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
         forwardButton.addTarget(self, action: #selector(forwardTapped), for: .touchUpInside)
-        let center = stack([backButton, playButton, forwardButton], spacing: 52)
+        let center = stack([backButton, playButton, forwardButton], spacing: 72)
         overlay.addSubview(center)
 
         // --- Dolje (kao Apple TV): naslov, traka vremena, vrijeme, gumbi
         titleLabel.text = config.title
-        titleLabel.font = Pal.serif(26, .bold)
+        titleLabel.font = Pal.serif(23, .bold)
         titleLabel.textColor = Pal.ivory
         titleLabel.adjustsFontSizeToFitWidth = true
         titleLabel.minimumScaleFactor = 0.7
         subtitleLabel.text = config.subtitle
-        subtitleLabel.font = .systemFont(ofSize: 13, weight: .bold)
+        subtitleLabel.font = .systemFont(ofSize: 12, weight: .bold)
         subtitleLabel.textColor = Pal.gold
         // sjena: tekst se čita i na svijetloj sceni
         for v in [titleLabel, subtitleLabel, timeLabel, remainingLabel, slider] as [UIView] {
@@ -541,10 +563,15 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             l.textColor = Pal.ivory.withAlphaComponent(0.85)
             l.text = "0:00"
         }
+        timeLabel.textAlignment = .left
         remainingLabel.textAlignment = .right
-        let timeSpacer = UIView()
-        timeSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let timeRow = stack([timeLabel, timeSpacer, remainingLabel], spacing: 8)
+        // vrijeme lijevo i desno od trake, u istom redu
+        for l in [timeLabel, remainingLabel] {
+            l.setContentHuggingPriority(.required, for: .horizontal)
+            l.setContentCompressionResistancePriority(.required, for: .horizontal)
+        }
+        slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let timeRow = stack([timeLabel, slider, remainingLabel], spacing: 12)
 
         scrubBubble.font = .monospacedDigitSystemFont(ofSize: 15, weight: .bold)
         scrubBubble.textColor = Pal.ink
@@ -556,26 +583,26 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         overlay.addSubview(scrubBubble)
 
         // gumbi: Epizode, Titlovi, Zvuk, brzina, pomak titla | prikaz, više
-        pill(episodesButton, "Epizode", symbol: "list.bullet")
+        textButton(episodesButton, "Epizode", symbol: "list.bullet")
         episodesButton.addTarget(self, action: #selector(episodesTapped), for: .touchUpInside)
         episodesButton.isHidden = config.episodes.count < 2
-        pill(subsButton, "Titlovi", symbol: "captions.bubble.fill")
+        textButton(subsButton, "Titlovi", symbol: "captions.bubble")
         subsButton.showsMenuAsPrimaryAction = true
         subsButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             done(self?.subtitleMenu() ?? [])
         }])
-        pill(audioButton, "Zvuk", symbol: "waveform")
+        textButton(audioButton, "Zvuk", symbol: "waveform")
         audioButton.showsMenuAsPrimaryAction = true
         audioButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             done(self?.audioMenu() ?? [])
         }])
-        pill(speedButton, speedTitle(), symbol: "gauge.with.dots.needle.67percent")
+        textButton(speedButton, speedTitle(), symbol: "gauge.with.dots.needle.67percent")
         speedButton.showsMenuAsPrimaryAction = true
         speedButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             done(self?.speedMenu() ?? [])
         }])
-        circle(delayMinusButton, "minus", size: 12, diameter: 34)
-        circle(delayPlusButton, "plus", size: 12, diameter: 34)
+        circle(delayMinusButton, "minus", size: 12, diameter: 32)
+        circle(delayPlusButton, "plus", size: 12, diameter: 32)
         delayMinusButton.addTarget(self, action: #selector(delayMinus), for: .touchUpInside)
         delayPlusButton.addTarget(self, action: #selector(delayPlus), for: .touchUpInside)
         delayLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
@@ -584,21 +611,21 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         let delay = stack([delayMinusButton, delayLabel, delayPlusButton], spacing: 6)
         delay.isHidden = true
         delayStack = delay
-        circle(fitButton, prefs.fill ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", size: 15, diameter: 40)
+        bare(fitButton, prefs.fill ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", size: 17, diameter: 40)
         fitButton.addTarget(self, action: #selector(fitTapped), for: .touchUpInside)
-        circle(moreButton, "ellipsis", size: 15, diameter: 40)
+        bare(moreButton, "ellipsis", size: 18, diameter: 40)
         moreButton.showsMenuAsPrimaryAction = true
         moreButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             done(self?.moreMenu() ?? [])
         }])
         let rowSpacer = UIView()
         rowSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        let buttonRow = stack([episodesButton, subsButton, audioButton, speedButton, delay, rowSpacer, fitButton, moreButton], spacing: 10)
+        let buttonRow = stack([episodesButton, subsButton, audioButton, speedButton, delay, rowSpacer, fitButton, moreButton], spacing: 14)
 
-        let bottom = stack([titles, slider, timeRow, buttonRow], axis: .vertical, spacing: 4)
+        let bottom = stack([titles, timeRow, buttonRow], axis: .vertical, spacing: 4)
         bottom.alignment = .fill
-        bottom.setCustomSpacing(10, after: titles)
-        bottom.setCustomSpacing(14, after: timeRow)
+        bottom.setCustomSpacing(12, after: titles)
+        bottom.setCustomSpacing(6, after: timeRow)
         overlay.addSubview(bottom)
 
         // --- Pokazatelji
@@ -955,7 +982,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     @objc private func fitTapped() {
         prefs.fill.toggle()
-        fitButton.configuration?.image = symbol(prefs.fill ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", 15)
+        fitButton.configuration?.image = symbol(prefs.fill ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", 17, weight: .semibold)
         applyFit(animated: true)
         scheduleHide()
     }
@@ -1478,6 +1505,18 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             }
             items.append(UIMenu(title: "Iz addona", options: .displayInline, children: external))
         }
+        if current >= 0 {
+            let ms = subDelayMs
+            let label = ms == 0 ? "Pomak titla…" : String(format: "Pomak titla (%@%.1f s)…", ms > 0 ? "+" : "", Double(ms) / 1000)
+            items.append(UIMenu(title: "", options: .displayInline, children: [
+                UIAction(title: label, image: UIImage(systemName: "timer")) { [weak self] _ in
+                    guard let self = self else { return }
+                    self.delayShown = true
+                    self.delayStack?.isHidden = false
+                    self.scheduleHide()
+                }
+            ]))
+        }
         return items
     }
 
@@ -1558,7 +1597,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     func mediaPlayerStateChanged(_ aNotification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            self.playButton.configuration?.image = self.symbol(self.player.isPlaying ? "pause.fill" : "play.fill", 46, weight: .semibold)
+            self.playButton.configuration?.image = self.symbol(self.player.isPlaying ? "pause.fill" : "play.fill", 40, weight: .semibold)
             switch self.player.state {
             case .opening:
                 self.spinner.startAnimating()
@@ -1636,7 +1675,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             self.updateIntro(t)
             self.updateOutro(t, d)
             let subsOn = self.player.currentVideoSubTitleIndex >= 0
-            if self.delayStack?.isHidden == subsOn { self.delayStack?.isHidden = !subsOn }
+            // pomak titla samo kad ga otvoriš iz izbornika Titlovi
+            let showDelay = subsOn && self.delayShown
+            if self.delayStack?.isHidden == showDelay { self.delayStack?.isHidden = !showDelay }
             // vrijeme i traka samo dok se kontrole vide (inače nepotrebno crtanje)
             if !self.isScrubbing && self.overlay.alpha > 0.01 {
                 self.timeLabel.text = self.format(t)
