@@ -81,6 +81,14 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
                 watched: o["watched"] as? Bool ?? false
             )
         }
+        if let pz = call.getObject("pause") {
+            config.pauseOverview = (pz["overview"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            config.pauseMeta = pz["meta"] as? String ?? ""
+            config.pauseCast = ((pz["cast"] as? JSArray) ?? []).compactMap { v in
+                guard let o = v as? JSObject, let name = o["name"] as? String else { return nil }
+                return VlcCastMember(name: name, role: o["role"] as? String ?? "", photo: (o["photo"] as? String).flatMap { URL(string: $0) })
+            }
+        }
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let presenter = self.bridge?.viewController else {

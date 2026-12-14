@@ -31,6 +31,7 @@ interface Props {
   backHref: string;
   next?: { videoId: string; label: string };
   episodes?: { videoId: string; label: string; title: string; still?: string }[];
+  pause?: { overview?: string; meta: string; cast: { name: string; role: string; photo?: string }[] };
   /** došao s "▶ Pusti": odmah pokreni najbolji izvor */
   auto?: boolean;
 }
@@ -139,13 +140,14 @@ export function WatchClient(p: Props) {
             return { id: x.videoId, label: x.label, title: x.title, still: x.still, watched: pr ? isWatched(pr) : false };
           }),
           currentEpisode: p.videoId,
+          pause: p.pause,
         });
       } catch (err) {
         setPlayerOpen(false);
         throw err;
       }
     },
-    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label, p.poster, p.seriesPoster, p.episodes],
+    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label, p.poster, p.seriesPoster, p.episodes, p.pause],
   );
 
   const choose = useCallback(

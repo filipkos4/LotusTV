@@ -24,6 +24,8 @@ interface VlcPlayOptions {
   /** epizode sezone za popis unutar playera */
   episodes?: { id: string; label: string; title: string; still?: string; watched?: boolean }[];
   currentEpisode?: string;
+  /** ekran na pauzi: opis epizode, podaci i glavni glumci */
+  pause?: { overview?: string; meta: string; cast: { name: string; role: string; photo?: string }[] };
 }
 /** Postavke za VLC player (iz Postavki aplikacije) */
 interface VlcPrefs {

@@ -12,6 +12,12 @@ struct VlcEpisode {
     let watched: Bool
 }
 
+struct VlcCastMember {
+    let name: String
+    let role: String
+    let photo: URL?
+}
+
 struct VlcSubtitle {
     let url: URL
     let lang: String
@@ -65,6 +71,10 @@ struct VlcPlayerConfig {
     /// epizode sezone (popis unutar playera)
     var episodes: [VlcEpisode] = []
     var currentEpisode: String?
+    /// ekran na pauzi
+    var pauseOverview: String?
+    var pauseMeta = ""
+    var pauseCast: [VlcCastMember] = []
 }
 
 /// Pogled koji propušta dodire kroz prazna mjesta (da dodir na video uvijek stigne do gesta)
@@ -203,6 +213,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         countdownTimer?.invalidate()
         slaveTimer?.invalidate()
         outroTimer?.invalidate()
+        pauseTimer?.invalidate()
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
         for f in tempFiles { try? FileManager.default.removeItem(at: f) }
     }
@@ -682,6 +693,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         restartButton.alpha = 0
         view.addSubview(restartButton)
 
+        buildPauseScreen()
         buildCountdown()
 
         let g = view.safeAreaLayoutGuide
@@ -758,6 +770,161 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     private var seekHudX: NSLayoutConstraint?
+
+    // MARK: Ekran na pauzi (opis epizode i glumci, kao na Netflixu)
+
+    private let pauseView = UIView()
+    private var pauseTimer: Timer?
+    private var castImageViews: [(UIImageView, URL)] = []
+    private var castLoaded = false
+    /// ekran je prikazan (ili se upravo pojavljuje); isHidden kasni zbog animacije
+    private var pauseShown = false
+
+    private var hasPauseInfo: Bool { config.pauseOverview != nil || !config.pauseCast.isEmpty }
+
+    private func buildPauseScreen() {
+        pauseView.isHidden = true
+        pauseView.alpha = 0
+        pauseView.isUserInteractionEnabled = false // dodir ide na sloj s gestama (sakrij ekran)
+        pauseView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(pauseView)
+        guard hasPauseInfo else { return }
+
+        let shade = PlayerGradientView()
+        shade.gradient.startPoint = CGPoint(x: 0, y: 0.5)
+        shade.gradient.endPoint = CGPoint(x: 1, y: 0.5)
+        shade.gradient.colors = [Pal.ink.withAlphaComponent(0.94).cgColor, Pal.ink.withAlphaComponent(0.72).cgColor, Pal.ink.withAlphaComponent(0.35).cgColor]
+        shade.gradient.locations = [0, 0.5, 1]
+        shade.translatesAutoresizingMaskIntoConstraints = false
+        pauseView.addSubview(shade)
+
+        let watching = UILabel()
+        watching.attributedText = NSAttributedString(string: "GLEDAŠ", attributes: [
+            .kern: 2.4, .font: UIFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: Pal.gold
+        ])
+        let title = UILabel()
+        title.text = config.title
+        title.font = Pal.serif(34, .bold)
+        title.textColor = Pal.ivory
+        title.numberOfLines = 2
+        let episode = UILabel()
+        episode.text = config.subtitle
+        episode.font = .systemFont(ofSize: 17, weight: .semibold)
+        episode.textColor = Pal.ivory
+        episode.numberOfLines = 2
+        episode.isHidden = config.subtitle.isEmpty
+        let meta = UILabel()
+        meta.text = config.pauseMeta
+        meta.font = .systemFont(ofSize: 14, weight: .medium)
+        meta.textColor = Pal.ivory.withAlphaComponent(0.6)
+        meta.isHidden = config.pauseMeta.isEmpty
+        let overview = UILabel()
+        overview.text = config.pauseOverview
+        overview.font = .systemFont(ofSize: 15)
+        overview.textColor = Pal.ivory.withAlphaComponent(0.82)
+        overview.numberOfLines = 5
+        overview.isHidden = config.pauseOverview == nil
+
+        var castViews: [UIView] = []
+        for c in config.pauseCast {
+            let iv = UIImageView(image: symbol("person.fill", 20, weight: .regular)?.withTintColor(Pal.ivory.withAlphaComponent(0.35), renderingMode: .alwaysOriginal))
+            iv.contentMode = .center
+            iv.backgroundColor = UIColor.white.withAlphaComponent(0.08)
+            iv.layer.cornerRadius = 26
+            iv.layer.borderWidth = 1
+            iv.layer.borderColor = Pal.gold.withAlphaComponent(0.35).cgColor
+            iv.clipsToBounds = true
+            iv.translatesAutoresizingMaskIntoConstraints = false
+            if let u = c.photo { castImageViews.append((iv, u)) }
+            let name = UILabel()
+            name.text = c.name
+            name.font = .systemFont(ofSize: 12, weight: .semibold)
+            name.textColor = Pal.ivory.withAlphaComponent(0.9)
+            name.textAlignment = .center
+            name.numberOfLines = 2
+            let col = stack([iv, name], axis: .vertical, spacing: 6)
+            NSLayoutConstraint.activate([
+                iv.widthAnchor.constraint(equalToConstant: 52),
+                iv.heightAnchor.constraint(equalToConstant: 52),
+                name.widthAnchor.constraint(equalToConstant: 76)
+            ])
+            castViews.append(col)
+        }
+        let castRow = stack(castViews, spacing: 10)
+        castRow.alignment = .top
+        castRow.isHidden = castViews.isEmpty
+
+        let col = stack([watching, title, episode, meta, overview, castRow], axis: .vertical, spacing: 6)
+        col.alignment = .leading
+        col.setCustomSpacing(10, after: watching)
+        col.setCustomSpacing(14, after: meta)
+        col.setCustomSpacing(20, after: overview)
+        pauseView.addSubview(col)
+
+        let g = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            pauseView.topAnchor.constraint(equalTo: view.topAnchor),
+            pauseView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            pauseView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            pauseView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            shade.topAnchor.constraint(equalTo: pauseView.topAnchor),
+            shade.bottomAnchor.constraint(equalTo: pauseView.bottomAnchor),
+            shade.leadingAnchor.constraint(equalTo: pauseView.leadingAnchor),
+            shade.trailingAnchor.constraint(equalTo: pauseView.trailingAnchor),
+            col.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 44),
+            col.centerYAnchor.constraint(equalTo: pauseView.centerYAnchor),
+            col.widthAnchor.constraint(lessThanOrEqualTo: pauseView.widthAnchor, multiplier: 0.55),
+            col.topAnchor.constraint(greaterThanOrEqualTo: g.topAnchor, constant: 12),
+            col.bottomAnchor.constraint(lessThanOrEqualTo: g.bottomAnchor, constant: -12)
+        ])
+    }
+
+    /// ekran se pojavi nakon 6 s pauze bez diranja
+    private func schedulePauseScreen() {
+        pauseTimer?.invalidate()
+        guard hasPauseInfo, !pauseShown else { return }
+        pauseTimer = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in
+            self?.showPauseScreen()
+        }
+    }
+
+    private func showPauseScreen() {
+        guard !player.isPlaying, startedOnce, !locked, countdownView.isHidden, !pauseShown else { return }
+        // otvoren izbornik ili popis epizoda, ili povlačiš traku: pokušaj kasnije
+        if isScrubbing || presentedViewController != nil { schedulePauseScreen(); return }
+        loadCastImages()
+        hideTimer?.invalidate()
+        pauseShown = true
+        pauseView.isHidden = false
+        UIView.animate(withDuration: 0.6, delay: 0, options: [.curveEaseOut]) {
+            self.pauseView.alpha = 1
+            self.overlay.alpha = 0
+        }
+    }
+
+    private func hidePauseScreen() {
+        pauseTimer?.invalidate()
+        guard pauseShown else { return }
+        pauseShown = false
+        UIView.animate(withDuration: 0.25, animations: { self.pauseView.alpha = 0 }) { _ in
+            if !self.pauseShown { self.pauseView.isHidden = true }
+        }
+    }
+
+    /// fotografije glumaca tek kad se ekran prvi put pokaže
+    private func loadCastImages() {
+        guard !castLoaded else { return }
+        castLoaded = true
+        for (iv, url) in castImageViews {
+            URLSession.shared.dataTask(with: url) { data, _, _ in
+                guard let data = data, let img = UIImage(data: data) else { return }
+                DispatchQueue.main.async {
+                    iv.contentMode = .scaleAspectFill
+                    iv.image = img
+                }
+            }.resume()
+        }
+    }
 
     /// sljedeća epizoda iz popisa sezone (za sliku i naslov na ekranu odbrojavanja)
     private var nextEpisode: VlcEpisode? {
@@ -901,6 +1068,13 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     // MARK: Kontrole
 
     @objc private func handleSingleTap() {
+        if pauseShown {
+            hidePauseScreen()
+            setControls(visible: true)
+            hideTimer?.invalidate()
+            schedulePauseScreen()
+            return
+        }
         if locked {
             showUnlock()
             return
@@ -921,6 +1095,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     private func scheduleHide() {
+        // svaka radnja na pauzi odgađa ekran s opisom epizode
+        if !player.isPlaying && startedOnce { schedulePauseScreen() }
         hideTimer?.invalidate()
         hideTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
             guard let self = self, self.player.isPlaying, !self.isScrubbing else { return }
@@ -950,6 +1126,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
         if locked { return }
+        hidePauseScreen()
         let left = g.location(in: view).x < view.bounds.width / 2
         seek(left ? -prefs.seekStep : prefs.seekStep)
     }
@@ -1109,6 +1286,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         let tr = g.translation(in: view)
         switch g.state {
         case .began:
+            hidePauseScreen()
             let v = g.velocity(in: view)
             if abs(v.x) > abs(v.y) {
                 panMode = 1
@@ -1604,6 +1782,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             case .buffering:
                 if !self.player.isPlaying { self.spinner.startAnimating() }
             case .playing:
+                self.hidePauseScreen()
                 // dok video ide, zaslon se ne gasi; na pauzi smije (štedi bateriju)
                 UIApplication.shared.isIdleTimerDisabled = true
                 self.spinner.stopAnimating()
@@ -1624,6 +1803,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 self.setControls(visible: true)
                 self.hideTimer?.invalidate()
                 self.updateNowPlaying()
+                self.schedulePauseScreen()
             case .error:
                 UIApplication.shared.isIdleTimerDisabled = false
                 self.spinner.stopAnimating()

@@ -52,6 +52,7 @@ export function WatchPageClient() {
       backHref={info?.backHref ?? "/"}
       next={info?.next}
       episodes={info?.episodes}
+      pause={info?.pause}
       auto={sp.get("auto") === "1"}
     />
   );
