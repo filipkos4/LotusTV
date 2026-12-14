@@ -355,6 +355,18 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     // MARK: Gradivni blokovi
 
+    /// boje i font kao u ostatku aplikacije (tinta, bjelokost, zlato; naslovi u serifu)
+    private enum Pal {
+        static let ink = UIColor(red: 12 / 255, green: 10 / 255, blue: 9 / 255, alpha: 1)
+        static let ivory = UIColor(red: 243 / 255, green: 236 / 255, blue: 224 / 255, alpha: 1)
+        static let gold = UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1)
+        static func serif(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+            let base = UIFont.systemFont(ofSize: size, weight: weight)
+            guard let d = base.fontDescriptor.withDesign(.serif) else { return base }
+            return UIFont(descriptor: d, size: size)
+        }
+    }
+
     private static let blur = UIBlurEffect(style: .systemUltraThinMaterialDark)
 
     private func symbol(_ name: String, _ size: CGFloat, weight: UIImage.SymbolWeight = .bold) -> UIImage? {
@@ -375,7 +387,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
         var c = UIButton.Configuration.plain()
         var bg = UIBackgroundConfiguration.clear()
-        if filled { bg.backgroundColor = .white } else { bg.visualEffect = Self.blur }
+        if filled { bg.backgroundColor = Pal.ivory } else { bg.visualEffect = Self.blur }
         bg.cornerRadius = radius
         c.background = bg
         return c
@@ -385,9 +397,27 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private func circle(_ button: UIButton, _ name: String, size: CGFloat, diameter: CGFloat) {
         var c = baseConfig(filled: false, radius: diameter / 2)
         c.image = symbol(name, size)
-        c.baseForegroundColor = .white
+        c.baseForegroundColor = Pal.ivory
         c.contentInsets = .zero
         button.configuration = c
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: diameter),
+            button.heightAnchor.constraint(equalToConstant: diameter)
+        ])
+    }
+
+    /// Gumb bez pozadine (sredina playera): samo ikona sa sjenom, kao u kinu
+    private func bare(_ button: UIButton, _ name: String, size: CGFloat, diameter: CGFloat) {
+        var c = UIButton.Configuration.plain()
+        c.image = symbol(name, size, weight: .semibold)
+        c.baseForegroundColor = Pal.ivory
+        c.contentInsets = .zero
+        button.configuration = c
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = 0.55
+        button.layer.shadowRadius = 10
+        button.layer.shadowOffset = .zero
         button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             button.widthAnchor.constraint(equalToConstant: diameter),
@@ -399,9 +429,11 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private func pill(_ button: UIButton, _ title: String, symbol name: String?, filled: Bool = false) {
         var c = baseConfig(filled: filled, radius: 19)
         c.title = title
-        c.baseForegroundColor = filled ? .black : .white
+        c.baseForegroundColor = filled ? Pal.ink : Pal.ivory
         if let name = name {
-            c.image = symbol(name, 13, weight: .semibold)
+            // ikona u zlatnoj boji na staklenim gumbima
+            c.image = filled ? symbol(name, 13, weight: .semibold)
+                : symbol(name, 13, weight: .semibold)?.withTintColor(Pal.gold, renderingMode: .alwaysOriginal)
             c.imagePadding = 7
         }
         c.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15)
@@ -438,8 +470,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
         overlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(overlay)
-        topGradient.colors = [UIColor.black.withAlphaComponent(0.8).cgColor, UIColor.clear.cgColor]
-        bottomGradient.colors = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.55).cgColor, UIColor.black.withAlphaComponent(0.92).cgColor]
+        topGradient.colors = [Pal.ink.withAlphaComponent(0.8).cgColor, Pal.ink.withAlphaComponent(0).cgColor]
+        bottomGradient.colors = [Pal.ink.withAlphaComponent(0).cgColor, Pal.ink.withAlphaComponent(0.55).cgColor, Pal.ink.withAlphaComponent(0.92).cgColor]
         bottomGradient.locations = [0, 0.45, 1]
         overlay.layer.addSublayer(topGradient)
         overlay.layer.addSublayer(bottomGradient)
@@ -459,9 +491,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
         // --- Sredina: natrag, play/pauza, naprijed
         let step = prefs.seekStep
-        circle(backButton, "gobackward.\(step)", size: 24, diameter: 64)
-        circle(playButton, "pause.fill", size: 34, diameter: 86)
-        circle(forwardButton, "goforward.\(step)", size: 24, diameter: 64)
+        bare(backButton, "gobackward.\(step)", size: 30, diameter: 64)
+        bare(playButton, "pause.fill", size: 46, diameter: 86)
+        bare(forwardButton, "goforward.\(step)", size: 30, diameter: 64)
         backButton.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
         playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
         forwardButton.addTarget(self, action: #selector(forwardTapped), for: .touchUpInside)
@@ -470,28 +502,28 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
         // --- Dolje (kao Apple TV): naslov, traka vremena, vrijeme, gumbi
         titleLabel.text = config.title
-        titleLabel.font = .systemFont(ofSize: 24, weight: .heavy)
-        titleLabel.textColor = .white
+        titleLabel.font = Pal.serif(26, .bold)
+        titleLabel.textColor = Pal.ivory
         titleLabel.adjustsFontSizeToFitWidth = true
         titleLabel.minimumScaleFactor = 0.7
         subtitleLabel.text = config.subtitle
-        subtitleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
-        subtitleLabel.textColor = UIColor.white.withAlphaComponent(0.72)
+        subtitleLabel.font = .systemFont(ofSize: 13, weight: .bold)
+        subtitleLabel.textColor = Pal.gold
         let titles = stack([subtitleLabel, titleLabel], axis: .vertical, spacing: 2)
         titles.alignment = .leading
 
-        slider.minimumTrackTintColor = .white
-        slider.maximumTrackTintColor = UIColor.white.withAlphaComponent(0.28)
-        slider.setMinimumTrackImage(trackImage(.white), for: .normal)
-        slider.setMaximumTrackImage(trackImage(UIColor.white.withAlphaComponent(0.28)), for: .normal)
+        slider.minimumTrackTintColor = Pal.ivory
+        slider.maximumTrackTintColor = UIColor.white.withAlphaComponent(0.25)
+        setTrack(thick: false)
         slider.setThumbImage(thumbImage(14), for: .normal)
         slider.setThumbImage(thumbImage(24), for: .highlighted)
+        slider.addTarget(self, action: #selector(sliderTouched), for: .touchDown)
         slider.addTarget(self, action: #selector(sliderChanged), for: .valueChanged)
         slider.addTarget(self, action: #selector(sliderReleased), for: [.touchUpInside, .touchUpOutside, .touchCancel])
 
         for l in [timeLabel, remainingLabel] {
             l.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-            l.textColor = UIColor.white.withAlphaComponent(0.85)
+            l.textColor = Pal.ivory.withAlphaComponent(0.85)
             l.text = "0:00"
         }
         remainingLabel.textAlignment = .right
@@ -500,8 +532,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         let timeRow = stack([timeLabel, timeSpacer, remainingLabel], spacing: 8)
 
         scrubBubble.font = .monospacedDigitSystemFont(ofSize: 15, weight: .bold)
-        scrubBubble.textColor = .black
-        scrubBubble.backgroundColor = .white
+        scrubBubble.textColor = Pal.ink
+        scrubBubble.backgroundColor = Pal.ivory
         scrubBubble.textAlignment = .center
         scrubBubble.layer.cornerRadius = 13
         scrubBubble.layer.masksToBounds = true
@@ -532,7 +564,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         delayMinusButton.addTarget(self, action: #selector(delayMinus), for: .touchUpInside)
         delayPlusButton.addTarget(self, action: #selector(delayPlus), for: .touchUpInside)
         delayLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        delayLabel.textColor = .white
+        delayLabel.textColor = Pal.ivory
         delayLabel.text = "Titl 0.0 s"
         let delay = stack([delayMinusButton, delayLabel, delayPlusButton], spacing: 6)
         delay.isHidden = true
@@ -555,12 +587,12 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         overlay.addSubview(bottom)
 
         // --- Pokazatelji
-        spinner.color = .white
+        spinner.color = Pal.ivory
         spinner.hidesWhenStopped = true
         spinner.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(spinner)
 
-        messageLabel.textColor = .white
+        messageLabel.textColor = Pal.ivory
         messageLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         messageLabel.numberOfLines = 0
         messageLabel.textAlignment = .center
@@ -569,9 +601,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         view.addSubview(messageLabel)
 
         seekHud.font = .systemFont(ofSize: 20, weight: .heavy)
-        seekHud.textColor = .white
+        seekHud.textColor = Pal.ivory
         seekHud.textAlignment = .center
-        seekHud.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        seekHud.backgroundColor = Pal.ink.withAlphaComponent(0.6)
         seekHud.layer.cornerRadius = 36
         seekHud.layer.masksToBounds = true
         seekHud.alpha = 0
@@ -685,22 +717,74 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     private var seekHudX: NSLayoutConstraint?
 
+    /// sljedeća epizoda iz popisa sezone (za sliku i naslov na ekranu odbrojavanja)
+    private var nextEpisode: VlcEpisode? {
+        guard let cur = config.currentEpisode, let i = config.episodes.firstIndex(where: { $0.id == cur }),
+              i + 1 < config.episodes.count else { return nil }
+        return config.episodes[i + 1]
+    }
+
+    private let countdownImage = UIImageView()
+    private let countdownRing = CAShapeLayer()
+    private let ringView = UIView()
+
     private func buildCountdown() {
-        countdownView.backgroundColor = UIColor.black.withAlphaComponent(0.78)
+        countdownView.backgroundColor = Pal.ink
         countdownView.isHidden = true
+        countdownView.clipsToBounds = true
         countdownView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(countdownView)
 
+        // slika sljedeće epizode, zatamnjena
+        countdownImage.contentMode = .scaleAspectFill
+        countdownImage.alpha = 0
+        countdownImage.translatesAutoresizingMaskIntoConstraints = false
+        countdownView.addSubview(countdownImage)
+        let shade = PlayerGradientView()
+        shade.gradient.colors = [Pal.ink.withAlphaComponent(0.55).cgColor, Pal.ink.withAlphaComponent(0.7).cgColor, Pal.ink.withAlphaComponent(0.96).cgColor]
+        shade.gradient.locations = [0, 0.5, 1]
+        shade.translatesAutoresizingMaskIntoConstraints = false
+        countdownView.addSubview(shade)
+
+        let next = nextEpisode
         let small = UILabel()
-        small.text = "SLJEDEĆA EPIZODA"
-        small.font = .systemFont(ofSize: 13, weight: .bold)
-        small.textColor = UIColor.white.withAlphaComponent(0.6)
+        small.attributedText = NSAttributedString(string: "SLJEDEĆA EPIZODA", attributes: [
+            .kern: 2.4, .font: UIFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: Pal.gold
+        ])
         let big = UILabel()
-        big.text = config.nextLabel
-        big.font = .systemFont(ofSize: 30, weight: .black)
-        big.textColor = .white
-        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 44, weight: .black)
-        countdownLabel.textColor = .white
+        big.text = next?.title ?? config.nextLabel
+        big.font = Pal.serif(32, .bold)
+        big.textColor = Pal.ivory
+        big.textAlignment = .center
+        big.numberOfLines = 2
+        let sub = UILabel()
+        sub.text = next != nil ? config.nextLabel : nil
+        sub.font = .systemFont(ofSize: 14, weight: .semibold)
+        sub.textColor = Pal.ivory.withAlphaComponent(0.65)
+        sub.isHidden = sub.text == nil || sub.text == big.text
+
+        // krug koji se prazni do početka sljedeće epizode
+        let d: CGFloat = 76
+        ringView.translatesAutoresizingMaskIntoConstraints = false
+        let path = UIBezierPath(arcCenter: CGPoint(x: d / 2, y: d / 2), radius: d / 2 - 3, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true).cgPath
+        let track = CAShapeLayer()
+        track.path = path
+        track.fillColor = UIColor.clear.cgColor
+        track.strokeColor = UIColor.white.withAlphaComponent(0.15).cgColor
+        track.lineWidth = 4
+        countdownRing.path = path
+        countdownRing.fillColor = UIColor.clear.cgColor
+        countdownRing.strokeColor = Pal.gold.cgColor
+        countdownRing.lineWidth = 4
+        countdownRing.lineCap = .round
+        ringView.layer.addSublayer(track)
+        ringView.layer.addSublayer(countdownRing)
+        countdownLabel.font = Pal.serif(30, .bold)
+        countdownLabel.textColor = Pal.ivory
+        countdownLabel.textAlignment = .center
+        countdownLabel.translatesAutoresizingMaskIntoConstraints = false
+        ringView.addSubview(countdownLabel)
+
         let play = UIButton(type: .system)
         pill(play, "Pusti sada", symbol: "play.fill", filled: true)
         play.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
@@ -708,29 +792,66 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         pill(cancel, "Odustani", symbol: nil)
         cancel.addTarget(self, action: #selector(cancelCountdown), for: .touchUpInside)
         let row = stack([play, cancel], spacing: 12)
-        let col = stack([small, big, countdownLabel, row], axis: .vertical, spacing: 10)
-        col.setCustomSpacing(22, after: countdownLabel)
+        let col = stack([small, big, sub, ringView, row], axis: .vertical, spacing: 8)
+        col.setCustomSpacing(20, after: sub)
+        col.setCustomSpacing(20, after: ringView)
         countdownView.addSubview(col)
         NSLayoutConstraint.activate([
+            countdownImage.topAnchor.constraint(equalTo: countdownView.topAnchor),
+            countdownImage.bottomAnchor.constraint(equalTo: countdownView.bottomAnchor),
+            countdownImage.leadingAnchor.constraint(equalTo: countdownView.leadingAnchor),
+            countdownImage.trailingAnchor.constraint(equalTo: countdownView.trailingAnchor),
+            shade.topAnchor.constraint(equalTo: countdownView.topAnchor),
+            shade.bottomAnchor.constraint(equalTo: countdownView.bottomAnchor),
+            shade.leadingAnchor.constraint(equalTo: countdownView.leadingAnchor),
+            shade.trailingAnchor.constraint(equalTo: countdownView.trailingAnchor),
+            ringView.widthAnchor.constraint(equalToConstant: d),
+            ringView.heightAnchor.constraint(equalToConstant: d),
+            countdownLabel.centerXAnchor.constraint(equalTo: ringView.centerXAnchor),
+            countdownLabel.centerYAnchor.constraint(equalTo: ringView.centerYAnchor),
+            big.widthAnchor.constraint(lessThanOrEqualTo: countdownView.widthAnchor, multiplier: 0.8),
             col.centerXAnchor.constraint(equalTo: countdownView.centerXAnchor),
             col.centerYAnchor.constraint(equalTo: countdownView.centerYAnchor)
         ])
     }
 
-    /// deblja, zaobljena traka vremena
-    private func trackImage(_ color: UIColor) -> UIImage {
-        let size = CGSize(width: 9, height: 5)
+    /// slika sljedeće epizode učitava se tek kad epizoda završi
+    private func loadCountdownImage() {
+        guard countdownImage.image == nil, let url = nextEpisode?.still ?? config.artwork else { return }
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let data = data, let img = UIImage(data: data) else { return }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.countdownImage.image = img
+                UIView.animate(withDuration: 0.5) { self.countdownImage.alpha = 1 }
+            }
+        }.resume()
+    }
+
+    /// zaobljena traka vremena; dok je povlačiš postaje deblja (lakše se vidi gdje si)
+    private func trackImage(_ color: UIColor, height: CGFloat) -> UIImage {
+        let size = CGSize(width: height * 2 + 1, height: height)
         let img = UIGraphicsImageRenderer(size: size).image { _ in
             color.setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 2.5).fill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: height / 2).fill()
         }
-        return img.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 4, bottom: 0, right: 4))
+        return img.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: height, bottom: 0, right: height))
+    }
+
+    private func setTrack(thick: Bool) {
+        let h: CGFloat = thick ? 9 : 5
+        slider.setMinimumTrackImage(trackImage(Pal.ivory, height: h), for: .normal)
+        slider.setMaximumTrackImage(trackImage(UIColor.white.withAlphaComponent(0.25), height: h), for: .normal)
+    }
+
+    @objc private func sliderTouched() {
+        UIView.transition(with: slider, duration: 0.15, options: .transitionCrossDissolve) { self.setTrack(thick: true) }
     }
 
     private func thumbImage(_ d: CGFloat) -> UIImage {
         let size = CGSize(width: d, height: d)
         return UIGraphicsImageRenderer(size: size).image { ctx in
-            UIColor.white.setFill()
+            Pal.ivory.setFill()
             ctx.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
         }
     }
@@ -880,6 +1001,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     @objc private func sliderReleased() {
         player.position = slider.value
         isScrubbing = false
+        UIView.transition(with: slider, duration: 0.2, options: .transitionCrossDissolve) { self.setTrack(thick: false) }
         UIView.animate(withDuration: 0.2) { self.scrubBubble.alpha = 0 }
         scheduleHide()
     }
@@ -1252,10 +1374,17 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
         setControls(visible: false)
         countdownView.isHidden = false
+        loadCountdownImage()
         if prefs.autoplayNext {
             countdownLeft = prefs.nextCountdown
             countdownLabel.text = "\(countdownLeft)"
-            countdownLabel.isHidden = false
+            ringView.isHidden = false
+            let a = CABasicAnimation(keyPath: "strokeEnd")
+            a.fromValue = 1
+            a.toValue = 0
+            a.duration = CFTimeInterval(countdownLeft)
+            countdownRing.strokeEnd = 0
+            countdownRing.add(a, forKey: "count")
             countdownTimer?.invalidate()
             countdownTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
                 guard let self = self else { t.invalidate(); return }
@@ -1267,12 +1396,13 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 }
             }
         } else {
-            countdownLabel.isHidden = true
+            ringView.isHidden = true
         }
     }
 
     @objc private func cancelCountdown() {
         countdownTimer?.invalidate()
+        countdownRing.removeAllAnimations()
         countdownView.isHidden = true
         messageLabel.text = "Epizoda je završila."
         messageLabel.isHidden = false
@@ -1413,7 +1543,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     func mediaPlayerStateChanged(_ aNotification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            self.playButton.configuration?.image = self.symbol(self.player.isPlaying ? "pause.fill" : "play.fill", 34)
+            self.playButton.configuration?.image = self.symbol(self.player.isPlaying ? "pause.fill" : "play.fill", 46, weight: .semibold)
             switch self.player.state {
             case .opening:
                 self.spinner.startAnimating()
@@ -1549,7 +1679,7 @@ final class EpisodeListController: UITableViewController {
         c.text = e.title
         c.textProperties.font = .systemFont(ofSize: 16, weight: .semibold)
         c.textProperties.numberOfLines = 2
-        c.textProperties.color = isCurrent ? .systemPink : .label
+        c.textProperties.color = isCurrent ? UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1) : .label
         c.secondaryText = isCurrent ? "\(e.label) · sada gledaš" : e.watched ? "\(e.label) · pogledano" : e.label
         c.secondaryTextProperties.color = .secondaryLabel
         c.textToSecondaryTextVerticalPadding = 3
@@ -1560,7 +1690,7 @@ final class EpisodeListController: UITableViewController {
         c.imageToTextPadding = 14
         cell.contentConfiguration = c
         cell.accessoryType = e.watched && !isCurrent ? .checkmark : .none
-        cell.tintColor = .systemPink
+        cell.tintColor = UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1)
         load(indexPath.row)
         return cell
     }
@@ -1592,4 +1722,15 @@ final class EpisodeListController: UITableViewController {
             }
         }.resume()
     }
+}
+
+/// pogled čiji je sloj gradijent (prati veličinu pogleda bez ručnog postavljanja okvira)
+final class PlayerGradientView: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+    var gradient: CAGradientLayer { layer as! CAGradientLayer }
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) nije podržan") }
 }
