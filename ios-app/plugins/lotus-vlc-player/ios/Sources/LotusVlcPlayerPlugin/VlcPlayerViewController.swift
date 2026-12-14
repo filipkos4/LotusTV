@@ -106,6 +106,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private let gestureView = UIView()
     private let overlay = PassthroughView()
     private let topGradient = CAGradientLayer()
+    /// lagano zatamnjenje cijele slike dok se vide kontrole (svijetle scene)
+    private let dimLayer = CALayer()
     private let bottomGradient = CAGradientLayer()
     private let closeButton = UIButton(type: .system)
     private let titleLabel = UILabel()
@@ -340,8 +342,12 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let w = view.bounds.width, h = view.bounds.height
-        topGradient.frame = CGRect(x: 0, y: 0, width: w, height: 120)
-        bottomGradient.frame = CGRect(x: 0, y: h - 300, width: w, height: 300)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dimLayer.frame = CGRect(x: 0, y: 0, width: w, height: h)
+        topGradient.frame = CGRect(x: 0, y: 0, width: w, height: 140)
+        bottomGradient.frame = CGRect(x: 0, y: h - min(360, h * 0.72), width: w, height: min(360, h * 0.72))
+        CATransaction.commit()
         applyFit(animated: false)
     }
 
@@ -415,8 +421,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         c.contentInsets = .zero
         button.configuration = c
         button.layer.shadowColor = UIColor.black.cgColor
-        button.layer.shadowOpacity = 0.55
-        button.layer.shadowRadius = 10
+        button.layer.shadowOpacity = 0.75
+        button.layer.shadowRadius = 14
         button.layer.shadowOffset = .zero
         button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -471,8 +477,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         overlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(overlay)
         topGradient.colors = [Pal.ink.withAlphaComponent(0.8).cgColor, Pal.ink.withAlphaComponent(0).cgColor]
-        bottomGradient.colors = [Pal.ink.withAlphaComponent(0).cgColor, Pal.ink.withAlphaComponent(0.55).cgColor, Pal.ink.withAlphaComponent(0.92).cgColor]
-        bottomGradient.locations = [0, 0.45, 1]
+        bottomGradient.colors = [Pal.ink.withAlphaComponent(0).cgColor, Pal.ink.withAlphaComponent(0.6).cgColor, Pal.ink.withAlphaComponent(0.95).cgColor]
+        bottomGradient.locations = [0, 0.4, 1]
+        dimLayer.backgroundColor = Pal.ink.withAlphaComponent(0.28).cgColor
+        overlay.layer.addSublayer(dimLayer)
         overlay.layer.addSublayer(topGradient)
         overlay.layer.addSublayer(bottomGradient)
 
@@ -509,6 +517,13 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         subtitleLabel.text = config.subtitle
         subtitleLabel.font = .systemFont(ofSize: 13, weight: .bold)
         subtitleLabel.textColor = Pal.gold
+        // sjena: tekst se čita i na svijetloj sceni
+        for v in [titleLabel, subtitleLabel, timeLabel, remainingLabel, slider] as [UIView] {
+            v.layer.shadowColor = UIColor.black.cgColor
+            v.layer.shadowOpacity = 0.6
+            v.layer.shadowRadius = 6
+            v.layer.shadowOffset = .zero
+        }
         let titles = stack([subtitleLabel, titleLabel], axis: .vertical, spacing: 2)
         titles.alignment = .leading
 
@@ -541,7 +556,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         overlay.addSubview(scrubBubble)
 
         // gumbi: Epizode, Titlovi, Zvuk, brzina, pomak titla | prikaz, više
-        pill(episodesButton, "Epizode", symbol: "rectangle.stack.fill")
+        pill(episodesButton, "Epizode", symbol: "list.bullet")
         episodesButton.addTarget(self, action: #selector(episodesTapped), for: .touchUpInside)
         episodesButton.isHidden = config.episodes.count < 2
         pill(subsButton, "Titlovi", symbol: "captions.bubble.fill")
@@ -841,7 +856,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     private func setTrack(thick: Bool) {
         let h: CGFloat = thick ? 9 : 5
         slider.setMinimumTrackImage(trackImage(Pal.ivory, height: h), for: .normal)
-        slider.setMaximumTrackImage(trackImage(UIColor.white.withAlphaComponent(0.25), height: h), for: .normal)
+        slider.setMaximumTrackImage(trackImage(UIColor.white.withAlphaComponent(0.38), height: h), for: .normal)
     }
 
     @objc private func sliderTouched() {
