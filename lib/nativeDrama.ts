@@ -1,7 +1,6 @@
 "use client";
 
-import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { img, TV_GENRES, type TvFull, type TvListItem, type CastMember } from "./tmdb";
 import { continueWatching, isWatched, markWatched, onProgressChange, readProgress, removeProgress, saveProgress } from "./progress";
 import { onTrackChange, removeFromLibrary, resolveTrack, saveTrack, setStatus, setTrackEps, STATUSES, statusInfo, type Status } from "./tracking";
@@ -10,19 +9,10 @@ import { prefetchStreams } from "./addons/api";
 import { watchHref } from "./mappers";
 import { getSettings } from "./settings";
 import type { EpisodeCardData } from "@/components/EpisodeGrid";
+import { useNativeScreen } from "./nativeScreen";
 
 // Stranica serije kao pravi iOS (SwiftUI) ekran. JS učitava podatke (TMDB, povijest,
 // praćenje) i radi sve promjene; nativni ekran prikazuje stanje i javlja radnje.
-
-interface DramaPlugin {
-  show(o: { state: string }): Promise<void>;
-  update(o: { state: string }): Promise<void>;
-  hide(): Promise<void>;
-  addListener(event: "action", cb: (d: { name: string; value?: string }) => void): Promise<PluginListenerHandle>;
-}
-
-const Native = registerPlugin<DramaPlugin>("LotusDrama");
-const hasNativeDrama = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusDrama");
 
 const STATUS: Record<string, string> = { "Returning Series": "U emitiranju", Ended: "Završena", Canceled: "Otkazana", "In Production": "U produkciji" };
 
@@ -64,7 +54,7 @@ function resumeFor(metaId: string, first?: EpisodeCardData) {
   return null;
 }
 
-function buildState(d: DramaInput, inset: { left: number; bottom: number }) {
+function buildState(d: DramaInput) {
   const { tv, metaId } = d;
   const year = tv.first_air_date?.slice(0, 4);
   const r = resolveTrack({
@@ -135,7 +125,6 @@ function buildState(d: DramaInput, inset: { left: number; bottom: number }) {
       ["Epizoda", tv.number_of_episodes ? String(tv.number_of_episodes) : ""],
       ["Status", tv.status ? STATUS[tv.status] ?? tv.status : ""],
     ].filter(([, v]) => v).map(([k, v]) => ({ k, v })),
-    inset,
   };
 }
 
@@ -182,12 +171,16 @@ function handle(name: string, value: string | undefined, d: DramaInput, nav: Dra
  * aktivan (tada web stranica ne treba ništa crtati).
  */
 export function useNativeDrama(input: DramaInput | null, nav: DramaNav): boolean {
-  const [native, setNative] = useState(false);
-  useEffect(() => setNative(hasNativeDrama()), []);
   const ref = useRef({ input, nav });
   ref.current = { input, nav };
   const [version, setVersion] = useState(0);
-  const shown = useRef(false);
+  // version: ponovno izračunaj kad se promijeni napredak ili praćenje
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const state = useMemo(() => (input ? buildState(input) : null), [input, version]);
+  const [native] = useNativeScreen("LotusDrama", state, ({ name, value }) => {
+    const cur = ref.current;
+    if (cur.input) handle(name, value, cur.input, cur.nav);
+  });
 
   // promjene povijesti, praćenja i Simkla osvježe prikaz
   useEffect(() => {
@@ -195,36 +188,22 @@ export function useNativeDrama(input: DramaInput | null, nav: DramaNav): boolean
     const bump = () => setVersion((v) => v + 1);
     const offs = [onProgressChange(bump), onTrackChange(bump), onSimklChange(bump)];
     window.addEventListener("lotus:mylist", bump);
-    window.addEventListener("resize", bump);
-    const h = Native.addListener("action", ({ name, value }) => {
-      const cur = ref.current;
-      if (cur.input) handle(name, value, cur.input, cur.nav);
-    });
-    return () => {
-      offs.forEach((f) => f());
-      window.removeEventListener("lotus:mylist", bump);
-      window.removeEventListener("resize", bump);
-      h.then((x) => x.remove()).catch(() => {});
-      if (shown.current) { shown.current = false; Native.hide().catch(() => {}); }
-    };
+    return () => { offs.forEach((f) => f()); window.removeEventListener("lotus:mylist", bump); };
   }, [native]);
 
+  // "Pusti" kreće odmah: izvori se traže dok gledaš stranicu
+  const metaId = input?.metaId;
+  const firstEp = input?.episodes[0];
   useEffect(() => {
-    if (!native || !input) return;
-    const aside = document.querySelector("aside");
-    const left = aside && getComputedStyle(aside).display !== "none" ? Math.round(aside.getBoundingClientRect().width) : 0;
-    const state = JSON.stringify(buildState(input, { left, bottom: left ? 0 : 72 }));
-    if (!shown.current) {
-      shown.current = true;
-      Native.show({ state }).catch(() => {});
-      // "Pusti" kreće odmah: izvori se traže dok gledaš stranicu
-      const href = resumeFor(input.metaId, input.episodes[0])?.href;
-      const v = href ? new URLSearchParams(href.split("?")[1]).get("v") : null;
-      if (v) setTimeout(() => prefetchStreams("series", v), 600);
-    } else {
-      Native.update({ state }).catch(() => {});
-    }
-  }, [native, input, version]);
+    if (!native || !metaId) return;
+    const href = resumeFor(metaId, firstEp)?.href;
+    const v = href ? new URLSearchParams(href.split("?")[1]).get("v") : null;
+    if (!v) return;
+    const t = setTimeout(() => prefetchStreams("series", v), 600);
+    return () => clearTimeout(t);
+    // jednom po seriji (i kad stignu epizode), ne pri svakoj promjeni stanja
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [native, metaId, firstEp?.href]);
 
   return native;
 }

@@ -3,44 +3,14 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { PersonCard, PosterCard, PosterGrid, type PersonItem, type PosterItem } from "@/components/cards";
+import { PersonCard, PosterCard, PosterGrid } from "@/components/cards";
 import { FadeImg } from "@/components/FadeImg";
 import { Rail } from "@/components/Rail";
-import { search } from "@/lib/addons/catalog";
-import { discoverCDramas, hasTmdb, img, searchPeople, searchTv, TV_GENRES, type TvListItem } from "@/lib/tmdb";
-import { dramaHref, metaToPoster, personHref, tvToPoster } from "@/lib/mappers";
+import { hasTmdb, img, TV_GENRES, type TvListItem } from "@/lib/tmdb";
+import { dramaHref, personHref, tvToPoster } from "@/lib/mappers";
+import { addRecent, CATALOGS, clearRecent, discoverPage, GENRES, genreArt, getRecent, isEmptyResult, loadSuggest, runSearch, TILES, YEARS, type SearchResult, type Suggest } from "@/lib/searchData";
+import { useNativeSearch } from "@/lib/nativeSearch";
 import { selection, tap } from "@/lib/haptics";
-
-type Result = { top?: TvListItem; dramas: PosterItem[]; people: PersonItem[]; addons: { title: string; items: PosterItem[] }[] };
-
-async function runSearch(q: string): Promise<Result> {
-  const tmdb = hasTmdb();
-  const [tv, people, addons] = await Promise.all([
-    tmdb ? searchTv(q).catch(() => []) : [],
-    tmdb ? searchPeople(q).catch(() => []) : [],
-    // bez TMDB-a pretražujemo kroz addone (Cinemeta…)
-    tmdb ? Promise.resolve([]) : search(q).catch(() => []),
-  ]);
-  const top = tv.find((t) => t.backdrop_path || t.poster_path);
-  return {
-    top,
-    dramas: tv.filter((t) => t !== top).map((t) => tvToPoster(t)),
-    people: people.slice(0, 20).map((p) => ({ href: personHref(p.id), name: p.name, photo: img(p.profile_path, "w185") })),
-    addons: addons.map((g) => ({ title: g.title, items: g.items.map(metaToPoster) })),
-  };
-}
-
-// ---------- nedavne pretrage ----------
-const RECENT = "lotus:recentSearch";
-const getRecent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT) ?? "[]"); } catch { return []; } };
-function addRecent(q: string) {
-  const v = q.trim();
-  if (v.length < 2) return;
-  localStorage.setItem(RECENT, JSON.stringify([v, ...getRecent().filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 8)));
-}
-
-// ---------- prijedlozi dok tipkaš ----------
-type Suggest = { tv: TvListItem[]; people: { id: number; name: string; profile_path?: string | null }[] };
 
 function useSuggestions(text: string) {
   const [s, setS] = useState<Suggest | null>(null);
@@ -48,11 +18,7 @@ function useSuggestions(text: string) {
     const q = text.trim();
     if (!q || !hasTmdb()) return setS(null);
     let alive = true;
-    const t = setTimeout(() => {
-      Promise.all([searchTv(q).catch(() => []), q.length >= 3 ? searchPeople(q).catch(() => []) : []]).then(([tv, people]) => {
-        if (alive) setS({ tv: tv.slice(0, 6), people: people.slice(0, 3) });
-      });
-    }, 180);
+    const t = setTimeout(() => loadSuggest(q).then((r) => alive && setS(r)), 180);
     return () => { alive = false; clearTimeout(t); };
   }, [text]);
   return s;
@@ -65,13 +31,21 @@ function Highlight({ text, q }: { text: string; q: string }) {
 }
 
 export function SearchClient() {
+  const native = useNativeSearch();
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  // iOS aplikacija: pretragu crta nativni ekran (web dio se tada ni ne pokreće)
+  return !ready || native ? <div className="min-h-svh" /> : <WebSearch />;
+}
+
+function WebSearch() {
   const router = useRouter();
   const params = useSearchParams();
   const q = params.get("q") ?? "";
   const g = params.get("g") ?? "";
   const [input, setInput] = useState(q);
   const [focus, setFocus] = useState(false);
-  const [res, setRes] = useState<Result | null>(null);
+  const [res, setRes] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -107,7 +81,7 @@ export function SearchClient() {
   };
   const open = (href: string) => { addRecent(input); tap(); router.push(href); };
 
-  const empty = res && !res.top && !res.dramas.length && !res.people.length && !res.addons.length;
+  const empty = res && isEmptyResult(res);
   const showSugg = focus && input.trim() && input.trim() !== q;
 
   return (
@@ -192,7 +166,7 @@ export function SearchClient() {
           <div className="mt-2">
             <div className="flex items-baseline justify-between">
               <h2 className="text-[20px] font-black tracking-tight">Nedavno</h2>
-              <button onClick={() => { tap(); localStorage.removeItem(RECENT); setRecent([]); }} className="text-[15px] font-medium text-accent-soft active:opacity-60">Obriši</button>
+              <button onClick={() => { tap(); clearRecent(); setRecent([]); }} className="text-[15px] font-medium text-accent-soft active:opacity-60">Obriši</button>
             </div>
             <div className="mt-1 divide-y divide-white/[.07]">
               {recent.slice(0, 4).map((r) => (
@@ -270,33 +244,12 @@ function TopResult({ t }: { t: TvListItem }) {
   );
 }
 
-/** Žanrovi: pločice sa slikom najpopularnije drame tog žanra */
-const TILES: { id: number; label: string; color: string }[] = [
-  { id: 10765, label: "Fantastika", color: "124 58 237" },
-  { id: 10759, label: "Akcija i wuxia", color: "220 38 38" },
-  { id: 18, label: "Drama", color: "219 39 119" },
-  { id: 35, label: "Komedija", color: "217 119 6" },
-  { id: 9648, label: "Misterij", color: "8 145 178" },
-  { id: 80, label: "Krimi", color: "71 85 105" },
-  { id: 10768, label: "Povijest i politika", color: "180 83 9" },
-  { id: 10766, label: "Sapunica", color: "225 29 72" },
-];
-
 function useGenreArt() {
   const [art, setArt] = useState<Record<number, string>>({});
   useEffect(() => {
     if (!hasTmdb()) return;
     let alive = true;
-    Promise.all(TILES.map((t) => discoverCDramas({ with_genres: t.id, "vote_count.gte": 10 }).catch(() => [] as TvListItem[]))).then((lists) => {
-      if (!alive) return;
-      const used = new Set<number>();
-      const out: Record<number, string> = {};
-      lists.forEach((list, i) => {
-        const pick = list.find((x) => x.backdrop_path && !used.has(x.id));
-        if (pick) { used.add(pick.id); out[TILES[i].id] = img(pick.backdrop_path, "w780")!; }
-      });
-      setArt(out);
-    });
+    void genreArt().then((a) => alive && setArt(a));
     return () => { alive = false; };
   }, []);
   return art;
@@ -335,16 +288,6 @@ function GenreTiles({ active, onPick }: { active: string; onPick: () => void }) 
   );
 }
 
-// ---------- Otkrij: katalog + žanr + godina ----------
-const CATALOGS: { id: string; label: string; params: () => Record<string, string | number> }[] = [
-  { id: "pop", label: "Popularno", params: () => ({}) },
-  { id: "new", label: "Najnovije", params: () => ({ sort_by: "first_air_date.desc", "first_air_date.lte": new Date().toISOString().slice(0, 10), "vote_count.gte": 2 }) },
-  { id: "top", label: "Najbolje ocijenjeno", params: () => ({ sort_by: "vote_average.desc", "vote_count.gte": 50 }) },
-  { id: "votes", label: "Najviše glasova", params: () => ({ sort_by: "vote_count.desc" }) },
-];
-const GENRES = [10765, 10759, 18, 35, 9648, 80, 10768, 10766, 10751];
-const YEARS = Array.from({ length: 12 }, (_, i) => new Date().getFullYear() - i);
-
 /** Mali padajući izbornik u obliku pilule */
 function Pill({ value, label, onChange, children }: { value: string; label: string; onChange: (v: string) => void; children: React.ReactNode }) {
   return (
@@ -370,20 +313,12 @@ const Discover = forwardRef<HTMLElement, { initialGenre?: string }>(function Dis
   useEffect(() => {
     if (!hasTmdb()) return;
     let alive = true;
-    const c = CATALOGS.find((x) => x.id === cat)!;
-    const params = { ...c.params(), page, ...(genre ? { with_genres: genre } : {}), ...(year ? { first_air_date_year: year } : {}) };
-    discoverCDramas(params)
-      .then((r) => {
-        if (!alive) return;
-        setMore(r.length >= 20);
-        setItems((prev) => {
-          const base = page === 1 ? [] : prev ?? [];
-          const seen = new Set(base.map((x) => x.id));
-          return [...base, ...r.filter((x) => !seen.has(x.id))];
-        });
-      })
+    discoverPage(cat, genre, year, page, page === 1 ? [] : items ?? [])
+      .then((r) => { if (alive) { setMore(r.more); setItems(r.items); } })
       .catch(() => alive && setItems((p) => p ?? []));
     return () => { alive = false; };
+    // items: samo kao polazište za sljedeću stranicu
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cat, genre, year, page]);
 
   const reset = (f: () => void) => { f(); setPage(1); setItems(null); };

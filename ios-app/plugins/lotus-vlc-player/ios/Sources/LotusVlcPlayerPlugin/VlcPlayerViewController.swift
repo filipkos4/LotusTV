@@ -4,94 +4,6 @@ import AVKit
 import MediaPlayer
 import VLCKitSPM
 
-struct VlcEpisode {
-    let id: String
-    let label: String
-    let title: String
-    let still: URL?
-    let watched: Bool
-}
-
-struct VlcCastMember {
-    let name: String
-    let role: String
-    let photo: URL?
-}
-
-struct VlcSubtitle {
-    let url: URL
-    let lang: String
-    let label: String
-}
-
-/// Postavke iz aplikacije (Profil → Reprodukcija / Titlovi / Zvuk)
-struct VlcPrefs {
-    var seekStep = 10
-    var speed: Float = 1
-    var autoplayNext = true
-    var nextCountdown = 10
-    var fill = false
-    var networkCache = 3000
-    var audioLang = ""
-    var subLang = ""
-    var subSize = 100
-    var subColor = 0xFFFFFF
-    var subBg = 0
-    var subBold = false
-    var subOutline = true
-    var introAutoSkip = true
-    var introDefault = 90
-    var outroAutoNext = true
-}
-
-/// Zapamćeno za ovu seriju (iz aplikacije)
-struct VlcSeries {
-    var introStart: Double?
-    var introEnd: Double?
-    var subDelayMs = 0
-    var audioName: String?
-    /// koliko sekundi prije kraja počinje odjavna špica
-    var outroFromEnd: Double?
-}
-
-struct VlcPlayerConfig {
-    let url: URL
-    let title: String
-    let subtitle: String
-    let startTime: Double
-    let subtitles: [VlcSubtitle]
-    let selectedSubtitle: Int?
-    let nextLabel: String?
-    let prefs: VlcPrefs
-    let series: VlcSeries
-    /// slika za zaključani ekran (plakat / kadar epizode)
-    var artwork: URL?
-    /// izvor je MP4/HLS: može se prebaciti u sistemski player (slika u slici, AirPlay)
-    var systemCompatible = false
-    /// epizode sezone (popis unutar playera)
-    var episodes: [VlcEpisode] = []
-    var currentEpisode: String?
-    /// ekran na pauzi
-    var pauseOverview: String?
-    var pauseMeta = ""
-    var pauseCast: [VlcCastMember] = []
-}
-
-/// Pogled koji propušta dodire kroz prazna mjesta (da dodir na video uvijek stigne do gesta)
-final class PassthroughView: UIView {
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let v = super.hitTest(point, with: event)
-        return v === self ? nil : v
-    }
-}
-
-final class PassthroughStack: UIStackView {
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let v = super.hitTest(point, with: event)
-        return v === self ? nil : v
-    }
-}
-
 /// Nativni player na VLCKitu: MKV, HEVC, DTS/AC3, ugrađeni titlovi i više zvučnih zapisa.
 final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
@@ -107,83 +19,83 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     /// odabrana druga epizoda iz popisa
     var onEpisode: ((String) -> Void)?
 
-    private let config: VlcPlayerConfig
-    private var prefs: VlcPrefs
-    private let player: VLCMediaPlayer
+    let config: VlcPlayerConfig
+    var prefs: VlcPrefs
+    let player: VLCMediaPlayer
 
     // MARK: Pogledi
-    private let videoView = UIView()
-    private let gestureView = UIView()
-    private let overlay = PassthroughView()
-    private let topGradient = CAGradientLayer()
+    let videoView = UIView()
+    let gestureView = UIView()
+    let overlay = PassthroughView()
+    let topGradient = CAGradientLayer()
     /// lagano zatamnjenje cijele slike dok se vide kontrole (svijetle scene)
-    private let dimLayer = CALayer()
-    private let bottomGradient = CAGradientLayer()
-    private let closeButton = UIButton(type: .system)
-    private let titleLabel = UILabel()
-    private let subtitleLabel = UILabel()
-    private let lockButton = UIButton(type: .system)
-    private let pipButton = UIButton(type: .system)
-    private let episodesButton = UIButton(type: .system)
-    private let restartButton = UIButton(type: .system)
-    private let creditsButton = UIButton(type: .system)
-    private let scrubBubble = UILabel()
-    private var delayStack: UIStackView?
-    private var delayShown = false
-    private var outroTimer: Timer?
-    private var outroLeft = 0
-    private var outroCancelled = false
-    private var panMode = 0 // 1 premotavanje, 2 svjetlina, 3 glasnoća
-    private var panStart: Double = 0
-    private var panTarget: Double?
-    private var remoteTargets: [(MPRemoteCommand, Any)] = []
-    private var artworkItem: MPMediaItemArtwork?
-    private var lifecycleObservers: [NSObjectProtocol] = []
-    private var savedVideoTrack: Int32?
-    private let fitButton = UIButton(type: .system)
-    private let speedButton = UIButton(type: .system)
-    private let playButton = UIButton(type: .system)
-    private let backButton = UIButton(type: .system)
-    private let forwardButton = UIButton(type: .system)
-    private let slider = UISlider()
-    private let timeLabel = UILabel()
-    private let remainingLabel = UILabel()
-    private let subsButton = UIButton(type: .system)
-    private let audioButton = UIButton(type: .system)
-    private let delayMinusButton = UIButton(type: .system)
-    private let delayPlusButton = UIButton(type: .system)
-    private let delayLabel = UILabel()
-    private let nextButton = UIButton(type: .system)
-    private let spinner = UIActivityIndicatorView(style: .large)
-    private let messageLabel = UILabel()
-    private let seekHud = UILabel()
-    private let unlockButton = UIButton(type: .system)
-    private let countdownView = UIView()
-    private let countdownLabel = UILabel()
-    private let skipIntroButton = UIButton(type: .system)
-    private let moreButton = UIButton(type: .system)
-    private let haptic = UIImpactFeedbackGenerator(style: .light)
+    let dimLayer = CALayer()
+    let bottomGradient = CAGradientLayer()
+    let closeButton = UIButton(type: .system)
+    let titleLabel = UILabel()
+    let subtitleLabel = UILabel()
+    let lockButton = UIButton(type: .system)
+    let pipButton = UIButton(type: .system)
+    let episodesButton = UIButton(type: .system)
+    let restartButton = UIButton(type: .system)
+    let creditsButton = UIButton(type: .system)
+    let scrubBubble = UILabel()
+    var delayStack: UIStackView?
+    var delayShown = false
+    var outroTimer: Timer?
+    var outroLeft = 0
+    var outroCancelled = false
+    var panMode = 0 // 1 premotavanje, 2 svjetlina, 3 glasnoća
+    var panStart: Double = 0
+    var panTarget: Double?
+    var remoteTargets: [(MPRemoteCommand, Any)] = []
+    var artworkItem: MPMediaItemArtwork?
+    var lifecycleObservers: [NSObjectProtocol] = []
+    var savedVideoTrack: Int32?
+    let fitButton = UIButton(type: .system)
+    let speedButton = UIButton(type: .system)
+    let playButton = UIButton(type: .system)
+    let backButton = UIButton(type: .system)
+    let forwardButton = UIButton(type: .system)
+    let slider = UISlider()
+    let timeLabel = UILabel()
+    let remainingLabel = UILabel()
+    let subsButton = UIButton(type: .system)
+    let audioButton = UIButton(type: .system)
+    let delayMinusButton = UIButton(type: .system)
+    let delayPlusButton = UIButton(type: .system)
+    let delayLabel = UILabel()
+    let nextButton = UIButton(type: .system)
+    let spinner = UIActivityIndicatorView(style: .large)
+    let messageLabel = UILabel()
+    let seekHud = UILabel()
+    let unlockButton = UIButton(type: .system)
+    let countdownView = UIView()
+    let countdownLabel = UILabel()
+    let skipIntroButton = UIButton(type: .system)
+    let moreButton = UIButton(type: .system)
+    let haptic = UIImpactFeedbackGenerator(style: .light)
 
     // MARK: Stanje
-    private var hideTimer: Timer?
-    private var unlockTimer: Timer?
-    private var countdownTimer: Timer?
-    private var countdownLeft = 0
-    private var lastReport = Date.distantPast
-    private var isScrubbing = false
-    private var finished = false
-    private var locked = false
-    private var subDelayMs = 0
-    private var tempFiles: [URL] = []
-    private var activeExternal: Int?
+    var hideTimer: Timer?
+    var unlockTimer: Timer?
+    var countdownTimer: Timer?
+    var countdownLeft = 0
+    var lastReport = Date.distantPast
+    var isScrubbing = false
+    var finished = false
+    var locked = false
+    var subDelayMs = 0
+    var tempFiles: [URL] = []
+    var activeExternal: Int?
     /// titl preuzet prije nego je video krenuo: dodaje se tek kad krene reprodukcija
-    private var pendingSlave: URL?
-    private var outroChapterAt: Double?
-    private var slaveTimer: Timer?
-    private var lastVideoSize = CGSize.zero
-    private var series: VlcSeries
-    private var introSkipped = false
-    private var startedOnce = false
+    var pendingSlave: URL?
+    var outroChapterAt: Double?
+    var slaveTimer: Timer?
+    var lastVideoSize = CGSize.zero
+    var series: VlcSeries
+    var introSkipped = false
+    var startedOnce = false
 
     init(config: VlcPlayerConfig) {
         self.config = config
@@ -221,8 +133,20 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     /// iPad: player prati kako držiš uređaj (bez prisilnog okretanja)
-    private var isPad: Bool { traitCollection.userInterfaceIdiom == .pad }
+    var isPad: Bool { traitCollection.userInterfaceIdiom == .pad }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { isPad ? .all : .allButUpsideDown }
+
+    // stanje ekrana na pauzi i odbrojavanja (VlcPlayer+Pause.swift)
+    let pauseView = UIView()
+    var pauseTimer: Timer?
+    var castImageViews: [(UIImageView, URL)] = []
+    var castLoaded = false
+    /// ekran je prikazan (ili se upravo pojavljuje); isHidden kasni zbog animacije
+    var pauseShown = false
+
+    let countdownImage = UIImageView()
+    let countdownRing = CAShapeLayer()
+    let ringView = UIView()
 
     // MARK: Životni ciklus
 
@@ -261,89 +185,6 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         observeLifecycle()
     }
 
-    // MARK: Zaključani ekran, Kontrolni centar i pozadina
-
-    private func setupNowPlaying() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        let c = MPRemoteCommandCenter.shared()
-        func add(_ cmd: MPRemoteCommand, _ handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) {
-            cmd.isEnabled = true
-            remoteTargets.append((cmd, cmd.addTarget(handler: handler)))
-        }
-        add(c.playCommand) { [weak self] _ in self?.player.play(); return .success }
-        add(c.pauseCommand) { [weak self] _ in self?.player.pause(); return .success }
-        add(c.togglePlayPauseCommand) { [weak self] _ in
-            guard let s = self else { return .commandFailed }
-            if s.player.isPlaying { s.player.pause() } else { s.player.play() }
-            return .success
-        }
-        let step = NSNumber(value: prefs.seekStep)
-        c.skipForwardCommand.preferredIntervals = [step]
-        c.skipBackwardCommand.preferredIntervals = [step]
-        add(c.skipForwardCommand) { [weak self] _ in
-            guard let s = self else { return .commandFailed }
-            s.player.jumpForward(Int32(s.prefs.seekStep)); s.updateNowPlaying(); return .success
-        }
-        add(c.skipBackwardCommand) { [weak self] _ in
-            guard let s = self else { return .commandFailed }
-            s.player.jumpBackward(Int32(s.prefs.seekStep)); s.updateNowPlaying(); return .success
-        }
-        add(c.changePlaybackPositionCommand) { [weak self] e in
-            guard let s = self, let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            s.jump(to: e.positionTime); s.updateNowPlaying(); return .success
-        }
-        if config.nextLabel != nil {
-            add(c.nextTrackCommand) { [weak self] _ in self?.nextTapped(); return .success }
-        }
-        updateNowPlaying()
-        if let u = config.artwork {
-            URLSession.shared.dataTask(with: u) { [weak self] data, _, _ in
-                guard let data = data, let img = UIImage(data: data) else { return }
-                DispatchQueue.main.async {
-                    self?.artworkItem = MPMediaItemArtwork(boundsSize: img.size) { _ in img }
-                    self?.updateNowPlaying()
-                }
-            }.resume()
-        }
-    }
-
-    private func updateNowPlaying() {
-        guard !finished else { return }
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: config.subtitle.isEmpty ? config.title : config.subtitle,
-            MPMediaItemPropertyArtist: config.title,
-            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentSeconds(),
-            MPNowPlayingInfoPropertyPlaybackRate: player.isPlaying ? Double(player.rate) : 0.0
-        ]
-        let d = durationSeconds()
-        if d > 0 { info[MPMediaItemPropertyPlaybackDuration] = d }
-        if let a = artworkItem { info[MPMediaItemPropertyArtwork] = a }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
-    }
-
-    private func teardownNowPlaying() {
-        for (cmd, target) in remoteTargets { cmd.removeTarget(target) }
-        remoteTargets = []
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-    }
-
-    /// U pozadini (zaključan ekran) VLC ne smije crtati sliku: isključi video, zvuk ide dalje.
-    private func observeLifecycle() {
-        let nc = NotificationCenter.default
-        lifecycleObservers.append(nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let s = self, !s.finished, s.player.isPlaying else { return }
-            s.savedVideoTrack = s.player.currentVideoTrackIndex
-            s.player.currentVideoTrackIndex = -1
-        })
-        lifecycleObservers.append(nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let s = self, let v = s.savedVideoTrack else { return }
-            s.savedVideoTrack = nil
-            s.player.currentVideoTrackIndex = v
-        })
-    }
-
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         UIApplication.shared.isIdleTimerDisabled = true
@@ -363,7 +204,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         applyFit(animated: false)
     }
 
-    private func requestOrientation(_ mask: UIInterfaceOrientationMask) {
+    func requestOrientation(_ mask: UIInterfaceOrientationMask) {
         guard !isPad else { return }
         if #available(iOS 16.0, *) {
             setNeedsUpdateOfSupportedInterfaceOrientations()
@@ -374,7 +215,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     // MARK: Gradivni blokovi
 
     /// boje i font kao u ostatku aplikacije (tinta, bjelokost, zlato; naslovi u serifu)
-    private enum Pal {
+    enum Pal {
         static let ink = UIColor(red: 12 / 255, green: 10 / 255, blue: 9 / 255, alpha: 1)
         static let ivory = UIColor(red: 243 / 255, green: 236 / 255, blue: 224 / 255, alpha: 1)
         static let gold = UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1)
@@ -385,15 +226,15 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
-    private static let blur = UIBlurEffect(style: .systemUltraThinMaterialDark)
+    static let blur = UIBlurEffect(style: .systemUltraThinMaterialDark)
 
-    private func symbol(_ name: String, _ size: CGFloat, weight: UIImage.SymbolWeight = .bold) -> UIImage? {
+    func symbol(_ name: String, _ size: CGFloat, weight: UIImage.SymbolWeight = .bold) -> UIImage? {
         UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: weight))
             ?? UIImage(systemName: "questionmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: weight))
     }
 
     /// Osnova gumba: pravo Liquid Glass staklo na iOS-u 26, inače mutna (blur) pozadina
-    private func baseConfig(filled: Bool, radius: CGFloat) -> UIButton.Configuration {
+    func baseConfig(filled: Bool, radius: CGFloat) -> UIButton.Configuration {
         if !filled {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
@@ -412,7 +253,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     /// Okrugli stakleni gumb
-    private func circle(_ button: UIButton, _ name: String, size: CGFloat, diameter: CGFloat) {
+    func circle(_ button: UIButton, _ name: String, size: CGFloat, diameter: CGFloat) {
         var c = baseConfig(filled: false, radius: diameter / 2)
         c.image = symbol(name, size)
         c.baseForegroundColor = Pal.ivory
@@ -426,7 +267,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     /// Gumb bez pozadine (sredina playera): samo ikona sa sjenom, kao u kinu
-    private func bare(_ button: UIButton, _ name: String, size: CGFloat, diameter: CGFloat) {
+    func bare(_ button: UIButton, _ name: String, size: CGFloat, diameter: CGFloat) {
         var c = UIButton.Configuration.plain()
         c.image = symbol(name, size, weight: .semibold)
         c.baseForegroundColor = Pal.ivory
@@ -444,7 +285,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     /// Gumb bez pozadine: zlatna ikona i tekst (donji red playera)
-    private func textButton(_ button: UIButton, _ title: String, symbol name: String) {
+    func textButton(_ button: UIButton, _ title: String, symbol name: String) {
         var c = UIButton.Configuration.plain()
         c.title = title
         c.baseForegroundColor = Pal.ivory
@@ -465,7 +306,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     /// Gumb u obliku kapsule s ikonom i tekstom
-    private func pill(_ button: UIButton, _ title: String, symbol name: String?, filled: Bool = false) {
+    func pill(_ button: UIButton, _ title: String, symbol name: String?, filled: Bool = false) {
         var c = baseConfig(filled: filled, radius: 19)
         c.title = title
         c.baseForegroundColor = filled ? Pal.ink : Pal.ivory
@@ -485,7 +326,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         button.translatesAutoresizingMaskIntoConstraints = false
     }
 
-    private func stack(_ views: [UIView], axis: NSLayoutConstraint.Axis = .horizontal, spacing: CGFloat) -> PassthroughStack {
+    func stack(_ views: [UIView], axis: NSLayoutConstraint.Axis = .horizontal, spacing: CGFloat) -> PassthroughStack {
         let s = PassthroughStack(arrangedSubviews: views)
         s.axis = axis
         s.spacing = spacing
@@ -496,7 +337,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     // MARK: Sučelje
 
-    private func buildUI() {
+    func buildUI() {
         // Video: VLC na njega stavlja vlastite geste, zato dodiri idu na zaseban sloj iznad njega
         videoView.backgroundColor = .black
         videoView.isUserInteractionEnabled = false
@@ -769,305 +610,11 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         gestureView.addGestureRecognizer(pan)
     }
 
-    private var seekHudX: NSLayoutConstraint?
-
-    // MARK: Ekran na pauzi (opis epizode i glumci, kao na Netflixu)
-
-    private let pauseView = UIView()
-    private var pauseTimer: Timer?
-    private var castImageViews: [(UIImageView, URL)] = []
-    private var castLoaded = false
-    /// ekran je prikazan (ili se upravo pojavljuje); isHidden kasni zbog animacije
-    private var pauseShown = false
-
-    private var hasPauseInfo: Bool { config.pauseOverview != nil || !config.pauseCast.isEmpty }
-
-    private func buildPauseScreen() {
-        pauseView.isHidden = true
-        pauseView.alpha = 0
-        pauseView.isUserInteractionEnabled = false // dodir ide na sloj s gestama (sakrij ekran)
-        pauseView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(pauseView)
-        guard hasPauseInfo else { return }
-
-        let shade = PlayerGradientView()
-        shade.gradient.startPoint = CGPoint(x: 0, y: 0.5)
-        shade.gradient.endPoint = CGPoint(x: 1, y: 0.5)
-        shade.gradient.colors = [Pal.ink.withAlphaComponent(0.94).cgColor, Pal.ink.withAlphaComponent(0.72).cgColor, Pal.ink.withAlphaComponent(0.35).cgColor]
-        shade.gradient.locations = [0, 0.5, 1]
-        shade.translatesAutoresizingMaskIntoConstraints = false
-        pauseView.addSubview(shade)
-
-        let watching = UILabel()
-        watching.attributedText = NSAttributedString(string: "GLEDAŠ", attributes: [
-            .kern: 2.4, .font: UIFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: Pal.gold
-        ])
-        let title = UILabel()
-        title.text = config.title
-        title.font = Pal.serif(34, .bold)
-        title.textColor = Pal.ivory
-        title.numberOfLines = 2
-        let episode = UILabel()
-        episode.text = config.subtitle
-        episode.font = .systemFont(ofSize: 17, weight: .semibold)
-        episode.textColor = Pal.ivory
-        episode.numberOfLines = 2
-        episode.isHidden = config.subtitle.isEmpty
-        let meta = UILabel()
-        meta.text = config.pauseMeta
-        meta.font = .systemFont(ofSize: 14, weight: .medium)
-        meta.textColor = Pal.ivory.withAlphaComponent(0.6)
-        meta.isHidden = config.pauseMeta.isEmpty
-        let overview = UILabel()
-        overview.text = config.pauseOverview
-        overview.font = .systemFont(ofSize: 15)
-        overview.textColor = Pal.ivory.withAlphaComponent(0.82)
-        overview.numberOfLines = 5
-        overview.isHidden = config.pauseOverview == nil
-
-        var castViews: [UIView] = []
-        for c in config.pauseCast {
-            let iv = UIImageView(image: symbol("person.fill", 20, weight: .regular)?.withTintColor(Pal.ivory.withAlphaComponent(0.35), renderingMode: .alwaysOriginal))
-            iv.contentMode = .center
-            iv.backgroundColor = UIColor.white.withAlphaComponent(0.08)
-            iv.layer.cornerRadius = 26
-            iv.layer.borderWidth = 1
-            iv.layer.borderColor = Pal.gold.withAlphaComponent(0.35).cgColor
-            iv.clipsToBounds = true
-            iv.translatesAutoresizingMaskIntoConstraints = false
-            if let u = c.photo { castImageViews.append((iv, u)) }
-            let name = UILabel()
-            name.text = c.name
-            name.font = .systemFont(ofSize: 12, weight: .semibold)
-            name.textColor = Pal.ivory.withAlphaComponent(0.9)
-            name.textAlignment = .center
-            name.numberOfLines = 2
-            let col = stack([iv, name], axis: .vertical, spacing: 6)
-            NSLayoutConstraint.activate([
-                iv.widthAnchor.constraint(equalToConstant: 52),
-                iv.heightAnchor.constraint(equalToConstant: 52),
-                name.widthAnchor.constraint(equalToConstant: 76)
-            ])
-            castViews.append(col)
-        }
-        let castRow = stack(castViews, spacing: 10)
-        castRow.alignment = .top
-        castRow.isHidden = castViews.isEmpty
-
-        let col = stack([watching, title, episode, meta, overview, castRow], axis: .vertical, spacing: 6)
-        col.alignment = .leading
-        col.setCustomSpacing(10, after: watching)
-        col.setCustomSpacing(14, after: meta)
-        col.setCustomSpacing(20, after: overview)
-        pauseView.addSubview(col)
-
-        let g = view.safeAreaLayoutGuide
-        NSLayoutConstraint.activate([
-            pauseView.topAnchor.constraint(equalTo: view.topAnchor),
-            pauseView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            pauseView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            pauseView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            shade.topAnchor.constraint(equalTo: pauseView.topAnchor),
-            shade.bottomAnchor.constraint(equalTo: pauseView.bottomAnchor),
-            shade.leadingAnchor.constraint(equalTo: pauseView.leadingAnchor),
-            shade.trailingAnchor.constraint(equalTo: pauseView.trailingAnchor),
-            col.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 44),
-            col.centerYAnchor.constraint(equalTo: pauseView.centerYAnchor),
-            col.widthAnchor.constraint(lessThanOrEqualTo: pauseView.widthAnchor, multiplier: 0.55),
-            col.topAnchor.constraint(greaterThanOrEqualTo: g.topAnchor, constant: 12),
-            col.bottomAnchor.constraint(lessThanOrEqualTo: g.bottomAnchor, constant: -12)
-        ])
-    }
-
-    /// ekran se pojavi nakon 6 s pauze bez diranja
-    private func schedulePauseScreen() {
-        pauseTimer?.invalidate()
-        guard hasPauseInfo, !pauseShown else { return }
-        pauseTimer = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in
-            self?.showPauseScreen()
-        }
-    }
-
-    private func showPauseScreen() {
-        guard !player.isPlaying, startedOnce, !locked, countdownView.isHidden, !pauseShown else { return }
-        // otvoren izbornik ili popis epizoda, ili povlačiš traku: pokušaj kasnije
-        if isScrubbing || presentedViewController != nil { schedulePauseScreen(); return }
-        loadCastImages()
-        hideTimer?.invalidate()
-        pauseShown = true
-        pauseView.isHidden = false
-        UIView.animate(withDuration: 0.6, delay: 0, options: [.curveEaseOut]) {
-            self.pauseView.alpha = 1
-            self.overlay.alpha = 0
-        }
-    }
-
-    private func hidePauseScreen() {
-        pauseTimer?.invalidate()
-        guard pauseShown else { return }
-        pauseShown = false
-        UIView.animate(withDuration: 0.25, animations: { self.pauseView.alpha = 0 }) { _ in
-            if !self.pauseShown { self.pauseView.isHidden = true }
-        }
-    }
-
-    /// fotografije glumaca tek kad se ekran prvi put pokaže
-    private func loadCastImages() {
-        guard !castLoaded else { return }
-        castLoaded = true
-        for (iv, url) in castImageViews {
-            URLSession.shared.dataTask(with: url) { data, _, _ in
-                guard let data = data, let img = UIImage(data: data) else { return }
-                DispatchQueue.main.async {
-                    iv.contentMode = .scaleAspectFill
-                    iv.image = img
-                }
-            }.resume()
-        }
-    }
-
-    /// sljedeća epizoda iz popisa sezone (za sliku i naslov na ekranu odbrojavanja)
-    private var nextEpisode: VlcEpisode? {
-        guard let cur = config.currentEpisode, let i = config.episodes.firstIndex(where: { $0.id == cur }),
-              i + 1 < config.episodes.count else { return nil }
-        return config.episodes[i + 1]
-    }
-
-    private let countdownImage = UIImageView()
-    private let countdownRing = CAShapeLayer()
-    private let ringView = UIView()
-
-    private func buildCountdown() {
-        countdownView.backgroundColor = Pal.ink
-        countdownView.isHidden = true
-        countdownView.clipsToBounds = true
-        countdownView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(countdownView)
-
-        // slika sljedeće epizode, zatamnjena
-        countdownImage.contentMode = .scaleAspectFill
-        countdownImage.alpha = 0
-        countdownImage.translatesAutoresizingMaskIntoConstraints = false
-        countdownView.addSubview(countdownImage)
-        let shade = PlayerGradientView()
-        shade.gradient.colors = [Pal.ink.withAlphaComponent(0.55).cgColor, Pal.ink.withAlphaComponent(0.7).cgColor, Pal.ink.withAlphaComponent(0.96).cgColor]
-        shade.gradient.locations = [0, 0.5, 1]
-        shade.translatesAutoresizingMaskIntoConstraints = false
-        countdownView.addSubview(shade)
-
-        let next = nextEpisode
-        let small = UILabel()
-        small.attributedText = NSAttributedString(string: "SLJEDEĆA EPIZODA", attributes: [
-            .kern: 2.4, .font: UIFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: Pal.gold
-        ])
-        let big = UILabel()
-        big.text = next?.title ?? config.nextLabel
-        big.font = Pal.serif(32, .bold)
-        big.textColor = Pal.ivory
-        big.textAlignment = .center
-        big.numberOfLines = 2
-        let sub = UILabel()
-        sub.text = next != nil ? config.nextLabel : nil
-        sub.font = .systemFont(ofSize: 14, weight: .semibold)
-        sub.textColor = Pal.ivory.withAlphaComponent(0.65)
-        sub.isHidden = sub.text == nil || sub.text == big.text
-
-        // krug koji se prazni do početka sljedeće epizode
-        let d: CGFloat = 76
-        ringView.translatesAutoresizingMaskIntoConstraints = false
-        let path = UIBezierPath(arcCenter: CGPoint(x: d / 2, y: d / 2), radius: d / 2 - 3, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true).cgPath
-        let track = CAShapeLayer()
-        track.path = path
-        track.fillColor = UIColor.clear.cgColor
-        track.strokeColor = UIColor.white.withAlphaComponent(0.15).cgColor
-        track.lineWidth = 4
-        countdownRing.path = path
-        countdownRing.fillColor = UIColor.clear.cgColor
-        countdownRing.strokeColor = Pal.gold.cgColor
-        countdownRing.lineWidth = 4
-        countdownRing.lineCap = .round
-        ringView.layer.addSublayer(track)
-        ringView.layer.addSublayer(countdownRing)
-        countdownLabel.font = Pal.serif(30, .bold)
-        countdownLabel.textColor = Pal.ivory
-        countdownLabel.textAlignment = .center
-        countdownLabel.translatesAutoresizingMaskIntoConstraints = false
-        ringView.addSubview(countdownLabel)
-
-        let play = UIButton(type: .system)
-        pill(play, "Pusti sada", symbol: "play.fill", filled: true)
-        play.addTarget(self, action: #selector(nextTapped), for: .touchUpInside)
-        let cancel = UIButton(type: .system)
-        pill(cancel, "Odustani", symbol: nil)
-        cancel.addTarget(self, action: #selector(cancelCountdown), for: .touchUpInside)
-        let row = stack([play, cancel], spacing: 12)
-        let col = stack([small, big, sub, ringView, row], axis: .vertical, spacing: 8)
-        col.setCustomSpacing(20, after: sub)
-        col.setCustomSpacing(20, after: ringView)
-        countdownView.addSubview(col)
-        NSLayoutConstraint.activate([
-            countdownImage.topAnchor.constraint(equalTo: countdownView.topAnchor),
-            countdownImage.bottomAnchor.constraint(equalTo: countdownView.bottomAnchor),
-            countdownImage.leadingAnchor.constraint(equalTo: countdownView.leadingAnchor),
-            countdownImage.trailingAnchor.constraint(equalTo: countdownView.trailingAnchor),
-            shade.topAnchor.constraint(equalTo: countdownView.topAnchor),
-            shade.bottomAnchor.constraint(equalTo: countdownView.bottomAnchor),
-            shade.leadingAnchor.constraint(equalTo: countdownView.leadingAnchor),
-            shade.trailingAnchor.constraint(equalTo: countdownView.trailingAnchor),
-            ringView.widthAnchor.constraint(equalToConstant: d),
-            ringView.heightAnchor.constraint(equalToConstant: d),
-            countdownLabel.centerXAnchor.constraint(equalTo: ringView.centerXAnchor),
-            countdownLabel.centerYAnchor.constraint(equalTo: ringView.centerYAnchor),
-            big.widthAnchor.constraint(lessThanOrEqualTo: countdownView.widthAnchor, multiplier: 0.8),
-            col.centerXAnchor.constraint(equalTo: countdownView.centerXAnchor),
-            col.centerYAnchor.constraint(equalTo: countdownView.centerYAnchor)
-        ])
-    }
-
-    /// slika sljedeće epizode učitava se tek kad epizoda završi
-    private func loadCountdownImage() {
-        guard countdownImage.image == nil, let url = nextEpisode?.still ?? config.artwork else { return }
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            guard let data = data, let img = UIImage(data: data) else { return }
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.countdownImage.image = img
-                UIView.animate(withDuration: 0.5) { self.countdownImage.alpha = 1 }
-            }
-        }.resume()
-    }
-
-    /// zaobljena traka vremena; dok je povlačiš postaje deblja (lakše se vidi gdje si)
-    private func trackImage(_ color: UIColor, height: CGFloat) -> UIImage {
-        let size = CGSize(width: height * 2 + 1, height: height)
-        let img = UIGraphicsImageRenderer(size: size).image { _ in
-            color.setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: height / 2).fill()
-        }
-        return img.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: height, bottom: 0, right: height))
-    }
-
-    private func setTrack(thick: Bool) {
-        let h: CGFloat = thick ? 9 : 5
-        slider.setMinimumTrackImage(trackImage(Pal.ivory, height: h), for: .normal)
-        slider.setMaximumTrackImage(trackImage(UIColor.white.withAlphaComponent(0.38), height: h), for: .normal)
-    }
-
-    @objc private func sliderTouched() {
-        UIView.transition(with: slider, duration: 0.15, options: .transitionCrossDissolve) { self.setTrack(thick: true) }
-    }
-
-    private func thumbImage(_ d: CGFloat) -> UIImage {
-        let size = CGSize(width: d, height: d)
-        return UIGraphicsImageRenderer(size: size).image { ctx in
-            Pal.ivory.setFill()
-            ctx.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
-        }
-    }
+    var seekHudX: NSLayoutConstraint?
 
     // MARK: Kontrole
 
-    @objc private func handleSingleTap() {
+    @objc func handleSingleTap() {
         if pauseShown {
             hidePauseScreen()
             setControls(visible: true)
@@ -1082,7 +629,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         setControls(visible: overlay.alpha < 0.5)
     }
 
-    private func setControls(visible: Bool) {
+    func setControls(visible: Bool) {
         if visible && !isScrubbing {
             // vrijeme se ne crta dok su kontrole skrivene: osvježi ga prije prikaza
             let t = currentSeconds(), d = durationSeconds()
@@ -1094,7 +641,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         if visible { scheduleHide() } else { hideTimer?.invalidate() }
     }
 
-    private func scheduleHide() {
+    func scheduleHide() {
         // svaka radnja na pauzi odgađa ekran s opisom epizode
         if !player.isPlaying && startedOnce { schedulePauseScreen() }
         hideTimer?.invalidate()
@@ -1104,7 +651,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
-    @objc private func lockTapped() {
+    @objc func lockTapped() {
         locked.toggle()
         if locked {
             setControls(visible: false)
@@ -1116,7 +663,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
-    private func showUnlock() {
+    func showUnlock() {
         UIView.animate(withDuration: 0.2) { self.unlockButton.alpha = 1 }
         unlockTimer?.invalidate()
         unlockTimer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: false) { [weak self] _ in
@@ -1124,20 +671,20 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
-    @objc private func handleDoubleTap(_ g: UITapGestureRecognizer) {
+    @objc func handleDoubleTap(_ g: UITapGestureRecognizer) {
         if locked { return }
         hidePauseScreen()
         let left = g.location(in: view).x < view.bounds.width / 2
         seek(left ? -prefs.seekStep : prefs.seekStep)
     }
 
-    @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
+    @objc func handlePinch(_ g: UIPinchGestureRecognizer) {
         guard g.state == .ended, !locked else { return }
         let wantFill = g.scale > 1
         if wantFill != prefs.fill { fitTapped() }
     }
 
-    private func seek(_ seconds: Int) {
+    func seek(_ seconds: Int) {
         haptic.impactOccurred()
         if seconds < 0 { player.jumpBackward(Int32(-seconds)) } else { player.jumpForward(Int32(seconds)) }
         seekHud.text = seconds < 0 ? "   « \(-seconds) s   " : "   \(seconds) s »   "
@@ -1148,16 +695,16 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         if overlay.alpha > 0.5 { scheduleHide() }
     }
 
-    @objc private func playTapped() {
+    @objc func playTapped() {
         haptic.impactOccurred()
         if player.isPlaying { player.pause() } else { player.play() }
         scheduleHide()
     }
 
-    @objc private func backTapped() { seek(-prefs.seekStep) }
-    @objc private func forwardTapped() { seek(prefs.seekStep) }
+    @objc func backTapped() { seek(-prefs.seekStep) }
+    @objc func forwardTapped() { seek(prefs.seekStep) }
 
-    @objc private func fitTapped() {
+    @objc func fitTapped() {
         prefs.fill.toggle()
         fitButton.configuration?.image = symbol(prefs.fill ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", 17, weight: .semibold)
         applyFit(animated: true)
@@ -1165,7 +712,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     /// "Popuni": povećaj video tako da nema crnih rubova (VLC sam crta u omjeru slike)
-    private func applyFit(animated: Bool) {
+    func applyFit(animated: Bool) {
         let vs = player.videoSize
         let b = view.bounds.size
         var transform = CGAffineTransform.identity
@@ -1181,12 +728,12 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
-    private func speedTitle() -> String {
+    func speedTitle() -> String {
         let s = prefs.speed
         return s == Float(Int(s)) ? "\(Int(s))×" : "\(s)×"
     }
 
-    private func speedMenu() -> [UIMenuElement] {
+    func speedMenu() -> [UIMenuElement] {
         [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0].map { (v: Double) in
             let f = Float(v)
             return UIAction(title: v == 1 ? "Normalno" : "\(v)×", state: abs(prefs.speed - f) < 0.01 ? .on : .off) { [weak self] _ in
@@ -1198,7 +745,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
-    @objc private func sliderChanged() {
+    @objc func sliderChanged() {
         isScrubbing = true
         let total = durationSeconds()
         let target = Double(slider.value) * total
@@ -1217,7 +764,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         if scrubBubble.alpha < 1 { UIView.animate(withDuration: 0.15) { self.scrubBubble.alpha = 1 } }
     }
 
-    @objc private func sliderReleased() {
+    @objc func sliderReleased() {
         player.position = slider.value
         isScrubbing = false
         UIView.transition(with: slider, duration: 0.2, options: .transitionCrossDissolve) { self.setTrack(thick: false) }
@@ -1227,7 +774,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     // MARK: Popis epizoda
 
-    @objc private func episodesTapped() {
+    @objc func episodesTapped() {
         haptic.impactOccurred()
         hideTimer?.invalidate()
         let list = EpisodeListController(episodes: config.episodes, current: config.currentEpisode)
@@ -1249,85 +796,18 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
     // MARK: Nastavak
 
-    @objc private func restartTapped() {
+    @objc func restartTapped() {
         haptic.impactOccurred()
         jump(to: 0)
         introSkipped = false
         UIView.animate(withDuration: 0.25) { self.restartButton.alpha = 0 }
     }
 
-    private func showRestartHint() {
+    func showRestartHint() {
         guard config.startTime > 5 else { return }
         UIView.animate(withDuration: 0.3) { self.restartButton.alpha = 1 }
         Timer.scheduledTimer(withTimeInterval: 7, repeats: false) { [weak self] _ in
             UIView.animate(withDuration: 0.4) { self?.restartButton.alpha = 0 }
-        }
-    }
-
-    // MARK: Povlačenje prstom
-
-    private func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { min(max(v, lo), hi) }
-
-    private func showHud(_ text: String) {
-        seekHud.layer.removeAllAnimations()
-        seekHud.text = "   \(text)   "
-        seekHudX?.constant = 0
-        seekHud.alpha = 1
-    }
-
-    private func hideHud() {
-        UIView.animate(withDuration: 0.3, delay: 0.5, options: [.allowUserInteraction]) { self.seekHud.alpha = 0 }
-    }
-
-    private var audio: VLCAudio? { player.audio }
-
-    @objc private func handlePan(_ g: UIPanGestureRecognizer) {
-        guard !locked else { return }
-        let tr = g.translation(in: view)
-        switch g.state {
-        case .began:
-            hidePauseScreen()
-            let v = g.velocity(in: view)
-            if abs(v.x) > abs(v.y) {
-                panMode = 1
-                panStart = currentSeconds()
-                hideTimer?.invalidate()
-            } else if g.location(in: view).x < view.bounds.width / 2 {
-                panMode = 2
-                panStart = Double(UIScreen.main.brightness)
-            } else {
-                panMode = 3
-                panStart = Double(audio?.volume ?? 100)
-            }
-        case .changed:
-            if panMode == 1 {
-                // cijela širina zaslona = 3 minute
-                let d = durationSeconds()
-                let t = clamp(panStart + Double(tr.x / max(1, view.bounds.width)) * 180, 0, d > 0 ? d - 1 : .greatestFiniteMagnitude)
-                panTarget = t
-                let delta = t - panStart
-                showHud("\(format(t))   \(delta >= 0 ? "+" : "−")\(format(abs(delta)))")
-                if d > 0 { slider.value = Float(t / d) }
-            } else if panMode == 2 {
-                let v = clamp(panStart - Double(tr.y / (view.bounds.height * 0.8)), 0, 1)
-                UIScreen.main.brightness = CGFloat(v)
-                showHud("☀︎  \(Int(v * 100)) %")
-            } else if panMode == 3 {
-                let v = clamp(panStart - Double(tr.y / (view.bounds.height * 0.8)) * 200, 0, 200)
-                audio?.volume = Int32(v)
-                showHud("\(v > 100 ? "🔊" : v > 0 ? "🔉" : "🔇")  \(Int(v)) %")
-            }
-        case .ended, .cancelled, .failed:
-            if panMode == 1, let t = panTarget {
-                haptic.impactOccurred()
-                jump(to: t)
-            }
-            panMode = 0
-            panTarget = nil
-            hideHud()
-            if overlay.alpha > 0.5 { scheduleHide() }
-        default:
-            break
         }
     }
 
@@ -1355,416 +835,16 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         }
     }
 
-    @objc private func keyPlayPause() {
-        playTapped()
-        setControls(visible: true)
-    }
-    @objc private func keyNext() { if config.nextLabel != nil { nextTapped() } }
-    @objc private func keySkipIntro() { if !skipIntroButton.isHidden { skipIntroTapped() } }
-    @objc private func keyVolumeUp() { changeVolume(10) }
-    @objc private func keyVolumeDown() { changeVolume(-10) }
-    private func changeVolume(_ by: Int32) {
-        guard let a = audio else { return }
-        let v = min(200, max(0, a.volume + by))
-        a.volume = v
-        showHud("\(v > 0 ? "🔊" : "🔇")  \(v) %")
-        hideHud()
-    }
-
-    @objc private func delayMinus() { setDelay(subDelayMs - 500) }
-    @objc private func delayPlus() { setDelay(subDelayMs + 500) }
-
-    private func setDelay(_ ms: Int, report: Bool = true) {
-        subDelayMs = ms
-        player.currentVideoSubTitleDelay = ms * 1000 // mikrosekunde
-        delayLabel.text = String(format: "Titl %@%.1f s", ms > 0 ? "+" : "", Double(ms) / 1000)
-        if report {
-            haptic.impactOccurred()
-            onSeries?(["subDelayMs": ms])
-            scheduleHide()
-        }
-    }
-
-    // MARK: Uvod
-
-    private func jump(to seconds: Double) {
-        player.time = VLCTime(int: Int32(max(0, seconds) * 1000))
-    }
-
-    private func flash(_ text: String) {
-        seekHud.text = "   \(text)   "
-        seekHudX?.constant = 0
-        view.layoutIfNeeded()
-        seekHud.alpha = 1
-        UIView.animate(withDuration: 0.4, delay: 1.2, options: []) { self.seekHud.alpha = 0 }
-    }
-
-    @objc private func skipIntroTapped() {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        introSkipped = true
-        skipIntroButton.isHidden = true
-        if let end = series.introEnd {
-            jump(to: end)
-        } else {
-            let t = currentSeconds()
-            let end = t + Double(prefs.introDefault)
-            series.introStart = max(0, t - 2)
-            series.introEnd = end
-            onSeries?(["introStart": max(0, t - 2), "introEnd": end])
-            jump(to: end)
-        }
-    }
-
-    /// trenutak kad počinje odjavna špica (poglavlje, zapamćeno za seriju ili zadnje 2 minute)
-    private func outroStart(_ d: Double) -> Double {
-        if let c = outroChapterAt { return c }
-        if let f = series.outroFromEnd, f > 0 { return d - f }
-        return d - (d > 1200 ? 120 : 45)
-    }
-
-    private func updateOutro(_ t: Double, _ d: Double) {
-        guard config.nextLabel != nil, d > 60, countdownView.isHidden else { hideOutro(); return }
-        let start = outroStart(d)
-        guard t >= start else {
-            if !nextButton.isHidden { hideOutro() }
-            if t < start - 5 { outroCancelled = false }
-            return
-        }
-        guard nextButton.isHidden else { return }
-        nextButton.isHidden = false
-        haptic.impactOccurred()
-        // točan početak špice poznat (poglavlje ili zapamćeno): sljedeća kreće sama
-        let precise = outroChapterAt != nil || (series.outroFromEnd ?? 0) > 0
-        if precise && prefs.autoplayNext && prefs.outroAutoNext && !outroCancelled { startOutroCountdown() }
-    }
-
-    private func nextTitle() -> String { "Sljedeća: \(config.nextLabel ?? "")" }
-
-    private func hideOutro() {
-        outroTimer?.invalidate()
-        outroTimer = nil
-        nextButton.isHidden = true
-        creditsButton.isHidden = true
-        nextButton.configuration?.title = nextTitle()
-    }
-
-    private func startOutroCountdown() {
-        outroLeft = max(5, min(prefs.nextCountdown > 0 ? prefs.nextCountdown : 8, 10))
-        creditsButton.isHidden = false
-        nextButton.configuration?.title = "Sljedeća za \(outroLeft) s"
-        outroTimer?.invalidate()
-        outroTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
-            guard let self = self else { t.invalidate(); return }
-            self.outroLeft -= 1
-            if self.outroLeft <= 0 {
-                t.invalidate()
-                self.nextTapped()
-            } else {
-                self.nextButton.configuration?.title = "Sljedeća za \(self.outroLeft) s"
-            }
-        }
-    }
-
-    @objc private func watchCreditsTapped() {
-        haptic.impactOccurred()
-        outroCancelled = true
-        outroTimer?.invalidate()
-        outroTimer = nil
-        creditsButton.isHidden = true
-        nextButton.configuration?.title = nextTitle()
-    }
-
-    private func updateIntro(_ t: Double) {
-        guard countdownView.isHidden else { return }
-        if let end = series.introEnd {
-            let start = series.introStart ?? 0
-            let inIntro = t >= start && t < end - 1
-            if inIntro && prefs.introAutoSkip && !introSkipped {
-                introSkipped = true
-                jump(to: end)
-                flash("Uvod preskočen")
-                return
-            }
-            skipIntroButton.isHidden = !inIntro || introSkipped
-        } else {
-            skipIntroButton.isHidden = !(t > 5 && t < 360) || introSkipped
-        }
-    }
-
-    /// MKV često ima poglavlje "Opening"/"Intro": iz njega znamo točan uvod
-    private func detectIntroChapter() {
-        guard series.introEnd == nil else { return }
-        let chapters = (player.chapterDescriptions(ofTitle: player.currentTitleIndex) as? [[AnyHashable: Any]]) ?? []
-        for c in chapters {
-            let name = (c[VLCChapterDescriptionName] as? String ?? "").lowercased()
-            guard name.range(of: "intro|opening|^op$|^op |片头|片頭|オープニング", options: .regularExpression) != nil else { continue }
-            let offset = ((c[VLCChapterDescriptionTimeOffset] as? NSNumber)?.doubleValue ?? 0) / 1000
-            let duration = ((c[VLCChapterDescriptionDuration] as? NSNumber)?.doubleValue ?? 0) / 1000
-            guard duration > 10 else { continue }
-            series.introStart = offset
-            series.introEnd = offset + duration
-            onSeries?(["introStart": offset, "introEnd": offset + duration])
-            return
-        }
-    }
-
-    /// poglavlje "Ending"/"Credits": točan početak odjavne špice
-    private func detectOutroChapter() {
-        let chapters = (player.chapterDescriptions(ofTitle: player.currentTitleIndex) as? [[AnyHashable: Any]]) ?? []
-        for c in chapters {
-            let name = (c[VLCChapterDescriptionName] as? String ?? "").lowercased()
-            guard name.range(of: "ending|outro|credits|^ed$|^ed |片尾|エンディング", options: .regularExpression) != nil else { continue }
-            let offset = ((c[VLCChapterDescriptionTimeOffset] as? NSNumber)?.doubleValue ?? 0) / 1000
-            if offset > 60 { outroChapterAt = offset; return }
-        }
-    }
-
-    private func moreMenu() -> [UIMenuElement] {
-        let t = currentSeconds()
-        var items: [UIMenuElement] = [
-            UIAction(title: "Uvod počinje ovdje (\(format(t)))", image: UIImage(systemName: "flag")) { [weak self] _ in
-                guard let self = self else { return }
-                self.series.introStart = t
-                if let e = self.series.introEnd, e <= t { self.series.introEnd = nil }
-                self.onSeries?(["introStart": t, "introEnd": self.series.introEnd ?? t + Double(self.prefs.introDefault)])
-                if self.series.introEnd == nil { self.series.introEnd = t + Double(self.prefs.introDefault) }
-                self.flash("Početak uvoda zapamćen")
-            },
-            UIAction(title: "Uvod završava ovdje (\(format(t)))", image: UIImage(systemName: "flag.checkered")) { [weak self] _ in
-                guard let self = self else { return }
-                let start = min(self.series.introStart ?? max(0, t - Double(self.prefs.introDefault)), t)
-                self.series.introStart = start
-                self.series.introEnd = t
-                self.introSkipped = true
-                self.onSeries?(["introStart": start, "introEnd": t])
-                self.flash("Kraj uvoda zapamćen")
-            }
-        ]
-        if series.introEnd != nil {
-            items.append(UIAction(title: "Zaboravi uvod za ovu seriju", image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
-                self?.series.introStart = nil
-                self?.series.introEnd = nil
-                self?.introSkipped = false
-                self?.onSeries?(["introStart": -1, "introEnd": -1])
-            })
-        }
-        let d = durationSeconds()
-        var outro: [UIMenuElement] = []
-        if d > 60, config.nextLabel != nil {
-            outro.append(UIAction(title: "Odjavna špica počinje ovdje (\(format(t)))", image: UIImage(systemName: "forward.end")) { [weak self] _ in
-                guard let self = self else { return }
-                self.outroChapterAt = nil
-                self.series.outroFromEnd = d - t
-                self.onSeries?(["outroFromEnd": d - t])
-                self.flash("Odjavna špica zapamćena")
-            })
-        }
-        return [
-            UIMenu(title: "Uvod (pamti se za cijelu seriju)", options: .displayInline, children: items),
-            UIMenu(title: "Kraj epizode", options: .displayInline, children: outro),
-        ]
-    }
-
-    @objc private func nextTapped() {
-        countdownTimer?.invalidate()
-        finish(ended: true) { [weak self] in self?.onNext?() }
-    }
-
-    @objc private func closeTapped() {
-        finish(ended: false, then: nil)
-    }
-
-    /// Slika u slici: VLCKit 3 je nema, pa se MP4/HLS izvor nastavlja u sistemskom playeru
-    @objc private func pipTapped() {
-        let t = currentSeconds()
-        haptic.impactOccurred()
-        finish(ended: false, report: false) { [weak self] in self?.onSystemPlayer?(t) }
-    }
-
-    // MARK: Kraj epizode: odbrojavanje do sljedeće
-
-    private func episodeEnded() {
-        guard config.nextLabel != nil else {
-            finish(ended: true, then: nil)
-            return
-        }
-        if prefs.autoplayNext && prefs.nextCountdown <= 0 {
-            nextTapped()
-            return
-        }
-        setControls(visible: false)
-        countdownView.isHidden = false
-        loadCountdownImage()
-        if prefs.autoplayNext {
-            countdownLeft = prefs.nextCountdown
-            countdownLabel.text = "\(countdownLeft)"
-            ringView.isHidden = false
-            let a = CABasicAnimation(keyPath: "strokeEnd")
-            a.fromValue = 1
-            a.toValue = 0
-            a.duration = CFTimeInterval(countdownLeft)
-            countdownRing.strokeEnd = 0
-            countdownRing.add(a, forKey: "count")
-            countdownTimer?.invalidate()
-            countdownTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
-                guard let self = self else { t.invalidate(); return }
-                self.countdownLeft -= 1
-                self.countdownLabel.text = "\(max(0, self.countdownLeft))"
-                if self.countdownLeft <= 0 {
-                    t.invalidate()
-                    self.nextTapped()
-                }
-            }
-        } else {
-            ringView.isHidden = true
-        }
-    }
-
-    @objc private func cancelCountdown() {
-        countdownTimer?.invalidate()
-        countdownRing.removeAllAnimations()
-        countdownView.isHidden = true
-        messageLabel.text = "Epizoda je završila."
-        messageLabel.isHidden = false
-        setControls(visible: true)
-    }
-
-    private func finish(ended: Bool, report: Bool = true, then: (() -> Void)?) {
-        if finished { return }
-        teardownNowPlaying()
-        finished = true
-        let t = currentSeconds()
-        let d = durationSeconds()
-        hideTimer?.invalidate()
-        unlockTimer?.invalidate()
-        countdownTimer?.invalidate()
-        outroTimer?.invalidate()
-        player.delegate = nil
-        player.stop()
-        UIApplication.shared.isIdleTimerDisabled = false
-        requestOrientation(.portrait)
-        dismiss(animated: true) { [weak self] in
-            if report { self?.onClose?(ended ? d : t, d, ended) } else { self?.onProgress?(t, d) }
-            then?()
-        }
-    }
-
-    // MARK: Titlovi i zvuk
-
-    private func subtitleMenu() -> [UIMenuElement] {
-        let current = player.currentVideoSubTitleIndex
-        var items: [UIMenuElement] = [
-            UIAction(title: "Isključeni", image: UIImage(systemName: "captions.bubble"), state: current == -1 ? .on : .off) { [weak self] _ in
-                self?.player.currentVideoSubTitleIndex = -1
-                self?.activeExternal = nil
-                self?.onSubtitleChosen?(nil)
-            }
-        ]
-
-        // Zapisi koje VLC trenutno ima (ugrađeni u MKV + već učitani)
-        let names = (player.videoSubTitlesNames as? [String]) ?? []
-        let indexes = ((player.videoSubTitlesIndexes as? [NSNumber]) ?? []).map { $0.int32Value }
-        let tracks: [UIMenuElement] = zip(indexes, names).filter { $0.0 != -1 }.map { idx, name in
-            UIAction(title: name, state: idx == current ? .on : .off) { [weak self] _ in
-                self?.player.currentVideoSubTitleIndex = idx
-            }
-        }
-        if !tracks.isEmpty {
-            items.append(UIMenu(title: "U videu", options: .displayInline, children: tracks))
-        }
-
-        // Titlovi iz addona (OpenSubtitles…): preuzimaju se na zahtjev
-        if !config.subtitles.isEmpty {
-            let external: [UIMenuElement] = config.subtitles.enumerated().map { i, s in
-                UIAction(title: s.label, state: activeExternal == i ? .on : .off) { [weak self] _ in
-                    self?.loadExternalSubtitle(i)
-                    self?.onSubtitleChosen?(s.lang)
-                }
-            }
-            items.append(UIMenu(title: "Iz addona", options: .displayInline, children: external))
-        }
-        if current >= 0 {
-            let ms = subDelayMs
-            let label = ms == 0 ? "Pomak titla…" : String(format: "Pomak titla (%@%.1f s)…", ms > 0 ? "+" : "", Double(ms) / 1000)
-            items.append(UIMenu(title: "", options: .displayInline, children: [
-                UIAction(title: label, image: UIImage(systemName: "timer")) { [weak self] _ in
-                    guard let self = self else { return }
-                    self.delayShown = true
-                    self.delayStack?.isHidden = false
-                    self.scheduleHide()
-                }
-            ]))
-        }
-        return items
-    }
-
-    private func audioMenu() -> [UIMenuElement] {
-        let current = player.currentAudioTrackIndex
-        let names = (player.audioTrackNames as? [String]) ?? []
-        let indexes = ((player.audioTrackIndexes as? [NSNumber]) ?? []).map { $0.int32Value }
-        let items: [UIMenuElement] = zip(indexes, names).filter { $0.0 != -1 }.map { idx, name in
-            UIAction(title: name, state: idx == current ? .on : .off) { [weak self] _ in
-                self?.player.currentAudioTrackIndex = idx
-                self?.series.audioName = name
-                self?.onSeries?(["audioName": name])
-            }
-        }
-        return items.isEmpty ? [UIAction(title: "Nema drugih zapisa", attributes: .disabled) { _ in }] : items
-    }
-
-    /// Preuzmi titl, ispravno ga dekodiraj (UTF-8 ili windows-1250) i dodaj ga u VLC.
-    private func loadExternalSubtitle(_ index: Int) {
-        let sub = config.subtitles[index]
-        activeExternal = index
-        URLSession.shared.dataTask(with: sub.url) { [weak self] data, _, _ in
-            guard let self = self, let data = data, !data.isEmpty else { return }
-            var text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1250) ?? ""
-            if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
-            if text.isEmpty { return }
-            let ext = text.hasPrefix("WEBVTT") ? "vtt" : "srt"
-            let file = FileManager.default.temporaryDirectory
-                .appendingPathComponent("lotus-\(UUID().uuidString).\(ext)")
-            do {
-                // UTF-8 s BOM-om, da VLC sigurno prepozna kodiranje (č, ć, ž, š, đ)
-                try ("\u{FEFF}" + text).data(using: .utf8)?.write(to: file)
-            } catch { return }
-            DispatchQueue.main.async {
-                self.tempFiles.append(file)
-                if self.startedOnce { self.attachSubtitle(file) } else { self.pendingSlave = file }
-            }
-        }.resume()
-    }
-
-    /// Dodaj titl i izričito ga odaberi čim ga VLC učita (enforce sam po sebi nije pouzdan)
-    private func attachSubtitle(_ file: URL) {
-        let before = Set(((player.videoSubTitlesIndexes as? [NSNumber]) ?? []).map { $0.int32Value })
-        _ = player.addPlaybackSlave(file, type: .subtitle, enforce: true)
-        slaveTimer?.invalidate()
-        var tries = 0
-        slaveTimer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] t in
-            guard let self = self else { t.invalidate(); return }
-            tries += 1
-            let now = ((self.player.videoSubTitlesIndexes as? [NSNumber]) ?? []).map { $0.int32Value }
-            if let added = now.last(where: { $0 >= 0 && !before.contains($0) }) {
-                self.player.currentVideoSubTitleIndex = added
-                if self.subDelayMs != 0 { self.player.currentVideoSubTitleDelay = self.subDelayMs * 1000 }
-                t.invalidate()
-            } else if tries > 30 {
-                t.invalidate()
-            }
-        }
-    }
-
     // MARK: Vrijeme
 
-    private func currentSeconds() -> Double { Double(player.time.intValue) / 1000 }
+    func currentSeconds() -> Double { Double(player.time.intValue) / 1000 }
 
-    private func durationSeconds() -> Double {
+    func durationSeconds() -> Double {
         let ms = player.media?.length.intValue ?? 0
         return Double(ms) / 1000
     }
 
-    private func format(_ seconds: Double) -> String {
+    func format(_ seconds: Double) -> String {
         let s = max(0, Int(seconds))
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
@@ -1820,7 +900,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     /// Vrati zapamćeni zvučni zapis i pronađi uvod u poglavljima
-    private func restoreSeriesState() {
+    func restoreSeriesState() {
         if let wanted = series.audioName {
             let names = (player.audioTrackNames as? [String]) ?? []
             let indexes = ((player.audioTrackIndexes as? [NSNumber]) ?? []).map { $0.int32Value }
@@ -1833,7 +913,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 
     /// Napredak prema aplikaciji (svakih 10 s, na pauzi i pri zatvaranju)
-    private func reportProgress() {
+    func reportProgress() {
         let d = durationSeconds()
         guard d > 0 else { return }
         lastReport = Date()
@@ -1871,102 +951,3 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     }
 }
 
-/// Popis epizoda sezone unutar playera (list s dna zaslona)
-final class EpisodeListController: UITableViewController {
-    var onPick: ((VlcEpisode) -> Void)?
-    var onDismiss: (() -> Void)?
-    private let episodes: [VlcEpisode]
-    private let current: String?
-    private var images: [Int: UIImage] = [:]
-    private var loading: Set<Int> = []
-
-    init(episodes: [VlcEpisode], current: String?) {
-        self.episodes = episodes
-        self.current = current
-        super.init(style: .insetGrouped)
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) nije podržan") }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        title = "Epizode"
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "ep")
-        tableView.rowHeight = UITableView.automaticDimension
-        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in
-            self?.dismiss(animated: true) { self?.onDismiss?() }
-        })
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        if let i = episodes.firstIndex(where: { $0.id == current }) {
-            tableView.scrollToRow(at: IndexPath(row: i, section: 0), at: .middle, animated: false)
-        }
-    }
-
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { episodes.count }
-
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "ep", for: indexPath)
-        let e = episodes[indexPath.row]
-        let isCurrent = e.id == current
-        var c = UIListContentConfiguration.subtitleCell()
-        c.text = e.title
-        c.textProperties.font = .systemFont(ofSize: 16, weight: .semibold)
-        c.textProperties.numberOfLines = 2
-        c.textProperties.color = isCurrent ? UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1) : .label
-        c.secondaryText = isCurrent ? "\(e.label) · sada gledaš" : e.watched ? "\(e.label) · pogledano" : e.label
-        c.secondaryTextProperties.color = .secondaryLabel
-        c.textToSecondaryTextVerticalPadding = 3
-        c.image = images[indexPath.row] ?? placeholder
-        c.imageProperties.maximumSize = CGSize(width: 120, height: 68)
-        c.imageProperties.reservedLayoutSize = CGSize(width: 120, height: 68)
-        c.imageProperties.cornerRadius = 8
-        c.imageToTextPadding = 14
-        cell.contentConfiguration = c
-        cell.accessoryType = e.watched && !isCurrent ? .checkmark : .none
-        cell.tintColor = UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1)
-        load(indexPath.row)
-        return cell
-    }
-
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        let e = episodes[indexPath.row]
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        dismiss(animated: true) { [weak self] in
-            self?.onPick?(e)
-            self?.onDismiss?()
-        }
-    }
-
-    private lazy var placeholder: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 68)).image { ctx in
-        UIColor(white: 0.18, alpha: 1).setFill()
-        ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 68))
-    }
-
-    private func load(_ row: Int) {
-        guard images[row] == nil, !loading.contains(row), let url = episodes[row].still else { return }
-        loading.insert(row)
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-            guard let data = data, let img = UIImage(data: data) else { return }
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                self.images[row] = img
-                self.tableView.reloadRows(at: [IndexPath(row: row, section: 0)], with: .none)
-            }
-        }.resume()
-    }
-}
-
-/// pogled čiji je sloj gradijent (prati veličinu pogleda bez ručnog postavljanja okvira)
-final class PlayerGradientView: UIView {
-    override class var layerClass: AnyClass { CAGradientLayer.self }
-    var gradient: CAGradientLayer { layer as! CAGradientLayer }
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-    }
-    required init?(coder: NSCoder) { fatalError("init(coder:) nije podržan") }
-}

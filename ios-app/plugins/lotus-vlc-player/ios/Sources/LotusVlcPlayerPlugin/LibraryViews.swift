@@ -35,8 +35,7 @@ struct LbSched: Codable, Identifiable {
     var weekday: String
 }
 struct LbSimkl: Codable { var connected: Bool; var text: String; var busy: Bool; var error: Bool }
-struct LbInset: Codable { var left: Double; var bottom: Double }
-struct LbState: Codable {
+struct LbState: ScreenState {
     var entries: [LbEntry]
     var statuses: [DrStatus]
     var stats: String
@@ -44,64 +43,10 @@ struct LbState: Codable {
     var recent: [LbSched]
     var upcoming: [LbSched]
     var accent: String
-    var inset: LbInset
-}
-
-final class LibraryModel: ObservableObject {
-    @Published var state: LbState?
-    @Published var loadError: String?
-    private(set) var version = 0
-    var emit: (String, [String: Any]) -> Void = { _, _ in }
-
-    func load(_ json: String) {
-        do {
-            state = try JSONDecoder().decode(LbState.self, from: Data(json.utf8))
-            loadError = nil
-            version += 1
-        } catch {
-            loadError = "\(error)"
-        }
-    }
-
-    func act(_ name: String, key: String? = nil, _ value: String? = nil) {
-        var d: [String: Any] = ["name": name]
-        if let k = key { d["key"] = k }
-        if let v = value { d["value"] = v }
-        emit("action", d)
-    }
-
-    @MainActor func refresh() async {
-        let v = version
-        act("refresh")
-        for _ in 0..<24 {
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            if version != v { break }
-        }
-    }
+    var inset: ScreenInset
 }
 
 // MARK: Ekran
-
-struct LibraryRoot: View {
-    @ObservedObject var model: LibraryModel
-    var body: some View {
-        Group {
-            if let s = model.state {
-                LibraryPage(model: model, s: s)
-            } else {
-                ZStack {
-                    Lt.ink.ignoresSafeArea()
-                    if let e = model.loadError {
-                        Text("Greška prikaza: \(e)").font(.footnote).foregroundColor(.secondary).padding()
-                    } else {
-                        ProgressView()
-                    }
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-}
 
 private struct LbSort: Hashable { let id: String; let label: String }
 private let lbSorts = [LbSort(id: "recent", label: "Nedavno"), LbSort(id: "name", label: "Naziv"), LbSort(id: "score", label: "Ocjena"), LbSort(id: "progress", label: "Napredak")]
@@ -154,7 +99,7 @@ struct LibraryPage: View {
                 }
                 .padding(.bottom, 32)
             }
-            .refreshable { await model.refresh() }
+            .refreshable { await model.refresh(seconds: 6) }
         }
         .background(Lt.ink.ignoresSafeArea())
         .modifier(BottomFade())

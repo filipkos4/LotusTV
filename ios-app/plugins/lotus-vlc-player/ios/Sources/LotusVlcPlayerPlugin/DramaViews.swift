@@ -33,9 +33,8 @@ struct DrEpisode: Codable, Identifiable {
 struct DrCast: Codable, Identifiable { var id: Int; var name: String; var role: String; var photo: String? }
 struct DrSimilar: Codable, Identifiable { var id: Int; var title: String; var poster: String?; var year: String; var rating: String? }
 struct DrDetail: Codable, Hashable { var k: String; var v: String }
-struct DrInset: Codable { var left: Double; var bottom: Double }
 
-struct DrState: Codable {
+struct DrState: ScreenState {
     var id: Int
     var metaId: String
     var title: String
@@ -64,28 +63,7 @@ struct DrState: Codable {
     var similar: [DrSimilar]
     var accent: String?
     var details: [DrDetail]
-    var inset: DrInset
-}
-
-final class DramaModel: ObservableObject {
-    @Published var state: DrState?
-    @Published var loadError: String?
-    var emit: (String, [String: Any]) -> Void = { _, _ in }
-
-    func load(_ json: String) {
-        do {
-            state = try JSONDecoder().decode(DrState.self, from: Data(json.utf8))
-            loadError = nil
-        } catch {
-            loadError = "\(error)"
-        }
-    }
-
-    func act(_ name: String, _ value: String? = nil) {
-        var d: [String: Any] = ["name": name]
-        if let v = value { d["value"] = v }
-        emit("action", d)
-    }
+    var inset: ScreenInset
 }
 
 // MARK: Pomoćni prikazi
@@ -112,27 +90,6 @@ struct HalfSheet: ViewModifier {
 }
 
 // MARK: Ekran
-
-struct DramaRoot: View {
-    @ObservedObject var model: DramaModel
-    var body: some View {
-        Group {
-            if let s = model.state {
-                DramaPage(model: model, s: s)
-            } else {
-                ZStack {
-                    Lt.ink.ignoresSafeArea()
-                    if let e = model.loadError {
-                        Text("Greška prikaza: \(e)").font(.footnote).foregroundColor(.secondary).padding()
-                    } else {
-                        ProgressView()
-                    }
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-}
 
 private enum DrTab: String, CaseIterable { case episodes = "Epizode", cast = "Glumci", similar = "Slično", details = "Detalji" }
 

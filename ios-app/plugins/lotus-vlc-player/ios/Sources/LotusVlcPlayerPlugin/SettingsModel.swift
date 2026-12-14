@@ -89,7 +89,6 @@ struct NInfo: Codable {
     var settingsCount: Double
 }
 struct NMessage: Codable, Equatable { var id: Double; var page: String; var text: String; var ok: Bool }
-struct NInset: Codable { var left: Double; var bottom: Double }
 
 struct NState: Codable {
     var settings: NSettings
@@ -106,17 +105,17 @@ struct NState: Codable {
     var history: [NHistory]
     var info: NInfo
     var message: NMessage?
-    var inset: NInset
+    var inset: ScreenInset
 }
 
-final class SettingsModel: ObservableObject {
+final class SettingsModel: ObservableObject, ScreenHostModel {
     /// Postavke (mijenjaju se odmah na dodir, a aplikaciji se šalje samo promjena)
     @Published var s = NSettings()
     @Published var state: NState?
     @Published var loadError: String?
     /// otvorena kategorija (za izravan ulaz, npr. „Provjeri addone”)
     @Published var page: String?
-    var inset = NInset(left: 0, bottom: 0)
+    var screenInset: ScreenInset?
     var emit: (String, [String: Any]) -> Void = { _, _ in }
     /// otvori sistemski odabir datoteke za uvoz kopije
     var pickBackup: () -> Void = {}
@@ -126,12 +125,14 @@ final class SettingsModel: ObservableObject {
             let st = try JSONDecoder().decode(NState.self, from: Data(json.utf8))
             state = st
             if st.settings != s { s = st.settings }
-            inset = st.inset
+            screenInset = st.inset
             loadError = nil
         } catch {
             loadError = "Postavke se ne mogu prikazati: \(error.localizedDescription)"
         }
     }
+
+    func setVisible(_ visible: Bool) {}
 
     /// Promjena postavke: odmah na ekranu, a JS je spremi
     func set(_ patch: [String: Any]) {

@@ -49,48 +49,12 @@ struct HmRow: Codable, Identifiable {
     var more: String?
     var items: [HmCard]
 }
-struct HmInset: Codable { var left: Double; var bottom: Double }
-struct HmState: Codable {
+struct HmState: ScreenState {
     var slides: [HmSlide]
     var rows: [HmRow]
     var autoplay: Bool
     var accent: String
-    var inset: HmInset
-}
-
-final class HomeModel: ObservableObject {
-    @Published var state: HmState?
-    @Published var loadError: String?
-    /// false dok je početna skrivena (druga kartica, serija, video): vrtuljak miruje
-    @Published var visible = true
-    private(set) var version = 0
-    var emit: (String, [String: Any]) -> Void = { _, _ in }
-
-    func load(_ json: String) {
-        do {
-            state = try JSONDecoder().decode(HmState.self, from: Data(json.utf8))
-            loadError = nil
-            version += 1
-        } catch {
-            loadError = "\(error)"
-        }
-    }
-
-    func act(_ name: String, _ value: String? = nil) {
-        var d: [String: Any] = ["name": name]
-        if let v = value { d["value"] = v }
-        emit("action", d)
-    }
-
-    /// Povuci za osvježavanje: čekaj nove podatke (najviše 10 s)
-    @MainActor func refresh() async {
-        let v = version
-        act("refresh")
-        for _ in 0..<40 {
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            if version != v { break }
-        }
-    }
+    var inset: ScreenInset
 }
 
 // MARK: Pomoćno
@@ -138,27 +102,6 @@ private struct HmOffsetKey: PreferenceKey {
 }
 
 // MARK: Ekran
-
-struct HomeRoot: View {
-    @ObservedObject var model: HomeModel
-    var body: some View {
-        Group {
-            if let s = model.state {
-                HomePage(model: model, s: s)
-            } else {
-                ZStack {
-                    Lt.ink.ignoresSafeArea()
-                    if let e = model.loadError {
-                        Text("Greška prikaza: \(e)").font(.footnote).foregroundColor(.secondary).padding()
-                    } else {
-                        ProgressView()
-                    }
-                }
-            }
-        }
-        .preferredColorScheme(.dark)
-    }
-}
 
 struct HomePage: View {
     @ObservedObject var model: HomeModel

@@ -1,8 +1,8 @@
 "use client";
 
-import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNativeScreen } from "./nativeScreen";
 import { whenText } from "@/components/ScheduleCard";
 import { dramaHref, titleHref, watchHref } from "./mappers";
 import { getSchedule, type ScheduleItem } from "./notify";
@@ -13,16 +13,6 @@ import { getSettings } from "./settings";
 
 // Biblioteka kao pravi iOS (SwiftUI) ekran. JS čita povijest, statuse i raspored,
 // nativni ekran ih prikazuje i javlja radnje.
-
-interface LibraryPlugin {
-  show(o: { state: string }): Promise<void>;
-  update(o: { state: string }): Promise<void>;
-  hide(): Promise<void>;
-  addListener(event: "action", cb: (d: { name: string; value?: string; key?: string }) => void): Promise<PluginListenerHandle>;
-}
-
-const Native = registerPlugin<LibraryPlugin>("LotusLibrary");
-const hasNativeLibrary = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusLibrary");
 
 const HREFS = { drama: dramaHref, title: titleHref, watch: watchHref };
 
@@ -72,8 +62,6 @@ function buildState(entries: LibEntry[], sched: { upcoming: ScheduleItem[]; rece
   const simklText = s.busy ? "Sinkroniziram…" : s.error ? s.error
     : s.pending ? `${s.pending} ${plural(s.pending, "promjena čeka", "promjene čekaju", "promjena čeka")} slanje`
     : s.at ? `Sinkronizirano ${ago(s.at)}` : "Spojeno";
-  const aside = document.querySelector("aside");
-  const left = aside && getComputedStyle(aside).display !== "none" ? Math.round(aside.getBoundingClientRect().width) : 0;
   return {
     entries: entries.map((e) => {
       const st = statusInfo(e.status);
@@ -103,7 +91,6 @@ function buildState(entries: LibEntry[], sched: { upcoming: ScheduleItem[]; rece
     recent: (sched?.recent ?? []).map(schedCard),
     upcoming: (sched?.upcoming ?? []).map(schedCard),
     accent: getSettings().accent,
-    inset: { left, bottom: left ? 0 : 72 },
   };
 }
 
@@ -122,46 +109,40 @@ function handle(name: string, key: string | undefined, value: string | undefined
   }
 }
 
+type Sched = { upcoming: ScheduleItem[]; recent: ScheduleItem[] };
+
 /** iOS aplikacija: Biblioteka kao nativni ekran. Vraća true kad je aktivan. */
 export function useNativeLibrary(): boolean {
   const router = useRouter();
-  const [native, setNative] = useState(false);
-  useEffect(() => setNative(hasNativeLibrary()), []);
+  const [version, setVersion] = useState(0);
+  const [sched, setSched] = useState<Sched | null>(null);
   const data = useRef<LibEntry[]>([]);
+  const state = useMemo(() => {
+    if (typeof window === "undefined") return null;
+    data.current = library(HREFS);
+    return buildState(data.current, sched);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, sched]);
+  const reloadRef = useRef<() => void>(() => {});
+  const [native, resend] = useNativeScreen("LotusLibrary", state, ({ name, key, value }) =>
+    handle(name, key, value, data.current, (href) => router.push(href), () => reloadRef.current()));
 
   useEffect(() => {
     if (!native) return;
     let alive = true;
-    let shown = false;
-    let sched: { upcoming: ScheduleItem[]; recent: ScheduleItem[] } | null = null;
-    let last = "";
-    const push = () => {
-      if (!alive) return;
-      data.current = library(HREFS);
-      const state = JSON.stringify(buildState(data.current, sched));
-      if (state === last) return;
-      last = state;
-      if (!shown) { shown = true; Native.show({ state }).catch(() => {}); }
-      else Native.update({ state }).catch(() => {});
-    };
-    const loadSched = () => getSchedule().then((s) => { sched = s; push(); }).catch(() => {});
+    const bump = () => setVersion((n) => n + 1);
+    const loadSched = () => getSchedule().then((s) => { if (alive) setSched(s); }).catch(() => {});
     // povuci za osvježavanje: nativni ekran čeka odgovor, pa ga pošalji i bez promjena
-    const reload = () => loadSched().finally(() => { last = ""; push(); });
-    push();
-    loadSched();
-    const offs = [onTrackChange(push), onProgressChange(push), onSimklChange(push)];
-    window.addEventListener("resize", push);
-    window.addEventListener("lotus:mylist", push);
-    const h = Native.addListener("action", ({ name, key, value }) => handle(name, key, value, data.current, (href) => router.push(href), reload));
+    reloadRef.current = () => { void loadSched().finally(() => { if (alive) { bump(); resend(); } }); };
+    void loadSched();
+    const offs = [onTrackChange(bump), onProgressChange(bump), onSimklChange(bump)];
+    window.addEventListener("lotus:mylist", bump);
     return () => {
       alive = false;
       offs.forEach((f) => f());
-      window.removeEventListener("resize", push);
-      window.removeEventListener("lotus:mylist", push);
-      h.then((x) => x.remove()).catch(() => {});
-      if (shown) Native.hide().catch(() => {});
+      window.removeEventListener("lotus:mylist", bump);
     };
-  }, [native, router]);
+  }, [native, resend]);
 
   return native;
 }

@@ -82,13 +82,12 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE/LotusTV.ipa"
           echo "--- Frameworks:"; ls Payload/LotusTV.app/Frameworks || true
           # provjera: VLC plugin i VLCKit moraju biti u aplikaciji
-          { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q VlcPlayerPlugin
-          { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusSettingsPlugin
-          { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusDramaPlugin
-          { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusHomePlugin
-          { nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App; } | grep -q LotusLibraryPlugin
+          syms=$(nm -U Payload/LotusTV.app/LotusTV 2>/dev/null || nm -U Payload/LotusTV.app/App)
+          for p in VlcPlayerPlugin LotusSettingsPlugin LotusDramaPlugin LotusHomePlugin LotusLibraryPlugin LotusSearchPlugin LotusWatchPlugin; do
+            grep -q "$p" <<<"$syms" || { echo "Nedostaje $p"; exit 1; }
+          done
           { ls Payload/LotusTV.app/Frameworks | grep -qi vlc; } || { nm -U Payload/LotusTV.app/App | grep -qi VLCMediaPlayer; }
-          echo "VLC player i nativni ekrani (Početna, Biblioteka, Postavke, serija) su u IPA ✓"
+          echo "VLC player i nativni ekrani (Početna, Pretraga, Biblioteka, Postavke, serija, izvori) su u IPA ✓"
 
       - uses: actions/upload-artifact@v4
         with:

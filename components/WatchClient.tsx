@@ -16,6 +16,7 @@ import { forgetStreams, getStreams, getSubtitles } from "@/lib/addons/api";
 import { nearEnd, prepareEpisode } from "@/lib/prefetch";
 import { streamInfo, type StreamInfo } from "@/lib/streamInfo";
 import { FadeImg } from "@/components/FadeImg";
+import { useNativeScreen, type ScreenAction } from "@/lib/nativeScreen";
 
 interface Props {
   type: string;
@@ -67,6 +68,8 @@ export function WatchClient(p: Props) {
   const [settings] = useSettings();
 
   useEffect(() => setNative(hasNativePlayer()), []);
+  // napredak epizoda se mijenja tek kad se player zatvori
+  const [epTick, setEpTick] = useState(0);
 
   // 1) dohvati izvore iz svih addona
   useEffect(() => {
@@ -215,7 +218,7 @@ export function WatchClient(p: Props) {
     if (!hasNativePlayer()) return;
     const handles = [
       VlcPlayer.addListener("progress", (d) => progressRef.current(d.time, d.duration)),
-      VlcPlayer.addListener("closed", (d) => { if (d.duration > 0) progressRef.current(d.time, d.duration); setPlayerOpen(false); }),
+      VlcPlayer.addListener("closed", (d) => { if (d.duration > 0) progressRef.current(d.time, d.duration); setPlayerOpen(false); setEpTick((n) => n + 1); }),
       VlcPlayer.addListener("next", () => endedRef.current()),
       VlcPlayer.addListener("episode", (d) => goEpisode.current(d.videoId)),
       VlcPlayer.addListener("subtitle", (d) => {
@@ -243,6 +246,79 @@ export function WatchClient(p: Props) {
   const refresh = () => { tap(); forgetStreams(p.type, p.videoId); setFilter("all"); setReload((n) => n + 1); };
   // po addonu (kao u Stremiju), addon s najboljim izvorom prvi
   const grouped = [...shown.reduce((m, e) => m.set(e.addon, [...(m.get(e.addon) ?? []), e]), new Map<string, Entry[]>())];
+  // iOS aplikacija: izvori kao nativni (SwiftUI) ekran; ugrađeni web player i dalje je web
+  const episodes = useMemo(() => {
+    if (!native || !p.episodes || p.episodes.length < 2) return [];
+    const all = readProgress();
+    return p.episodes.map((x) => {
+      const e = all[x.videoId];
+      return {
+        id: x.videoId, label: x.label, title: /^Epizoda \d+$/.test(x.title) ? null : x.title, still: x.still ?? null,
+        current: x.videoId === p.videoId, done: e ? isWatched(e) : false, progress: e?.duration ? Math.min(1, e.time / e.duration) : 0,
+      };
+    });
+    // epTick: ponovno pročitaj napredak kad se player zatvori
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [native, p.episodes, p.videoId, epTick]);
+  const watchState = native && !selected ? {
+    title: p.name,
+    label: p.label ?? null,
+    episodeTitle: epTitle ?? null,
+    backdrop: p.background ?? p.poster ?? p.seriesPoster ?? null,
+    poster: p.poster ?? p.seriesPoster ?? null,
+    logo: p.logo ?? null,
+    next: p.next?.label ?? null,
+    status: nativeEntry ? { kind: "continue", text: "Nastavi gledati", sub: "Reproducira se u VLC-u" }
+      : searching ? { kind: "searching", text: groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore…") : "Pokrećem…", sub: null }
+      : best && resumeAt > 0 ? { kind: "resume", text: `Nastavi od ${clock(resumeAt)}`, sub: null } : null,
+    filters: ["all", ...addons].map((a) => ({ id: a, label: a === "all" ? "Sve" : a })),
+    filter,
+    loading: groups === null,
+    groups: grouped.map(([addon, list]) => ({
+      addon,
+      items: list.map((e) => {
+        const kind = playKind(e.stream);
+        const vlc = kind === "direct" && goesToVlc(e.stream);
+        const bytes = e.stream.behaviorHints?.videoSize;
+        return {
+          key: e.key,
+          name: (e.stream.name ?? e.addon).trim(),
+          body: (e.stream.description ?? e.stream.title ?? "").trim(),
+          size: bytes ? fmtBytes(bytes) : null,
+          tags: [vlc && "VLC", kind === "youtube" && "YouTube", kind === "external" && "Vanjska stranica", kind === "torrent" && "Torrent bez debrida"].filter(Boolean),
+          best: best?.key === e.key,
+          active: nativeEntry?.key === e.key,
+          disabled: kind === "torrent",
+          warn: !vlc && kind === "direct" ? browserWarning(e.stream) : null,
+        };
+      }),
+    })),
+    empty: Boolean(groups && !visible.length),
+    failed: failed.length ? `Nisu odgovorili: ${failed.map((f) => `${f.addon} (${f.error})`).join(", ")}` : null,
+    episodes,
+    accent: settings.accent,
+  } : null;
+  const backAt = useRef(0);
+  const onWatchAction = ({ name, value, key }: ScreenAction) => {
+    switch (name) {
+      case "back":
+        // dvostruki dodir ne smije otvoriti dvije stranice
+        if (Date.now() - backAt.current < 1200) return;
+        backAt.current = Date.now();
+        router.push(p.backHref);
+        break;
+      case "play": { const e = entries.find((x) => x.key === key); if (e) choose(e); break; }
+      case "refresh": refresh(); break;
+      case "filter": if (value) setFilter(value); break;
+      case "continue": if (nativeEntry) void launchNative(nativeEntry); break;
+      case "resume": if (best) choose(best); break;
+      case "next": if (p.next) router.push(watchHref(p.type, p.metaId, p.next.videoId, true)); break;
+      case "episode": if (value) router.push(watchHref(p.type, p.metaId, value)); break;
+      case "addons": router.push("/settings/?c=izvori"); break;
+    }
+  };
+  const [nativeWatch] = useNativeScreen("LotusWatch", watchState, onWatchAction);
+
   const sourceList = (
     <>
     <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 py-1 md:mx-0 md:px-0">
@@ -319,11 +395,13 @@ export function WatchClient(p: Props) {
           />
           <div className="mx-auto mt-6 max-w-[760px] space-y-2.5">{sourceList}</div>
         </div>
+      ) : nativeWatch ? (
+        <div className="min-h-svh" />
       ) : (
         <Backdrop p={p} />
       )}
 
-      {!selected && (
+      {!selected && !nativeWatch && (
         <div className="relative md:grid md:h-svh md:grid-cols-[minmax(0,1fr)_minmax(400px,540px)] lg:grid-cols-[minmax(0,1fr)_minmax(440px,600px)]">
           {/* lijevo: logo / naslov i epizode */}
           <div className="flex min-w-0 flex-col md:h-svh">
@@ -396,7 +474,7 @@ export function WatchClient(p: Props) {
       )}
 
       {/* mobitel / kad se gleda u pregledniku: epizode ispod */}
-      {p.episodes && p.episodes.length > 1 && (
+      {p.episodes && p.episodes.length > 1 && !(nativeWatch && !selected) && (
         <div className={`relative mx-auto max-w-[1400px] px-4 pt-7 ${selected ? "md:px-10" : "md:hidden"}`}>
           <EpisodeRail p={p} />
         </div>

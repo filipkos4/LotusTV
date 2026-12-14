@@ -1,7 +1,7 @@
 "use client";
 
-import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNativeScreen, type ScreenAction } from "./nativeScreen";
 import type { HeroSlide } from "@/components/HeroCarousel";
 import { loadFollowing, sortedList } from "@/components/HomeExtras";
 import { loadBecause } from "@/components/BecauseYouWatched";
@@ -18,16 +18,6 @@ import type { ListItem } from "./mylist";
 
 // Početna kao pravi iOS (SwiftUI) ekran. JS skuplja podatke (TMDB, addoni, povijest),
 // nativni ekran ih crta i javlja radnje.
-
-interface HomePlugin {
-  show(o: { state: string }): Promise<void>;
-  update(o: { state: string }): Promise<void>;
-  hide(): Promise<void>;
-  addListener(event: "action", cb: (d: { name: string; value?: string }) => void): Promise<PluginListenerHandle>;
-}
-
-const Native = registerPlugin<HomePlugin>("LotusHome");
-const hasNativeHome = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusHome");
 
 interface HomeData {
   rows: { title: string; items: TvListItem[] }[];
@@ -158,27 +148,45 @@ function buildRows(d: HomeData, ex: Extras, hidden: string[], cwShow: boolean): 
   return rows.filter((r) => r.items.length);
 }
 
-function inset() {
-  const aside = document.querySelector("aside");
-  const left = aside && getComputedStyle(aside).display !== "none" ? Math.round(aside.getBoundingClientRect().width) : 0;
-  return { left, bottom: left ? 0 : 72 };
-}
-
 /**
  * iOS aplikacija: početna kao nativni ekran. Vraća true kad je nativni ekran aktivan
  * (tada web stranica ne treba ništa crtati).
  */
 export function useNativeHome(data: HomeData | null, nav: { go: (href: string) => void; refresh: () => unknown }): boolean {
-  const [native, setNative] = useState(false);
-  useEffect(() => setNative(hasNativeHome()), []);
   const [settings] = useSettings();
   const [ex, setEx] = useState<Extras>({ cw: [], following: [], because: null, list: [] });
   const [version, setVersion] = useState(0);
   const navRef = useRef(nav);
   navRef.current = nav;
-  const shown = useRef(false);
-  const sent = useRef("");
   const hasData = Boolean(data);
+
+  const state = useMemo(() => data && {
+    slides: data.slides.map(slideState),
+    rows: buildRows(data, ex, settings.hiddenRows, settings.cwShow),
+    autoplay: settings.heroAutoplay,
+    accent: settings.accent,
+  }, [data, ex, settings.hiddenRows, settings.cwShow, settings.heroAutoplay, settings.accent]);
+
+  const resendRef = useRef(() => {});
+  const onAction = ({ name, value }: ScreenAction) => {
+    switch (name) {
+      case "open": if (value) navRef.current.go(value); break;
+      case "refresh":
+        // nativni ekran čeka novo stanje: pošalji ga i kad se ništa nije promijenilo
+        Promise.resolve(navRef.current.refresh()).finally(() => { setVersion((v) => v + 1); resendRef.current(); });
+        break;
+      case "cwMark": if (value) markWatched(value); break;
+      case "cwRestart": if (value) removeProgress(value); break;
+      case "cwRemove": if (value) removeSeries(value); break;
+      case "prefetch": {
+        const v = value ? new URLSearchParams(value.split("?")[1]).get("v") : null;
+        if (v) prefetchStreams("series", v);
+        break;
+      }
+    }
+  };
+  const [native, resend] = useNativeScreen("LotusHome", state, onAction);
+  resendRef.current = resend;
 
   // Nastavi gledati i Moja lista (lokalno, odmah)
   useEffect(() => {
@@ -202,58 +210,5 @@ export function useNativeHome(data: HomeData | null, nav: { go: (href: string) =
     return () => { alive = false; clearTimeout(t); };
   }, [native, hasData, version]);
 
-  // radnje s nativnog ekrana
-  useEffect(() => {
-    if (!native) return;
-    const h = Native.addListener("action", ({ name, value }) => {
-      switch (name) {
-        case "open": if (value) navRef.current.go(value); break;
-        case "refresh":
-          // nativni ekran čeka novo stanje: pošalji ga i kad se ništa nije promijenilo
-          Promise.resolve(navRef.current.refresh()).finally(() => { sent.current = ""; setVersion((v) => v + 1); });
-          break;
-        case "cwMark": if (value) markWatched(value); break;
-        case "cwRestart": if (value) removeProgress(value); break;
-        case "cwRemove": if (value) removeSeries(value); break;
-        case "prefetch": {
-          const v = value ? new URLSearchParams(value.split("?")[1]).get("v") : null;
-          if (v) prefetchStreams("series", v);
-          break;
-        }
-      }
-    });
-    return () => {
-      h.then((x) => x.remove()).catch(() => {});
-      if (shown.current) { shown.current = false; sent.current = ""; Native.hide().catch(() => {}); }
-    };
-  }, [native]);
-
-  const [, force] = useState(0);
-  useEffect(() => {
-    if (!native) return;
-    const f = () => force((n) => n + 1);
-    window.addEventListener("resize", f);
-    return () => window.removeEventListener("resize", f);
-  }, [native]);
-
-  useEffect(() => {
-    if (!native || !data) return;
-    const state = JSON.stringify({
-      slides: data.slides.map(slideState),
-      rows: buildRows(data, ex, settings.hiddenRows, settings.cwShow),
-      autoplay: settings.heroAutoplay,
-      accent: settings.accent,
-      inset: inset(),
-    });
-    if (state === sent.current) return;
-    sent.current = state;
-    if (!shown.current) {
-      shown.current = true;
-      Native.show({ state }).catch(() => {});
-    } else {
-      Native.update({ state }).catch(() => {});
-    }
-  });
-
-  return native && Boolean(data);
+  return native && hasData;
 }

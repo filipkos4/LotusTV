@@ -12,114 +12,20 @@ import UniformTypeIdentifiers
 public class LotusSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     public let identifier = "LotusSettingsPlugin"
     public let jsName = "LotusSettings"
-    public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
-    ]
+    public let pluginMethods = screenMethods + [CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)]
 
-    private var host: UIHostingController<SettingsRoot>?
-    private var model: SettingsModel?
-    private var leading: NSLayoutConstraint?
-    private var loadObserver: NSKeyValueObservation?
-
-    /// Ako se web stranica ponovno učita (uvoz kopije, brisanje podataka), stari JS više
-    /// ne može sakriti nativni ekran: skini ga sam, inače bi ostao preko aplikacije.
-    private func watchReloads() {
-        guard loadObserver == nil, let web = bridge?.webView else { return }
-        loadObserver = web.observe(\.isLoading, options: [.new]) { [weak self] web, _ in
-            guard web.isLoading else { return }
-            DispatchQueue.main.async { self?.removeHost(animated: false) }
-        }
-    }
-
-    private func removeHost(animated: Bool) {
-        guard let vc = host else { return }
-        host = nil
-        model = nil
-        leading = nil
-        vc.view.endEditing(true)
-        vc.presentedViewController?.dismiss(animated: false)
-        let done = {
-            vc.willMove(toParent: nil)
-            vc.view.removeFromSuperview()
-            vc.removeFromParent()
-        }
-        if animated {
-            UIView.animate(withDuration: 0.12, animations: { vc.view.alpha = 0 }) { _ in done() }
-        } else {
-            done()
-        }
-    }
+    private lazy var screen = NativeScreen<SettingsModel, SettingsRoot>(self, make: { SettingsModel() }, root: { SettingsRoot(model: $0) })
+    private var host: UIViewController? { screen.host }
 
     @objc func show(_ call: CAPPluginCall) {
-        let json = call.getString("state") ?? "{}"
         let page = call.getString("page")
-        DispatchQueue.main.async {
-            guard let parent = self.bridge?.viewController, let container = parent.view else {
-                return call.reject("Nema prikaza")
-            }
-            if let m = self.model, self.host != nil {
-                // već otvoreno (npr. ponovni ulazak na karticu): samo osvježi
-                m.load(json)
-                m.page = page
-                self.applyInset()
-                return call.resolve()
-            }
-            let m = SettingsModel()
-            m.emit = { [weak self] event, data in self?.notifyListeners(event, data: data) }
-            m.pickBackup = { [weak self] in self?.pickBackup() }
-            m.load(json)
+        screen.show(call) { [weak self] m in
             m.page = page
-            let vc = UIHostingController(rootView: SettingsRoot(model: m))
-            vc.overrideUserInterfaceStyle = .dark
-            vc.view.backgroundColor = .black
-            vc.view.translatesAutoresizingMaskIntoConstraints = false
-            vc.view.alpha = 0
-            parent.addChild(vc)
-            // view glavnog ekrana je sam WebView: ekran ide iznad web sadržaja, a ispod
-            // nativne trake s karticama (ona je dodana kasnije, pa ostaje na vrhu)
-            if let web = self.bridge?.webView, web.scrollView.superview === container {
-                container.insertSubview(vc.view, aboveSubview: web.scrollView)
-            } else if let bar = container.subviews.first(where: { String(describing: type(of: $0)).contains("TabBar") }) {
-                container.insertSubview(vc.view, belowSubview: bar)
-            } else {
-                container.addSubview(vc.view)
-            }
-            let lead = vc.view.leadingAnchor.constraint(equalTo: container.leadingAnchor)
-            NSLayoutConstraint.activate([
-                lead,
-                vc.view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                vc.view.topAnchor.constraint(equalTo: container.topAnchor),
-                vc.view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            ])
-            vc.didMove(toParent: parent)
-            self.host = vc
-            self.model = m
-            self.leading = lead
-            self.applyInset()
-            self.watchReloads()
-            UIView.animate(withDuration: 0.18) { vc.view.alpha = 1 }
-            call.resolve()
+            m.pickBackup = { self?.pickBackup() }
         }
     }
-
-    @objc func update(_ call: CAPPluginCall) {
-        let json = call.getString("state") ?? "{}"
-        DispatchQueue.main.async {
-            self.model?.load(json)
-            self.applyInset()
-            call.resolve()
-        }
-    }
-
-    @objc func hide(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            self.removeHost(animated: true)
-            call.resolve()
-        }
-    }
+    @objc func update(_ call: CAPPluginCall) { screen.update(call) }
+    @objc func hide(_ call: CAPPluginCall) { screen.hide(call) }
 
     /// Sigurnosna kopija: sistemski izbornik za dijeljenje (Spremi u Datoteke, AirDrop…)
     @objc func share(_ call: CAPPluginCall) {
@@ -181,12 +87,5 @@ public class LotusSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerD
             a.addAction(UIAlertAction(title: "U redu", style: .default))
             presenter.present(a, animated: true)
         }
-    }
-
-    private func applyInset() {
-        guard let vc = host, let m = model else { return }
-        let inset = m.inset
-        leading?.constant = CGFloat(inset.left)
-        vc.additionalSafeAreaInsets = UIEdgeInsets(top: 0, left: 0, bottom: CGFloat(inset.bottom), right: 0)
     }
 }
