@@ -231,7 +231,7 @@ struct SettingsList: View {
             let n = st.addons.filter { $0.enabled }.count
             return "\(st.tmdb.key.isEmpty ? "Nema TMDB ključa" : "TMDB spojen") · \(n) \(n == 1 ? "addon" : "addona")"
         case "player":
-            let p = ["vlc": "VLC player", "auto": "Automatski player", "web": "Ugrađeni player"][s.player] ?? s.player
+            let p = ["vlc": "VLC player", "infuse": "Infuse", "auto": "Automatski player", "web": "Ugrađeni player"][s.player] ?? s.player
             return "\(p) · \(s.preferredQuality)\(s.autoplayNext ? " · sljedeća sama" : "")"
         case "titlovi":
             let names = s.subLangs.prefix(2).map { code in st.subLangChoices.first { $0.code == code }?.name ?? code }

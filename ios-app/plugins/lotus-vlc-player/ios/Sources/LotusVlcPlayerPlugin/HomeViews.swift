@@ -11,8 +11,8 @@ struct HmSlide: Codable, Identifiable {
     var title: String
     var image: String?
     var backdrop: String?
-    var zh: String?
-    var year: String?
+    var logo: String?
+    var line: String
     var status: String?
     var rating: String?
     var overview: String
@@ -129,7 +129,7 @@ struct HomePage: View {
                                 HmRowView(model: model, row: r, width: geo.size.width, wide: wide, accent: accent)
                             }
                         }
-                        .padding(.top, s.slides.isEmpty ? 0 : (wide ? 4 : 10))
+                        .padding(.top, s.slides.isEmpty ? 0 : (wide ? -36 : 6))
                         .padding(.bottom, 32)
                     }
                     // položaj sadržaja u odnosu na ekran (ne na ScrollView): za gornju traku
@@ -156,41 +156,32 @@ struct HomePage: View {
         .tint(accent)
     }
 
-    private var today: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "hr_HR")
-        f.dateFormat = "EEEE, d. MMMM"
-        return f.string(from: Date()).capitalized(with: Locale(identifier: "hr_HR"))
-    }
-
     private var topBar: some View {
         HStack {
-            Text("LOTUS")
-                .font(.system(size: 14, weight: .heavy))
-                .kerning(5)
-                .foregroundColor(Lt.gold)
-            Spacer()
-            if !scrolled {
-                Text(today).font(.system(size: 13, weight: .semibold)).foregroundColor(Lt.ivory.opacity(0.55))
+            HStack(spacing: 8) {
+                LotusShape().frame(width: 28, height: 28)
+                (Text("Lotus") + Text("TV").foregroundColor(Lt.gold))
+                    .font(Lt.serif(21, .bold))
+                    .foregroundColor(Lt.ivory)
             }
+            Spacer()
             Button { model.act("open", "/settings/") } label: {
                 Image(systemName: "person")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundColor(Lt.ivory)
-                    .frame(width: 34, height: 34)
-                    .overlay(Circle().stroke(Lt.gold.opacity(0.35), lineWidth: 1))
+                    .frame(width: 36, height: 36)
+                    .background(.ultraThinMaterial, in: Circle())
             }
             .accessibilityLabel("Postavke")
-            .padding(.leading, 8)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .frame(height: 48)
         .background(
             Group {
                 if scrolled {
                     Rectangle().fill(.ultraThinMaterial)
                 } else {
-                    Color.clear
+                    LinearGradient(colors: [Lt.ink.opacity(0.6), Color.clear], startPoint: .top, endPoint: .bottom)
                 }
             }
             .ignoresSafeArea(edges: .top)
@@ -212,44 +203,25 @@ struct HmHero: View {
     @State private var autoStep = false
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
-    /// promjer vrata
-    private var gate: CGFloat {
-        wide ? min(size.height * 0.56, size.width * 0.4, 470) : min(size.width * 0.76, 330)
-    }
     private var height: CGFloat {
-        wide ? gate + 150 + top : top + 58 + gate + 210
+        wide ? min(max(size.height * 0.78, 480), 760) + top : max(size.height * 0.84, 540) + top
     }
-    private var current: HmSlide? { slides.indices.contains(page) ? slides[page] : slides.first }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            // svjetlo iz trenutne serije i tuš-brda iza vrata
-            AmbientGlow(url: current?.backdrop, opacity: 0.5)
-                .frame(width: size.width, height: height)
-                .id(current?.id)
-                .transition(.opacity)
-            InkHills()
-                .frame(width: size.width, height: gate * 0.7)
-                .offset(y: wide ? top + 40 + gate * 0.45 : top + 58 + gate * 0.5)
-                .opacity(0.9)
-            TabView(selection: $page) {
-                ForEach(Array(slides.enumerated()), id: \.element.id) { i, sl in
-                    slide(sl).tag(i)
-                }
+        TabView(selection: $page) {
+            ForEach(Array(slides.enumerated()), id: \.element.id) { i, sl in
+                slide(sl).tag(i)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: height)
-            .overlay(alignment: .bottom) { dots }
         }
-        .frame(width: size.width, height: height)
-        .clipped()
-        .animation(.easeInOut(duration: 0.6), value: page)
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .frame(height: height)
+        .overlay(alignment: wide ? .bottomTrailing : .bottom) { dots }
         // tajmer postoji samo dok se vrtuljak smije listati (ne budi procesor dok je
         // početna skrivena, odlistana, tijekom gledanja ili u načinu štednje energije)
         .task(id: autoplay && slides.count > 1 && !lowPower) {
             guard autoplay, slides.count > 1, !lowPower else { return }
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 9_000_000_000)
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
                 if Task.isCancelled { return }
                 autoStep = true
                 withAnimation(.easeInOut(duration: 0.6)) { page = (page + 1) % slides.count }
@@ -269,102 +241,150 @@ struct HmHero: View {
 
     @ViewBuilder private var dots: some View {
         if slides.count > 1 {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 ForEach(slides.indices, id: \.self) { n in
-                    Circle()
-                        .fill(n == page ? Lt.gold : Color.white.opacity(0.25))
-                        .frame(width: n == page ? 8 : 5, height: n == page ? 8 : 5)
-                        .overlay(Circle().stroke(Lt.gold.opacity(n == page ? 0.5 : 0), lineWidth: 1).padding(-3))
+                    Capsule()
+                        .fill(n == page ? Lt.gold : Color.white.opacity(0.4))
+                        .frame(width: n == page ? 26 : 7, height: 7)
                         .onTapGesture { withAnimation { page = n } }
                 }
             }
             .animation(.easeOut(duration: 0.25), value: page)
-            .padding(.bottom, wide ? 26 : 8)
+            .padding(.bottom, wide ? 60 : 22)
+            .padding(.trailing, wide ? 40 : 0)
         }
     }
 
-    private func gateView(_ sl: HmSlide) -> some View {
-        MoonGate(size: gate) {
-            ZStack {
-                HmImage(url: sl.backdrop ?? sl.image)
-                LinearGradient(colors: [.clear, Lt.ink.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-                if let zh = ZhTitle.usable(sl.zh) {
-                    ZhTitle(text: zh, width: gate * 0.84)
+    private func slide(_ sl: HmSlide) -> some View {
+        ZStack(alignment: wide ? .bottomLeading : .bottom) {
+            HmImage(url: wide ? sl.backdrop : sl.image, alignment: .top)
+                .frame(width: size.width, height: height)
+                .contentShape(Rectangle())
+                .onTapGesture { model.act("open", sl.href) }
+            if wide {
+                LinearGradient(colors: [Lt.ink.opacity(0.9), Lt.ink.opacity(0.4), Color.clear], startPoint: .leading, endPoint: UnitPoint(x: 0.75, y: 0.5))
+                    .allowsHitTesting(false)
+            }
+            LinearGradient(colors: [Lt.ink.opacity(0.45), Color.clear, Color.clear, Lt.ink.opacity(0.55), Lt.ink],
+                           startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
+            if wide { wideInfo(sl) } else { phoneInfo(sl) }
+        }
+        .frame(width: size.width, height: height)
+        .clipped()
+    }
+
+    @ViewBuilder private func logoOrTitle(_ sl: HmSlide, maxW: CGFloat, maxH: CGFloat, leading: Bool) -> some View {
+        let title = Text(sl.title)
+            .font(Lt.serif(wide ? 52 : 38, .bold))
+            .multilineTextAlignment(leading ? .leading : .center)
+            .foregroundColor(Lt.ivory)
+            .shadow(color: .black.opacity(0.6), radius: 10)
+        if let l = sl.logo, let url = URL(string: l) {
+            AsyncImage(url: url) { phase in
+                if case .success(let img) = phase {
+                    img.resizable().aspectRatio(contentMode: .fit)
+                        .shadow(color: .black.opacity(0.8), radius: 14, y: 4)
+                } else {
+                    title
                 }
             }
-        }
-        .contentShape(Circle())
-        .onTapGesture { model.act("open", sl.href) }
-        .accessibilityElement()
-        .accessibilityLabel(sl.title)
-        .accessibilityAddTraits(.isButton)
-    }
-
-    @ViewBuilder private func slide(_ sl: HmSlide) -> some View {
-        if wide {
-            HStack(spacing: 48) {
-                gateView(sl)
-                info(sl, leading: true)
-                    .frame(maxWidth: 480, alignment: .leading)
-            }
-            .padding(.top, top + 40)
-            .padding(.horizontal, 40)
-            .frame(width: size.width, height: height, alignment: .top)
+            .frame(maxWidth: maxW, maxHeight: maxH, alignment: leading ? .leading : .center)
         } else {
-            VStack(spacing: 0) {
-                gateView(sl).padding(.top, top + 58)
-                info(sl, leading: false).padding(.top, 22).padding(.horizontal, 24)
-                Spacer(minLength: 0)
-            }
-            .frame(width: size.width, height: height)
+            title
         }
     }
 
-    private func info(_ sl: HmSlide, leading: Bool) -> some View {
-        VStack(alignment: leading ? .leading : .center, spacing: 8) {
-            if leading, let st = sl.status {
-                Text(st.uppercased()).font(.system(size: 12, weight: .heavy)).kerning(3).foregroundColor(Lt.gold)
+    private func phoneInfo(_ sl: HmSlide) -> some View {
+        VStack(spacing: 10) {
+            logoOrTitle(sl, maxW: size.width * 0.78, maxH: 96, leading: false)
+                .padding(.bottom, 6)
+            Text(sl.line)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(.white.opacity(0.95))
+            HStack(spacing: 10) {
+                if let st = sl.status {
+                    Text(st.uppercased())
+                        .font(Lt.serif(12, .semibold))
+                        .kerning(1.4)
+                        .foregroundColor(Lt.gold)
+                        .padding(.horizontal, 9).padding(.vertical, 3)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Lt.gold.opacity(0.6), lineWidth: 1))
+                }
+                if sl.status != nil && sl.rating != nil { Text("•").foregroundColor(.white.opacity(0.5)) }
+                if let r = sl.rating { ratingBadge(r) }
             }
-            Text(sl.title)
-                .font(Lt.serif(leading ? 46 : 30, .bold))
-                .foregroundColor(Lt.ivory)
-                .multilineTextAlignment(leading ? .leading : .center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
+            buttons(sl).padding(.top, 10)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 52)
+    }
+
+    private func wideInfo(_ sl: HmSlide) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("POPULARNO U KINI")
+                .font(Lt.serif(13, .semibold))
+                .kerning(3)
+                .foregroundColor(Lt.gold)
+            logoOrTitle(sl, maxW: 440, maxH: 130, leading: true)
             HStack(spacing: 8) {
-                Text([sl.genres.first, sl.year, sl.status].compactMap { $0 }.joined(separator: " · ").uppercased())
-                    .foregroundColor(Lt.ivory.opacity(0.6))
-                if let r = sl.rating { Text("★ \(r)").foregroundColor(Lt.gold) }
+                if let r = sl.rating { ratingBadge(r) }
+                ForEach(sl.genres, id: \.self) { g in
+                    Text(g)
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Color.white.opacity(0.08), in: Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                }
             }
-            .font(.system(size: 12, weight: .bold))
-            .lineLimit(1)
-            if leading && !sl.overview.isEmpty {
+            if !sl.overview.isEmpty {
                 Text(sl.overview)
-                    .font(.system(size: 16))
-                    .foregroundColor(Lt.ivory.opacity(0.75))
-                    .lineLimit(4)
-                    .padding(.top, 4)
+                    .font(.body)
+                    .foregroundColor(.white.opacity(0.85))
+                    .lineLimit(3)
             }
-            buttons(sl, leading: leading).padding(.top, 10)
+            buttons(sl).padding(.top, 6)
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+        .padding(.leading, 40)
+        .padding(.bottom, 90)
+    }
+
+    private func ratingBadge(_ r: String) -> some View {
+        HStack(spacing: 5) {
+            Text("TMDB")
+                .font(.system(size: 10, weight: .black))
+                .foregroundColor(Lt.ink)
+                .padding(.horizontal, 4).padding(.vertical, 1)
+                .background(Lt.gold, in: RoundedRectangle(cornerRadius: 3))
+            Text(r).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.gold)
         }
     }
 
-    private func buttons(_ sl: HmSlide, leading: Bool) -> some View {
+    private func buttons(_ sl: HmSlide) -> some View {
         HStack(spacing: 12) {
             if let p = sl.play {
-                Button { model.act("open", p.href) } label: { GateButtonLabel(text: p.label) }
-                    .buttonStyle(HmPress())
-            }
-            if leading || sl.play == nil {
-                Button { model.act("open", sl.href) } label: {
-                    Text("Detalji")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(Lt.ivory.opacity(0.8))
-                        .padding(.horizontal, 18)
+                Button { model.act("open", p.href) } label: {
+                    Label(p.label, systemImage: "play.fill")
+                        .font(.system(size: 17, weight: .bold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 26)
                         .frame(height: 48)
+                        .background(Lt.ivory, in: Capsule())
+                        .foregroundColor(Lt.ink)
                 }
                 .buttonStyle(HmPress())
             }
+            Button { model.act("open", sl.href) } label: {
+                Text("Detalji")
+                    .font(.system(size: 17, weight: .bold))
+                    .padding(.horizontal, 26)
+                    .frame(height: 48)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                    .foregroundColor(Lt.ivory)
+            }
+            .buttonStyle(HmPress())
         }
     }
 }
@@ -417,34 +437,33 @@ struct HmRowView: View {
 
     private func open(_ c: HmCard) { model.act("open", c.href) }
 
-    // Nastavi gledati: visoki luk, napredak unutar luka, naslov ispod
+    // Nastavi gledati
     private func continueCard(_ c: HmCard) -> some View {
-        let w: CGFloat = wide ? 168 : min(width * 0.36, 150)
+        let w = wide ? 320 : min(width * 0.8, 360)
         return Button { open(c) } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                ZStack(alignment: .bottom) {
-                    HmImage(url: c.image)
-                    LinearGradient(colors: [Lt.ink.opacity(0.85), .clear], startPoint: .bottom, endPoint: .center)
+            ZStack(alignment: .bottomLeading) {
+                HmImage(url: c.image)
+                LinearGradient(colors: [Lt.ink.opacity(0.95), Lt.ink.opacity(0.35), Color.clear], startPoint: .bottom, endPoint: .top)
+                VStack(alignment: .leading, spacing: 1) {
+                    if let l = c.label { Text(l).font(.system(size: 12, weight: .heavy)).foregroundColor(.white.opacity(0.9)) }
+                    Text(c.title).font(Lt.serif(19, .bold)).foregroundColor(Lt.ivory).lineLimit(1)
+                    if let s = c.sub { Text(s).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.6)).lineLimit(1) }
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.2))
-                            Capsule().fill(Lt.jade).frame(width: g.size.width * CGFloat(min(max(c.progress ?? 0, 0), 1)))
+                            Capsule().fill(Color.white.opacity(0.15))
+                            Capsule().fill(accent).frame(width: g.size.width * CGFloat(min(max(c.progress ?? 0, 0), 1)))
                         }
                     }
                     .frame(height: 3)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
+                    .padding(.top, 7)
                 }
-                .frame(width: w, height: w * 1.45)
-                .overlay(alignment: .top) { badge(c).padding(.top, w * 0.22) }
-                .arch()
-                Text(c.title).font(Lt.serif(15, .semibold)).foregroundColor(Lt.ivory).lineLimit(1).padding(.top, 8)
-                Text([c.label, c.sub].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(Lt.ivory.opacity(0.5))
-                    .lineLimit(1)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
             }
-            .frame(width: w, alignment: .leading)
+            .frame(width: w, height: w / 16 * 9.4)
+            .overlay(alignment: .topTrailing) { badge(c).padding(12) }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
         }
         .buttonStyle(HmPress())
         .contextMenu {
@@ -492,8 +511,9 @@ struct HmRowView: View {
                 .padding(.bottom, 10)
             }
             .frame(width: w, height: w * 9 / 16)
-            .overlay(alignment: .top) { badge(c).padding(.top, 14) }
-            .arch(top: w * 0.32, bottom: 12)
+            .overlay(alignment: .topLeading) { badge(c).padding(12) }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
         }
         .buttonStyle(HmPress())
     }
@@ -512,7 +532,7 @@ struct HmRowView: View {
                     }
                 }
                 .frame(width: w, height: w * 1.5)
-                .overlay(alignment: .bottomLeading) {
+                .overlay(alignment: .topLeading) {
                     if let r = c.rating {
                         HStack(spacing: 2) {
                             Text("★").foregroundColor(Lt.gold)
@@ -524,9 +544,10 @@ struct HmRowView: View {
                         .padding(6)
                     }
                 }
-                .arch()
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.05), lineWidth: 1))
                 Text(c.title)
-                    .font(Lt.serif(15, .semibold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundColor(Lt.ivory)
                     .lineLimit(1)
                     .padding(.top, 5)
@@ -548,7 +569,8 @@ struct HmRowView: View {
                 rank(c.rank ?? 0, size: size)
                 HmImage(url: c.image)
                     .frame(width: w, height: w * 1.5)
-                    .arch()
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
             }
         }
         .buttonStyle(HmPress())

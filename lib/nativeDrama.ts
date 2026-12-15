@@ -71,6 +71,7 @@ function buildState(d: DramaInput) {
     metaId,
     title: tv.name,
     original: tv.original_name && tv.original_name !== tv.name ? tv.original_name : null,
+    logo: img(tv.logo, "w500") ?? null,
     backdrop: img(tv.backdrop_path, "w1280") ?? img(tv.poster_path, "w780") ?? null,
     poster: img(tv.poster_path, "w500") ?? null,
     tint: hslHex(d.tint),

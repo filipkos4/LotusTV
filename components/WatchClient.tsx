@@ -24,7 +24,6 @@ interface Props {
   metaId: string;
   videoId: string;
   name: string;
-  original?: string;
   poster?: string;
   seriesPoster?: string;
   background?: string;
@@ -41,12 +40,13 @@ interface Props {
 
 type Entry = { stream: Stream; addon: string; key: string };
 
-/** Ide li izvor u VLC player (ovisno o Postavke → Reprodukcija → Player) */
+/** Ide li izvor u VLC ili Infuse (ovisno o Postavke → Reprodukcija → Player) */
 function goesToVlc(stream: Stream) {
   if (!hasNativePlayer()) return false;
   const mode = getSettings().player;
-  return mode === "vlc" || (mode === "auto" && needsVlc(stream));
+  return mode === "vlc" || mode === "infuse" || (mode === "auto" && needsVlc(stream));
 }
+const usesInfuse = () => hasNativePlayer() && getSettings().player === "infuse";
 
 /** Odakle krenuti: zadnja pozicija (ako je uključeno i epizoda nije pogledana) */
 function resumeTime(videoId: string) {
@@ -125,6 +125,16 @@ export function WatchClient(p: Props) {
       const labeled = labelSubtitles([...(e.stream.subtitles ?? []), ...fromAddons]).slice(0, 40);
       const sp = getSeriesPrefs(p.metaId);
       const pick = pickSubtitle(labeled, sp.subLang);
+      if (usesInfuse()) {
+        // Infuse: vlastita aplikacija; javlja samo da je otvorena, napredak ne vraća
+        const q = new URLSearchParams({ url: e.stream.url });
+        if (pick) q.set("sub", pick.url);
+        const at = resumeTime(p.videoId);
+        if (at > 0) q.set("position", String(Math.floor(at)));
+        if (bh?.filename) q.set("filename", bh.filename);
+        window.location.href = `infuse://x-callback-url/play?${q.toString().replace(/\+/g, "%20")}`;
+        return;
+      }
       const all = readProgress();
       setPlayerOpen(true);
       try {
@@ -264,13 +274,13 @@ export function WatchClient(p: Props) {
   }, [native, p.episodes, p.videoId, epTick]);
   const watchState = native && !selected ? {
     title: p.name,
-    zh: p.original && p.original !== p.name ? p.original : null,
     label: p.label ?? null,
     episodeTitle: epTitle ?? null,
     backdrop: p.background ?? p.poster ?? p.seriesPoster ?? null,
     poster: p.poster ?? p.seriesPoster ?? null,
+    logo: p.logo ?? null,
     next: p.next?.label ?? null,
-    status: nativeEntry ? { kind: "continue", text: "Nastavi gledati", sub: "Reproducira se u VLC-u" }
+    status: nativeEntry ? { kind: "continue", text: "Nastavi gledati", sub: usesInfuse() ? "Otvoreno u Infuseu" : "Reproducira se u VLC-u" }
       : searching ? { kind: "searching", text: groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore…") : "Pokrećem…", sub: null }
       : best && resumeAt > 0 ? { kind: "resume", text: `Nastavi od ${clock(resumeAt)}`, sub: null } : null,
     filters: ["all", ...addons].map((a) => ({ id: a, label: a === "all" ? "Sve" : a })),
@@ -287,7 +297,7 @@ export function WatchClient(p: Props) {
           name: (e.stream.name ?? e.addon).trim(),
           body: (e.stream.description ?? e.stream.title ?? "").trim(),
           size: bytes ? fmtBytes(bytes) : null,
-          tags: [vlc && "VLC", kind === "youtube" && "YouTube", kind === "external" && "Vanjska stranica", kind === "torrent" && "Torrent bez debrida"].filter(Boolean),
+          tags: [vlc && (usesInfuse() ? "Infuse" : "VLC"), kind === "youtube" && "YouTube", kind === "external" && "Vanjska stranica", kind === "torrent" && "Torrent bez debrida"].filter(Boolean),
           best: best?.key === e.key,
           active: nativeEntry?.key === e.key,
           disabled: kind === "torrent",
@@ -589,7 +599,7 @@ function SourceCard({ e, best, active, vlc, onPlay }: { e: Entry; best: boolean;
   const name = (e.stream.name ?? e.addon).trim();
   const body = (e.stream.description ?? e.stream.title ?? "").trim();
   const bytes = e.stream.behaviorHints?.videoSize;
-  const tags = [best && "Najbolje", vlc && "VLC", kind === "youtube" && "YouTube", kind === "external" && "Vanjska stranica", disabled && "Torrent bez debrida"].filter(Boolean) as string[];
+  const tags = [best && "Najbolje", vlc && (usesInfuse() ? "Infuse" : "VLC"), kind === "youtube" && "YouTube", kind === "external" && "Vanjska stranica", disabled && "Torrent bez debrida"].filter(Boolean) as string[];
 
   return (
     <li>

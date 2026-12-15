@@ -4,8 +4,6 @@ import { dramaHref, titleHref } from "./mappers";
 
 interface WatchInfo {
   name: string;
-  /** izvorni (kineski) naziv */
-  original?: string;
   backdrop?: string;
   seriesPoster?: string;
   /** pozadina serije i logo (naslov kao slika) */
@@ -38,7 +36,6 @@ export async function resolveWatch(type: string, metaId: string, videoId: string
         else if (tv.seasons.some((x) => x.season_number === s + 1 && x.episode_count > 0)) next = { videoId: `${metaId}:${s + 1}:1`, label: `S${s + 1} E1` };
         return {
           name: tv.name,
-          original: tv.original_name,
           backdrop: img(ep?.still_path, "w1280") ?? img(tv.backdrop_path, "w1280"),
           seriesPoster: img(tv.poster_path, "w342"),
           background: img(tv.backdrop_path, "w1280") ?? img(ep?.still_path, "w1280"),

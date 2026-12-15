@@ -98,7 +98,8 @@ final class EpisodeCell: UITableViewCell {
     private let card = UIView()
     private let thumb = UIView()
     private let still = UIImageView()
-    private let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterialDark))
+    // tamni sloj umjesto živog zamućenja: isti dojam, bez stalnog GPU rada pri pomicanju
+    private let shade: UIView = { let v = UIView(); v.backgroundColor = UIColor.black.withAlphaComponent(0.55); return v }()
     private let number = UILabel()
     private let seal = UILabel()
     private let check = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
@@ -126,7 +127,7 @@ final class EpisodeCell: UITableViewCell {
         thumb.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(thumb)
 
-        for v in [still, blur, number] as [UIView] {
+        for v in [still, shade, number] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             thumb.addSubview(v)
             NSLayoutConstraint.activate([
@@ -214,7 +215,7 @@ final class EpisodeCell: UITableViewCell {
         accessibilityLabel = [titleLabel.text, subLabel.text].compactMap { $0 }.joined(separator: ", ")
 
         let hasStill = e.still != nil
-        blur.isHidden = hasStill
+        shade.isHidden = hasStill
         number.isHidden = hasStill
         number.text = n
         number.textColor = Self.ivory.withAlphaComponent(dim ? 0.35 : 0.9)

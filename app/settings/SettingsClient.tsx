@@ -87,7 +87,7 @@ function Icon({ cat, size = 44 }: { cat: Cat; size?: number }) {
 }
 
 const AUDIO_LABEL: Record<Settings["audioLang"], string> = { zh: "Mandarinski", yue: "Kantonski", en: "Engleski", any: "Kako je u datoteci" };
-const PLAYER_LABEL: Record<Settings["player"], string> = { vlc: "VLC player", auto: "Automatski player", web: "Ugrađeni player" };
+const PLAYER_LABEL: Record<Settings["player"], string> = { vlc: "VLC player", infuse: "Infuse", auto: "Automatski player", web: "Ugrađeni player" };
 
 /** Kratki pregled trenutnih postavki za popis kategorija (umjesto općenitog opisa) */
 function useSummaries(s: Settings): Record<string, string> {
@@ -307,6 +307,7 @@ function Playback({ s, set }: P) {
           onChange={(player) => set({ player })}
           options={[
             { value: "vlc", label: "Uvijek VLC player", desc: "Preporučeno. Sve se pušta u VLC playeru preko cijelog zaslona." },
+            { value: "infuse", label: "Infuse", desc: "Otvara izvor u aplikaciji Infuse (s titlom i nastavkom). Napredak se ne vraća u LotusTV." },
             { value: "auto", label: "Automatski", desc: "MP4 u ugrađenom playeru, a MKV/DTS u VLC playeru." },
             { value: "web", label: "Ugrađeni player", desc: "Sustavni player. VLC samo ako izvor ne radi." },
           ]}

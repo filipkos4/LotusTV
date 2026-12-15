@@ -11,8 +11,6 @@ import { tap } from "@/lib/haptics";
 export interface HeroSlide {
   href: string;
   title: string;
-  /** izvorni (kineski) naziv */
-  original?: string;
   backdrop?: string;
   logo?: string;
   overview?: string;

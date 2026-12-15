@@ -43,7 +43,6 @@ export function WatchPageClient() {
       metaId={metaId}
       videoId={videoId}
       name={info?.name ?? "LotusTV"}
-      original={info?.original}
       poster={info?.backdrop}
       seriesPoster={info?.seriesPoster}
       background={info?.background}

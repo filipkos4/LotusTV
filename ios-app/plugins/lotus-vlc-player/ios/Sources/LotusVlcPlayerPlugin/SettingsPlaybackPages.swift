@@ -158,6 +158,7 @@ struct PlaybackPage: View {
             Section {
                 Picker("Player", selection: model.bind(\.player, "player")) {
                     Text("Uvijek VLC player").tag("vlc")
+                    Text("Infuse").tag("infuse")
                     Text("Automatski").tag("auto")
                     Text("Ugrađeni player").tag("web")
                 }
@@ -252,6 +253,7 @@ struct PlaybackPage: View {
         switch model.s.player {
         case "auto": return "MP4 u ugrađenom playeru, a MKV/DTS u VLC playeru."
         case "web": return "Sustavni player. VLC samo ako izvor ne radi."
+        case "infuse": return "Izvori se otvaraju u aplikaciji Infuse, s odabranim titlom i nastavkom. Infuse ne javlja napredak natrag, pa epizodu označi pogledanom na stranici serije."
         default: return "Preporučeno. VLC pušta sve: MKV, HEVC, DTS, AC3 i titlove ugrađene u video."
         }
     }

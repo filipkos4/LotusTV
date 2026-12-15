@@ -6,7 +6,7 @@ import { readCached } from "./storeCache";
 // Sve postavke aplikacije na jednom mjestu (localStorage, samo na ovom uređaju).
 export interface Settings {
   // Reprodukcija
-  player: "vlc" | "auto" | "web";
+  player: "vlc" | "infuse" | "auto" | "web";
   resume: "auto" | "start";
   autoplayNext: boolean;
   nextCountdown: number; // s
