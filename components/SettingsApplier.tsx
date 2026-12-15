@@ -7,12 +7,13 @@ import { checkNewEpisodes, onNotificationTap, rescheduleNotifications } from "@/
 import { startAutoSync } from "@/lib/sync";
 import { startSimkl } from "@/lib/simkl";
 import { installNavTrail } from "@/lib/navTrail";
+import { installInfuseReturn } from "@/lib/infuse";
 
 /** Primjenjuje postavke izgleda i pokreće provjeru novih epizoda */
 export function SettingsApplier() {
   const [{ accent, notifyNew, notifyHour }] = useSettings();
   const router = useRouter();
-  useEffect(() => installNavTrail(), []);
+  useEffect(() => { installNavTrail(); installInfuseReturn(); }, []);
 
   useEffect(() => {
     const a = ACCENTS.find((x) => x.value === accent) ?? ACCENTS[0];

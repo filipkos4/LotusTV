@@ -307,7 +307,7 @@ function Playback({ s, set }: P) {
           onChange={(player) => set({ player })}
           options={[
             { value: "vlc", label: "Uvijek VLC player", desc: "Preporučeno. Sve se pušta u VLC playeru preko cijelog zaslona." },
-            { value: "infuse", label: "Infuse", desc: "Otvara izvor u aplikaciji Infuse (s titlom i nastavkom). Napredak se ne vraća u LotusTV." },
+            { value: "infuse", label: "Infuse", desc: "Otvara izvor u aplikaciji Infuse (s titlom i nastavkom). Kad zatvoriš Infuse, LotusTV zapamti dokle si stigao." },
             { value: "auto", label: "Automatski", desc: "MP4 u ugrađenom playeru, a MKV/DTS u VLC playeru." },
             { value: "web", label: "Ugrađeni player", desc: "Sustavni player. VLC samo ako izvor ne radi." },
           ]}

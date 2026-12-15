@@ -51,7 +51,24 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 /// Glavni ekran: Capacitor WebView s gestom za povratak i dodatkom za vanjske playere.
 class MainViewController: CAPBridgeViewController {
+    /// lotustv:// link kojim je aplikacija pokrenuta (povratak iz Infusea)
+    static var launchCallback: String?
+
+    private static func js(_ s: String) -> String {
+        (try? JSONEncoder().encode(s)).flatMap { String(data: $0, encoding: .utf8) } ?? "null"
+    }
+
+    /// Povratni link stranici: window.__lotusCallback + događaj "lotus:callback"
+    func deliverCallback(_ url: String) {
+        webView?.evaluateJavaScript("window.__lotusCallback=\(Self.js(url));window.dispatchEvent(new Event('lotus:callback'))")
+    }
+
     override open func capacitorDidLoad() {
+        if let u = Self.launchCallback {
+            Self.launchCallback = nil
+            webView?.configuration.userContentController.addUserScript(
+                WKUserScript(source: "window.__lotusCallback=\(Self.js(u))", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         bridge?.registerPluginInstance(ExternalAppsPlugin())
         bridge?.registerPluginInstance(TabBarPlugin())
         webView?.allowsBackForwardNavigationGestures = true

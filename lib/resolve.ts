@@ -17,6 +17,8 @@ interface WatchInfo {
   episodes?: { videoId: string; label: string; title: string; still?: string }[];
   /** ekran na pauzi u playeru: opis epizode i glumci */
   pause?: PauseInfo;
+  /** trajanje epizode u sekundama (TMDB), kad player ne javi svoje */
+  runtime?: number;
 }
 type PauseInfo = { overview?: string; meta: string; cast: { name: string; role: string; photo?: string }[] };
 
@@ -44,6 +46,7 @@ export async function resolveWatch(type: string, metaId: string, videoId: string
           episodeTitle: ep?.name && !/^Episode \d+$/i.test(ep.name) ? ep.name : undefined,
           backHref: dramaHref(tmdbId),
           next,
+          runtime: (ep?.runtime ?? tv.episode_run_time?.[0] ?? 0) * 60 || undefined,
           pause: {
             overview: ep?.overview?.trim() || tv.overview || undefined,
             meta: [

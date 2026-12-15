@@ -7,6 +7,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
+        // pokrenuta povratnim linkom (npr. iz Infusea): stranica ga pročita čim se učita
+        MainViewController.launchCallback = connectionOptions.urlContexts.first { $0.url.scheme == "lotustv" }?.url.absoluteString
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = MainViewController()
         window?.makeKeyAndVisible()
@@ -15,6 +17,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for c in URLContexts where c.url.scheme == "lotustv" {
+            (window?.rootViewController as? MainViewController)?.deliverCallback(c.url.absoluteString)
+        }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 

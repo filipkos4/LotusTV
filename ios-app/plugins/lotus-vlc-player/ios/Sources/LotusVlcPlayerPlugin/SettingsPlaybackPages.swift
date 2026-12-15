@@ -253,7 +253,7 @@ struct PlaybackPage: View {
         switch model.s.player {
         case "auto": return "MP4 u ugrađenom playeru, a MKV/DTS u VLC playeru."
         case "web": return "Sustavni player. VLC samo ako izvor ne radi."
-        case "infuse": return "Izvori se otvaraju u aplikaciji Infuse, s odabranim titlom i nastavkom. Infuse ne javlja napredak natrag, pa epizodu označi pogledanom na stranici serije."
+        case "infuse": return "Izvori se otvaraju u aplikaciji Infuse (najnovija verzija), s odabranim titlom i nastavkom. Kad zatvoriš Infuse, LotusTV zapamti dokle si stigao."
         default: return "Preporučeno. VLC pušta sve: MKV, HEVC, DTS, AC3 i titlove ugrađene u video."
         }
     }

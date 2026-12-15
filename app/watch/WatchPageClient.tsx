@@ -53,6 +53,7 @@ export function WatchPageClient() {
       next={info?.next}
       episodes={info?.episodes}
       pause={info?.pause}
+      runtime={info?.runtime}
       auto={sp.get("auto") === "1"}
     />
   );

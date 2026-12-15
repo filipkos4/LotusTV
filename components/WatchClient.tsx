@@ -18,6 +18,7 @@ import { streamInfo, type StreamInfo } from "@/lib/streamInfo";
 import { FadeImg } from "@/components/FadeImg";
 import { useNativeScreen, type ScreenAction } from "@/lib/nativeScreen";
 import { previousIs } from "@/lib/navTrail";
+import { infuseLink } from "@/lib/infuse";
 
 interface Props {
   type: string;
@@ -34,6 +35,8 @@ interface Props {
   next?: { videoId: string; label: string };
   episodes?: { videoId: string; label: string; title: string; still?: string }[];
   pause?: { overview?: string; meta: string; cast: { name: string; role: string; photo?: string }[] };
+  /** trajanje epizode u sekundama (TMDB) */
+  runtime?: number;
   /** došao s "▶ Pusti": odmah pokreni najbolji izvor */
   auto?: boolean;
 }
@@ -126,13 +129,17 @@ export function WatchClient(p: Props) {
       const sp = getSeriesPrefs(p.metaId);
       const pick = pickSubtitle(labeled, sp.subLang);
       if (usesInfuse()) {
-        // Infuse: vlastita aplikacija; javlja samo da je otvorena, napredak ne vraća
-        const q = new URLSearchParams({ url: e.stream.url });
-        if (pick) q.set("sub", pick.url);
-        const at = resumeTime(p.videoId);
-        if (at > 0) q.set("position", String(Math.floor(at)));
-        if (bh?.filename) q.set("filename", bh.filename);
-        window.location.href = `infuse://x-callback-url/play?${q.toString().replace(/\+/g, "%20")}`;
+        // Infuse: vanjska aplikacija; poziciju javi natrag kad se zatvori (lib/infuse.ts)
+        window.location.href = infuseLink({
+          url: e.stream.url,
+          sub: pick?.url,
+          position: resumeTime(p.videoId),
+          filename: bh?.filename,
+          entry: {
+            url: e.stream.url, videoId: p.videoId, metaId: p.metaId, type: p.type, name: p.name, poster: p.poster, seriesPoster: p.seriesPoster,
+            label: p.label, episodeTitle: p.episodeTitle, next: p.next, duration: readProgress()[p.videoId]?.duration || p.runtime || 0,
+          },
+        });
         return;
       }
       const all = readProgress();
@@ -162,7 +169,7 @@ export function WatchClient(p: Props) {
         throw err;
       }
     },
-    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next?.label, p.poster, p.seriesPoster, p.episodes, p.pause],
+    [p.type, p.videoId, p.metaId, p.name, p.label, p.episodeTitle, p.next, p.poster, p.seriesPoster, p.episodes, p.pause, p.runtime],
   );
 
   const choose = useCallback(
@@ -243,6 +250,12 @@ export function WatchClient(p: Props) {
       }),
     ];
     return () => { handles.forEach((h) => h.then((x) => x.remove())); };
+  }, []);
+  // povratak iz Infusea (lib/infuse.ts) osvježi napredak epizoda
+  useEffect(() => {
+    const f = () => setEpTick((n) => n + 1);
+    window.addEventListener("lotus:player-closed", f);
+    return () => window.removeEventListener("lotus:player-closed", f);
   }, []);
 
   const visible = settings.hideUnplayable ? entries.filter((e) => ["direct", "youtube"].includes(playKind(e.stream))) : entries;
