@@ -307,7 +307,7 @@ struct LibraryPage: View {
             HStack(spacing: 12) {
                 HmImage(url: e.backdrop)
                     .frame(width: 112, height: 63)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(ArchShape(top: 24, bottom: 8))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(e.title).font(.system(size: 15, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                     Text([e.nextLabel.map { "Dalje: \($0)" } ?? "Nastavi", e.total.map { "\(e.eps) od \($0)" }].compactMap { $0 }.joined(separator: " · "))
@@ -466,19 +466,18 @@ struct LibraryPage: View {
                             }
                         }
                     )
-                    .overlay(alignment: .topLeading) {
+                    .overlay(alignment: .top) {
                         if let sc = e.score {
                             Text("★ \(Int(sc))")
                                 .font(.system(size: 11, weight: .heavy))
                                 .foregroundColor(Lt.gold)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(Lt.ink.opacity(0.62), in: Capsule())
-                                .padding(6)
+                                .padding(.top, 16)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
-                Text(e.title).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1).padding(.top, 5)
+                    .arch()
+                Text(e.title).font(Lt.serif(14, .semibold)).foregroundColor(Lt.ivory).lineLimit(1).padding(.top, 5)
                 Text(e.eps > 0 || e.total != nil ? epsText(e) : (e.year ?? ""))
                     .font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
             }
@@ -513,7 +512,7 @@ struct LibraryPage: View {
                 HStack(spacing: 12) {
                     HmImage(url: e.poster)
                         .frame(width: 52, height: 78)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .clipShape(ArchShape(bottom: 6))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(e.title).font(.system(size: 16, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                         HStack(spacing: 5) {

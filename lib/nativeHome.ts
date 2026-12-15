@@ -100,6 +100,7 @@ function slideState(s: HeroSlide) {
     id: s.href,
     href: s.href,
     title: s.title,
+    zh: s.original && s.original !== s.title ? s.original : null,
     image: s.poster ?? s.backdrop ?? null,
     backdrop: s.backdrop ?? s.poster ?? null,
     logo: s.logo ?? null,

@@ -251,13 +251,13 @@ struct SearchPage: View {
                         .shadow(color: .black.opacity(0.5), radius: 4)
                         .padding(.horizontal, 12).padding(.bottom, 10)
                 }
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .bottomTrailing) {
                     if on {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundColor(.white).padding(9)
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundColor(Lt.gold).padding(9)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(on ? Color.white : Color.white.opacity(0.1), lineWidth: on ? 2.5 : 1))
+                .clipShape(ArchShape(top: 44, bottom: 12))
+                .overlay(ArchShape(top: 44, bottom: 12).stroke(on ? Lt.gold : Color.white.opacity(0.1), lineWidth: on ? 2 : 1))
         }
         .buttonStyle(HmPress())
     }
@@ -370,27 +370,26 @@ struct SearchPage: View {
     }
 
     private func top(_ t: SrTop) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let d: CGFloat = wide ? 300 : 230
+        return VStack(spacing: 14) {
             LtSectionTitle(text: "Najbolji rezultat", size: wide ? 25 : 22)
             Button { model.act("open", t.href) } label: {
-                Color.clear
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay(HmImage(url: t.image))
-                    .overlay(LinearGradient(colors: [Color.black.opacity(0.95), Color.black.opacity(0.3), .clear], startPoint: .bottom, endPoint: .top))
-                    .overlay(alignment: .bottomLeading) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(t.title).font(Lt.serif(23, .bold)).foregroundColor(Lt.ivory).lineLimit(2).multilineTextAlignment(.leading)
-                            HStack(spacing: 8) {
-                                if !t.meta.isEmpty { Text(t.meta).foregroundColor(.white.opacity(0.7)).lineLimit(1) }
-                                if let r = t.rating { Text("★ \(r)").foregroundColor(Lt.gold) }
-                            }
-                            .font(.system(size: 14, weight: .semibold))
+                VStack(spacing: 10) {
+                    MoonGate(size: d) {
+                        ZStack {
+                            HmImage(url: t.image)
+                            LinearGradient(colors: [.clear, Lt.ink.opacity(0.3)], startPoint: .top, endPoint: .bottom)
                         }
-                        .padding(16)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
-                    .frame(maxWidth: wide ? 560 : .infinity, alignment: .leading)
+                    Text(t.title).font(Lt.serif(24, .bold)).foregroundColor(Lt.ivory).multilineTextAlignment(.center).lineLimit(2)
+                    HStack(spacing: 8) {
+                        if !t.meta.isEmpty { Text(t.meta.uppercased()).foregroundColor(Lt.ivory.opacity(0.55)).lineLimit(1) }
+                        if let r = t.rating { Text("★ \(r)").foregroundColor(Lt.gold) }
+                    }
+                    .font(.system(size: 12, weight: .bold))
+                    .kerning(1.2)
+                }
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(HmPress())
         }
@@ -408,7 +407,9 @@ struct SearchPage: View {
                                 DrImage(url: p.photo)
                                     .frame(width: wide ? 112 : 88, height: wide ? 112 : 88)
                                     .clipShape(Circle())
-                                    .overlay(Circle().stroke(Color.white.opacity(0.08), lineWidth: 2))
+                                    .overlay(Circle().stroke(Lt.gold.opacity(0.35), lineWidth: 1))
+                                    .padding(3)
+                                    .overlay(Circle().stroke(Lt.gold.opacity(0.15), lineWidth: 1))
                                 Text(p.name)
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundColor(Lt.ivory)
@@ -453,7 +454,7 @@ struct SearchPage: View {
                 Color.clear
                     .aspectRatio(2 / 3, contentMode: .fit)
                     .overlay(HmImage(url: c.poster))
-                    .overlay(alignment: .topTrailing) {
+                    .overlay(alignment: .bottomTrailing) {
                         if let r = c.rating {
                             Text("★ \(r)")
                                 .font(.system(size: 11, weight: .heavy))
@@ -463,10 +464,9 @@ struct SearchPage: View {
                                 .padding(6)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+                    .arch()
                 Text(c.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Lt.serif(14, .semibold))
                     .foregroundColor(Lt.ivory)
                     .lineLimit(1)
                 if let sub = c.sub {
@@ -480,7 +480,7 @@ struct SearchPage: View {
     private var skeleton: some View {
         LazyVGrid(columns: columns, spacing: 18) {
             ForEach(0..<9, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                ArchShape()
                     .fill(Color.white.opacity(0.06))
                     .aspectRatio(2 / 3, contentMode: .fit)
             }

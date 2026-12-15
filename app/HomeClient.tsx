@@ -33,6 +33,7 @@ async function loadHome() {
   const slides: HeroSlide[] = top.map((t, i) => ({
     href: dramaHref(t.id),
     title: t.name,
+    original: t.original_name,
     backdrop: img(t.backdrop_path, "original"),
     logo: img(details[i]?.logo, "w500"),
     overview: details[i]?.overview ?? t.overview,

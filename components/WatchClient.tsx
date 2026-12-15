@@ -24,6 +24,7 @@ interface Props {
   metaId: string;
   videoId: string;
   name: string;
+  original?: string;
   poster?: string;
   seriesPoster?: string;
   background?: string;
@@ -263,6 +264,7 @@ export function WatchClient(p: Props) {
   }, [native, p.episodes, p.videoId, epTick]);
   const watchState = native && !selected ? {
     title: p.name,
+    zh: p.original && p.original !== p.name ? p.original : null,
     label: p.label ?? null,
     episodeTitle: epTitle ?? null,
     backdrop: p.background ?? p.poster ?? p.seriesPoster ?? null,

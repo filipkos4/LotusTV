@@ -126,7 +126,7 @@ struct DramaPage: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             hero(width: geo.size.width, top: geo.safeAreaInsets.top).id("top")
-                            header.padding(.horizontal, 16).padding(.top, -70)
+                            header.padding(.horizontal, 16).padding(.top, 4)
                             content.padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 32)
                         }
                         .frame(maxWidth: 1100, alignment: .leading)
@@ -160,15 +160,28 @@ struct DramaPage: View {
 
     // MARK: Zaglavlje
 
+    /// Okrugla vrata sa slikom serije, svjetlom iz nje i tuš-brdima
     private func hero(width: CGFloat, top: CGFloat) -> some View {
-        let h = min(max(width * (wide ? 0.45 : 0.72), 280), 560) + top
-        return DrImage(url: s.backdrop)
-            .frame(height: h)
-            .frame(maxWidth: .infinity)
-            .overlay(
-                LinearGradient(colors: [.black.opacity(0.35), .clear, tint.opacity(0.6), Lt.ink],
-                               startPoint: .top, endPoint: .bottom)
-            )
+        let gate = wide ? min(width * 0.34, 400) : min(width * 0.7, 310)
+        let h = top + 56 + gate + 24
+        return ZStack(alignment: .top) {
+            AmbientGlow(url: s.backdrop ?? s.poster, opacity: 0.55)
+                .frame(width: width, height: h + 60)
+            InkHills()
+                .frame(width: width, height: gate * 0.75)
+                .offset(y: top + 56 + gate * 0.45)
+            MoonGate(size: gate) {
+                ZStack {
+                    DrImage(url: s.backdrop ?? s.poster)
+                    LinearGradient(colors: [.clear, Lt.ink.opacity(0.3)], startPoint: .top, endPoint: .bottom)
+                    if let zh = ZhTitle.usable(s.original) {
+                        ZhTitle(text: zh, width: gate * 0.84)
+                    }
+                }
+            }
+            .padding(.top, top + 56)
+        }
+        .frame(width: width, height: h, alignment: .top)
     }
 
     private var backButton: some View {
@@ -183,21 +196,9 @@ struct DramaPage: View {
     }
 
     private var header: some View {
-        VStack(alignment: wide ? .leading : .center, spacing: 10) {
-            if let logo = s.logo, let url = URL(string: logo) {
-                AsyncImage(url: url) { phase in
-                    if case .success(let img) = phase {
-                        img.resizable().aspectRatio(contentMode: .fit)
-                    } else {
-                        titleText
-                    }
-                }
-                .frame(maxWidth: wide ? 360 : 260, maxHeight: wide ? 120 : 90)
-                .shadow(color: .black.opacity(0.6), radius: 12)
-            } else {
-                titleText
-            }
-            if let o = s.original {
+        VStack(alignment: .center, spacing: 10) {
+            titleText
+            if let o = s.original, ZhTitle.usable(o) == nil {
                 Text(o).font(Lt.serif(16, .regular)).foregroundColor(Lt.gold.opacity(0.9))
             }
             metaLine
@@ -234,13 +235,13 @@ struct DramaPage: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var titleText: some View {
         Text(s.title)
             .font(Lt.serif(wide ? 40 : 30, .bold))
-            .multilineTextAlignment(wide ? .leading : .center)
+            .multilineTextAlignment(.center)
             .foregroundColor(Lt.ivory)
             .shadow(color: .black.opacity(0.5), radius: 8)
     }
@@ -270,16 +271,8 @@ struct DramaPage: View {
     private var actions: some View {
         HStack(spacing: 10) {
             if let r = s.resume {
-                Button { model.act("play", r.href) } label: {
-                    Label(r.label, systemImage: "play.fill")
-                        .font(.headline)
-                        .lineLimit(1)
-                        .frame(maxWidth: wide ? nil : .infinity)
-                        .padding(.horizontal, wide ? 28 : 12)
-                        .frame(height: 48)
-                        .background(Lt.ivory, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .foregroundColor(Lt.ink)
-                }
+                Button { model.act("play", r.href) } label: { GateButtonLabel(text: r.label) }
+                    .buttonStyle(HmPress())
             }
             Button { showTrack = true } label: {
                 HStack(spacing: 6) {
@@ -288,9 +281,9 @@ struct DramaPage: View {
                     Text(s.track.label ?? "Moja lista").lineLimit(1)
                 }
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .frame(height: 48)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
                 .foregroundColor(Lt.ivory)
             }
             if let t = s.trailer, let url = URL(string: t) {
@@ -298,13 +291,12 @@ struct DramaPage: View {
                     Image(systemName: "film")
                         .font(.system(size: 17, weight: .semibold))
                         .frame(width: 48, height: 48)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1))
                         .foregroundColor(Lt.ivory)
                 }
                 .accessibilityLabel("Trailer")
             }
         }
-        .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
     }
 
     // MARK: Kartice
@@ -415,8 +407,8 @@ struct DramaPage: View {
                         Color.clear
                             .aspectRatio(2.0 / 3.0, contentMode: .fit)
                             .overlay(DrImage(url: t.poster))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(alignment: .topTrailing) {
+                            .arch()
+                            .overlay(alignment: .bottomTrailing) {
                                 if let r = t.rating {
                                     Text("★ \(r)")
                                         .font(.caption2.weight(.bold))
@@ -490,7 +482,7 @@ struct DrEpisodeRow: View {
                             .background(Lt.ink.opacity(0.55), in: Circle())
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .clipShape(ArchShape(top: 28, bottom: 8))
                 .opacity(e.watched ? 0.7 : 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(e.number). \(e.title)")
