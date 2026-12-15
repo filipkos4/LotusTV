@@ -24,7 +24,9 @@ final class LtImages {
 
     /// veličina zaokružena na korake od 64 px: mala promjena okvira ne dekodira sliku ponovno
     static func key(_ url: URL, _ px: CGSize) -> String {
-        let w = Int((px.width / 64).rounded(.up)) * 64, h = Int((px.height / 64).rounded(.up)) * 64
+        // male slike (svjetlo iza vrata) imaju svoj ključ, da se ne pomiješaju sa sličicama
+        let r = { (v: CGFloat) in v < 64 ? Int(v.rounded(.up)) : Int((v / 64).rounded(.up)) * 64 }
+        let w = r(px.width), h = r(px.height)
         return "\(url.absoluteString)|\(w)x\(h)"
     }
 

@@ -11,9 +11,8 @@ struct HmSlide: Codable, Identifiable {
     var title: String
     var image: String?
     var backdrop: String?
-    var logo: String?
     var zh: String?
-    var line: String
+    var year: String?
     var status: String?
     var rating: String?
     var overview: String
@@ -333,7 +332,7 @@ struct HmHero: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
             HStack(spacing: 8) {
-                Text(([sl.genres.first].compactMap { $0 } + (sl.status.map { [$0] } ?? [])).joined(separator: " · ").uppercased())
+                Text([sl.genres.first, sl.year, sl.status].compactMap { $0 }.joined(separator: " · ").uppercased())
                     .foregroundColor(Lt.ivory.opacity(0.6))
                 if let r = sl.rating { Text("★ \(r)").foregroundColor(Lt.gold) }
             }

@@ -8,7 +8,6 @@ enum Lt {
     static let ivory = Color(hex: "#f3ece0")
     static let gold = Color(hex: "#d6a95c")
     static let jade = Color(hex: "#5bb394")
-    static let vermilion = Color(hex: "#d4472f")
 
     static func serif(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
         .system(size: size, weight: weight, design: .serif)
@@ -105,7 +104,13 @@ struct MoonGate<Content: View>: View {
             .overlay(Circle().stroke(Lt.gold.opacity(0.5), lineWidth: 1))
             .padding(size * 0.03)
             .overlay(Circle().stroke(Lt.gold.opacity(0.2), lineWidth: 1))
-            .shadow(color: .black.opacity(0.55), radius: 30, y: 18)
+            // sjena kao gradijent (crta se jednom), ne .shadow koji se računa pri svakom listanju
+            .background(
+                Circle()
+                    .fill(RadialGradient(colors: [Color.black.opacity(0.6), .clear], center: .center, startRadius: size * 0.42, endRadius: size * 0.66))
+                    .padding(-size * 0.16)
+                    .offset(y: size * 0.06)
+            )
     }
 }
 
@@ -191,14 +196,40 @@ struct GateButtonLabel: View {
     }
 }
 
+/// Mekana (zamućena) slika bez živog zamućenja: dekodira se u 20 px i samo razvuče,
+/// pa listanje ne troši grafički procesor.
+struct SoftImage: View {
+    let url: String?
+    @State private var img: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let i = img {
+                Image(uiImage: i)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .task(id: url) {
+            guard let u = url.flatMap(URL.init(string:)) else { img = nil; return }
+            let r = await LtImages.shared.load(u, px: CGSize(width: 20, height: 20), fill: true)
+            if Task.isCancelled { return }
+            withAnimation(.easeOut(duration: 0.5)) { img = r }
+        }
+    }
+}
+
 /// Mekano svjetlo iz slike iza sadržaja (mijenja se s naslovom)
 struct AmbientGlow: View {
     let url: String?
     var opacity: Double = 0.45
 
     var body: some View {
-        LtImage(url: url)
-            .blur(radius: 60)
+        SoftImage(url: url)
             .opacity(opacity)
             .overlay(LinearGradient(colors: [Lt.ink.opacity(0.1), Lt.ink.opacity(0.6), Lt.ink], startPoint: .top, endPoint: .bottom))
             .allowsHitTesting(false)

@@ -34,7 +34,6 @@ struct WtState: ScreenState {
     var episodeTitle: String?
     var backdrop: String?
     var poster: String?
-    var logo: String?
     var next: String?
     var status: WtStatus?
     var filters: [WtOption]
@@ -384,7 +383,7 @@ struct WatchPage: View {
                         HmImage(url: still).opacity(e.done && !e.current ? 0.6 : 1)
                     } else {
                         // TMDB često nema slike epizoda: zamućena slika serije i veliki broj epizode
-                        HmImage(url: s.poster).blur(radius: 6).opacity(0.4)
+                        SoftImage(url: s.poster).opacity(0.4)
                         Text(e.label.components(separatedBy: "E").last ?? "")
                             .font(Lt.serif(40, .bold))
                             .foregroundColor(Lt.ivory.opacity(e.done && !e.current ? 0.35 : 0.9))

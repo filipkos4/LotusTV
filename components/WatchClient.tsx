@@ -269,7 +269,6 @@ export function WatchClient(p: Props) {
     episodeTitle: epTitle ?? null,
     backdrop: p.background ?? p.poster ?? p.seriesPoster ?? null,
     poster: p.poster ?? p.seriesPoster ?? null,
-    logo: p.logo ?? null,
     next: p.next?.label ?? null,
     status: nativeEntry ? { kind: "continue", text: "Nastavi gledati", sub: "Reproducira se u VLC-u" }
       : searching ? { kind: "searching", text: groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore…") : "Pokrećem…", sub: null }

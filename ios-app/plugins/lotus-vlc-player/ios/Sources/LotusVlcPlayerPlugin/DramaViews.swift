@@ -39,7 +39,6 @@ struct DrState: ScreenState {
     var metaId: String
     var title: String
     var original: String?
-    var logo: String?
     var backdrop: String?
     var poster: String?
     var tint: String?
