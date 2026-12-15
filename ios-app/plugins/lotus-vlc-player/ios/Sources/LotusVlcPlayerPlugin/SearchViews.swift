@@ -387,7 +387,6 @@ struct SearchPage: View {
                         if let r = t.rating { Text("★ \(r)").foregroundColor(Lt.gold) }
                     }
                     .font(.system(size: 12, weight: .bold))
-                    .kerning(1.2)
                 }
                 .frame(maxWidth: .infinity)
             }

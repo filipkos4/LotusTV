@@ -338,7 +338,6 @@ struct HmHero: View {
                 if let r = sl.rating { Text("★ \(r)").foregroundColor(Lt.gold) }
             }
             .font(.system(size: 12, weight: .bold))
-            .kerning(1.6)
             .lineLimit(1)
             if leading && !sl.overview.isEmpty {
                 Text(sl.overview)
