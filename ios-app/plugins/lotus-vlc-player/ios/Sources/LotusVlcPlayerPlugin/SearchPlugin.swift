@@ -7,7 +7,7 @@ import SwiftUI
 public class LotusSearchPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LotusSearchPlugin"
     public let jsName = "LotusSearch"
-    public let pluginMethods = screenMethods
+    public let pluginMethods: [CAPPluginMethod] = screenMethods
     private lazy var screen = NativeScreen<ScreenModel<SrState>, ScreenRoot<SrState, SearchPage>>(
         self, keepAlive: true, make: { ScreenModel<SrState>() }, root: { m in ScreenRoot(model: m) { SearchPage(model: m, s: $0) } })
 

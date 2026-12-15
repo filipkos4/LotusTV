@@ -7,7 +7,7 @@ import SwiftUI
 public class LotusDramaPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LotusDramaPlugin"
     public let jsName = "LotusDrama"
-    public let pluginMethods = screenMethods
+    public let pluginMethods: [CAPPluginMethod] = screenMethods
     private lazy var screen = NativeScreen<ScreenModel<DrState>, ScreenRoot<DrState, DramaPage>>(
         self, make: { ScreenModel<DrState>() }, root: { m in ScreenRoot(model: m) { DramaPage(model: m, s: $0) } })
 

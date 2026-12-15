@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 public class LotusSettingsPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
     public let identifier = "LotusSettingsPlugin"
     public let jsName = "LotusSettings"
-    public let pluginMethods = screenMethods + [CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = screenMethods + [CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise)]
 
     private lazy var screen = NativeScreen<SettingsModel, SettingsRoot>(self, make: { SettingsModel() }, root: { SettingsRoot(model: $0) })
     private var host: UIViewController? { screen.host }

@@ -7,7 +7,7 @@ import SwiftUI
 public class LotusLibraryPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LotusLibraryPlugin"
     public let jsName = "LotusLibrary"
-    public let pluginMethods = screenMethods
+    public let pluginMethods: [CAPPluginMethod] = screenMethods
     private lazy var screen = NativeScreen<ScreenModel<LbState>, ScreenRoot<LbState, LibraryPage>>(
         self, make: { ScreenModel<LbState>() }, root: { m in ScreenRoot(model: m) { LibraryPage(model: m, s: $0) } })
 

@@ -7,7 +7,7 @@ import SwiftUI
 public class LotusHomePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LotusHomePlugin"
     public let jsName = "LotusHome"
-    public let pluginMethods = screenMethods
+    public let pluginMethods: [CAPPluginMethod] = screenMethods
     private lazy var screen = NativeScreen<ScreenModel<HmState>, ScreenRoot<HmState, HomePage>>(
         self, keepAlive: true, make: { ScreenModel<HmState>() }, root: { m in ScreenRoot(model: m) { HomePage(model: m, s: $0) } })
 

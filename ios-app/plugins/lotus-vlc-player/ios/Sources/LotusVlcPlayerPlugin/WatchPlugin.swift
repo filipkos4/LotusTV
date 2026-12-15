@@ -7,7 +7,7 @@ import SwiftUI
 public class LotusWatchPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LotusWatchPlugin"
     public let jsName = "LotusWatch"
-    public let pluginMethods = screenMethods
+    public let pluginMethods: [CAPPluginMethod] = screenMethods
     private lazy var screen = NativeScreen<ScreenModel<WtState>, ScreenRoot<WtState, WatchPage>>(
         self, make: { ScreenModel<WtState>() }, root: { m in ScreenRoot(model: m) { WatchPage(model: m, s: $0) } })
 
