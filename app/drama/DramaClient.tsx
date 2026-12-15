@@ -1,5 +1,6 @@
 "use client";
 
+import { stepsBackSkippingWatch } from "@/lib/navTrail";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -26,7 +27,11 @@ function goBack(router: { back: () => void; push: (h: string) => void }) {
   const now = Date.now();
   if (now - lastBack < 1200) return;
   lastBack = now;
-  if (window.history.length > 1) router.back(); else router.push("/");
+  // izvori iste serije nisu "natrag": preskoči ih (serija → izvori → serija → natrag = gdje si bio prije)
+  const k = stepsBackSkippingWatch();
+  if (k === 1) router.back();
+  else if (k > 1) window.history.go(-k);
+  else router.push("/");
 }
 
 export function DramaClient() {

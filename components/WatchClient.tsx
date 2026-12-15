@@ -17,6 +17,7 @@ import { nearEnd, prepareEpisode } from "@/lib/prefetch";
 import { streamInfo, type StreamInfo } from "@/lib/streamInfo";
 import { FadeImg } from "@/components/FadeImg";
 import { useNativeScreen, type ScreenAction } from "@/lib/nativeScreen";
+import { previousIs } from "@/lib/navTrail";
 
 interface Props {
   type: string;
@@ -305,7 +306,8 @@ export function WatchClient(p: Props) {
         // dvostruki dodir ne smije otvoriti dvije stranice
         if (Date.now() - backAt.current < 1200) return;
         backAt.current = Date.now();
-        router.push(p.backHref);
+        // došli smo sa serije: vrati se na nju (ne dodaj je ponovno u povijest)
+        if (previousIs(p.backHref)) router.back(); else router.push(p.backHref);
         break;
       case "play": { const e = entries.find((x) => x.key === key); if (e) choose(e); break; }
       case "refresh": refresh(); break;

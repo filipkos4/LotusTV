@@ -6,11 +6,13 @@ import { ACCENTS, getSettings, useSettings } from "@/lib/settings";
 import { checkNewEpisodes, onNotificationTap, rescheduleNotifications } from "@/lib/notify";
 import { startAutoSync } from "@/lib/sync";
 import { startSimkl } from "@/lib/simkl";
+import { installNavTrail } from "@/lib/navTrail";
 
 /** Primjenjuje postavke izgleda i pokreće provjeru novih epizoda */
 export function SettingsApplier() {
   const [{ accent, notifyNew, notifyHour }] = useSettings();
   const router = useRouter();
+  useEffect(() => installNavTrail(), []);
 
   useEffect(() => {
     const a = ACCENTS.find((x) => x.value === accent) ?? ACCENTS[0];
