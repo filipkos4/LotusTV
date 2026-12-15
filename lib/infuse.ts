@@ -2,44 +2,52 @@
 
 import { saveProgress, type ProgressEntry } from "./progress";
 
-// Infuse (vanjska aplikacija): otvara se x-callback-url linkom, a kad se player zatvori
-// Infuse se vraća na lotustv://infuse/done s pozicijom (i udjelom) gledanja.
+// Infuse (vanjska aplikacija): otvara se x-callback-url linkom s popisom epizoda
+// (za svaku url, position, filename, sub). Kad se player zatvori, Infuse se vraća na
+// lotustv://infuse/done s adresom zadnje puštene epizode i pozicijom u sekundama.
 
 const PENDING = "lotus:infusePending";
-type Pending = Omit<ProgressEntry, "time" | "updatedAt"> & { url: string };
+type Entry = Omit<ProgressEntry, "time" | "updatedAt">;
+export type InfuseItem = { url: string; sub?: string; position?: number; filename?: string; entry: Entry };
 
-export function infuseLink(o: { url: string; sub?: string; position?: number; filename?: string; entry: Pending }) {
-  try { localStorage.setItem(PENDING, JSON.stringify(o.entry)); } catch {}
-  const q = new URLSearchParams({ url: o.url });
-  if (o.sub) q.set("sub", o.sub);
-  if (o.position && o.position > 0) q.set("position", String(Math.floor(o.position)));
-  if (o.filename) q.set("filename", o.filename);
+export function infuseLink(items: InfuseItem[]) {
+  try { localStorage.setItem(PENDING, JSON.stringify(items.map((i) => ({ url: i.url, entry: i.entry })))); } catch {}
+  const q = new URLSearchParams();
+  for (const i of items) {
+    q.append("url", i.url);
+    if (i.position && i.position > 0) q.append("position", String(Math.floor(i.position)));
+    if (i.filename) q.append("filename", i.filename);
+    if (i.sub) q.append("sub", i.sub);
+  }
   q.set("x-success", "lotustv://infuse/done");
   q.set("x-error", "lotustv://infuse/error");
   return `infuse://x-callback-url/play?${q.toString().replace(/\+/g, "%20")}`;
 }
 
-const num = (u: string, k: string) => {
-  const m = new RegExp(`[?&]${k}=([0-9.]+)`).exec(u);
-  return m ? Number(m[1]) : NaN;
-};
-
 function handle(u: unknown) {
   if (typeof u !== "string" || !u.startsWith("lotustv://infuse/")) return;
-  let p: Pending | null = null;
-  try { p = JSON.parse(localStorage.getItem(PENDING) ?? "null"); } catch {}
+  let items: { url: string; entry: Entry }[] = [];
+  try { items = JSON.parse(localStorage.getItem(PENDING) ?? "[]"); } catch {}
   localStorage.removeItem(PENDING);
-  if (!p || !u.startsWith("lotustv://infuse/done")) return;
-  const pos = num(u, "position");
-  const frac = num(u, "progress");
-  if (!(pos >= 0)) return;
+  if (!Array.isArray(items) || !items.length || !u.startsWith("lotustv://infuse/done")) return;
+  const q = new URLSearchParams(u.slice(u.indexOf("?") + 1));
+  const pos = Number(q.get("position"));
+  const frac = Number(q.get("progress"));
+  if (!q.has("position") || !(pos >= 0)) return;
+  // koja je epizoda zadnja puštena; one prije nje su odgledane
+  const back = q.get("url");
+  const at = Math.max(0, items.findIndex((i) => i.url === back));
+  const now = Date.now();
+  items.slice(0, at).forEach(({ entry }, k) => {
+    const d = entry.duration || 1;
+    saveProgress({ ...entry, time: d, duration: d, updatedAt: now - (at - k) * 1000 });
+  });
+  const { entry } = items[at];
   // trajanje: iz udjela koji Infuse javi, inače zapamćeno ili TMDB trajanje epizode
-  const duration = frac > 0 && pos > 0 ? pos / frac : p.duration;
+  const duration = frac > 0 && pos > 0 ? pos / frac : entry.duration;
   const time = frac >= 0.99 && duration ? duration : pos;
-  const { url: _url, ...entry } = p;
-  void _url;
-  saveProgress({ ...entry, time, duration, updatedAt: Date.now() });
-  // isto kao zatvaranje VLC-a: pošalji sinkronizaciju i Simkl
+  saveProgress({ ...entry, time, duration, updatedAt: now });
+  // isto kao zatvaranje VLC-a: osvježi stranicu, pošalji sinkronizaciju i Simkl
   window.dispatchEvent(new Event("lotus:player-closed"));
 }
 

@@ -48,6 +48,8 @@ interface VlcPrefs {
 }
 interface VlcPlayerPlugin {
   play(options: VlcPlayOptions): Promise<void>;
+  /** mali nativni indikator ("Pokrećem…"); bez teksta se skriva */
+  hud(options: { text?: string }): Promise<void>;
   addListener(event: "progress", cb: (d: { time: number; duration: number }) => void): Promise<PluginListenerHandle>;
   addListener(event: "closed", cb: (d: { time: number; duration: number; ended: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(event: "next", cb: () => void): Promise<PluginListenerHandle>;
@@ -71,6 +73,10 @@ export function setPlayerOpen(open: boolean) {
   playerOpen = open;
   window.dispatchEvent(new Event(open ? "lotus:player-open" : "lotus:player-closed"));
 }
+
+/** Nativni indikator iznad svih ekrana (dok se traži izvor za "Pusti") */
+export const showHud = (text: string | null) =>
+  hasNativePlayer() ? VlcPlayer.hud(text ? { text } : {}).catch(() => {}) : Promise.resolve();
 
 export const hasNativePlayer = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("VlcPlayer");
 

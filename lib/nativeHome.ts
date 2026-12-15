@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { openOrPlay } from "./launch";
 import { useNativeScreen, type ScreenAction } from "./nativeScreen";
 import type { HeroSlide } from "@/components/HeroCarousel";
 import { loadFollowing, sortedList } from "@/components/HomeExtras";
@@ -170,7 +171,7 @@ export function useNativeHome(data: HomeData | null, nav: { go: (href: string) =
   const resendRef = useRef(() => {});
   const onAction = ({ name, value }: ScreenAction) => {
     switch (name) {
-      case "open": if (value) navRef.current.go(value); break;
+      case "open": if (value) openOrPlay(value, navRef.current.go); break;
       case "refresh":
         // nativni ekran čeka novo stanje: pošalji ga i kad se ništa nije promijenilo
         Promise.resolve(navRef.current.refresh()).finally(() => { setVersion((v) => v + 1); resendRef.current(); });

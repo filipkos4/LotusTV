@@ -2,7 +2,7 @@ import { getMeta } from "./addons/catalog";
 import { findByImdb, getSeason, getTv, hasTmdb, img } from "./tmdb";
 import { dramaHref, titleHref } from "./mappers";
 
-interface WatchInfo {
+export interface WatchInfo {
   name: string;
   backdrop?: string;
   seriesPoster?: string;

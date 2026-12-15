@@ -11,8 +11,61 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "VlcPlayer"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hud", returnType: CAPPluginReturnPromise)
     ]
+
+    private var hudView: UIView?
+
+    /// Mali indikator iznad svih ekrana ("Pokrećem…"); bez teksta se skriva
+    @objc func hud(_ call: CAPPluginCall) {
+        let text = call.getString("text")
+        DispatchQueue.main.async {
+            if let text, !text.isEmpty {
+                self.showHud(text)
+            } else if let v = self.hudView {
+                self.hudView = nil
+                UIView.animate(withDuration: 0.2, animations: { v.alpha = 0 }) { _ in v.removeFromSuperview() }
+            }
+            call.resolve()
+        }
+    }
+
+    private func showHud(_ text: String) {
+        guard let host = bridge?.viewController?.view.window ?? bridge?.viewController?.view else { return }
+        hudView?.removeFromSuperview()
+        let spin = UIActivityIndicatorView(style: .medium)
+        spin.color = .white
+        spin.startAnimating()
+        let label = UILabel()
+        label.text = text
+        label.textColor = .white
+        label.font = .systemFont(ofSize: 15, weight: .semibold)
+        let row = UIStackView(arrangedSubviews: [spin, label])
+        row.spacing = 10
+        row.alignment = .center
+        let box = UIView()
+        box.backgroundColor = UIColor(white: 0.1, alpha: 0.92)
+        box.layer.cornerRadius = 22
+        box.layer.cornerCurve = .continuous
+        box.isUserInteractionEnabled = false
+        box.accessibilityLabel = text
+        row.translatesAutoresizingMaskIntoConstraints = false
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(row)
+        host.addSubview(box)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 18),
+            row.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -18),
+            row.topAnchor.constraint(equalTo: box.topAnchor, constant: 11),
+            row.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -11),
+            box.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+            box.centerYAnchor.constraint(equalTo: host.centerYAnchor),
+        ])
+        box.alpha = 0
+        UIView.animate(withDuration: 0.2) { box.alpha = 1 }
+        hudView = box
+    }
 
     @objc func isAvailable(_ call: CAPPluginCall) {
         call.resolve(["available": true])

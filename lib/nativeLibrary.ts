@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { openOrPlay } from "./launch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNativeScreen } from "./nativeScreen";
 import { whenText } from "@/components/ScheduleCard";
@@ -125,7 +126,7 @@ export function useNativeLibrary(): boolean {
   }, [version, sched]);
   const reloadRef = useRef<() => void>(() => {});
   const [native, resend] = useNativeScreen("LotusLibrary", state, ({ name, key, value }) =>
-    handle(name, key, value, data.current, (href) => router.push(href), () => reloadRef.current()));
+    handle(name, key, value, data.current, (href) => openOrPlay(href, (h) => router.push(h)), () => reloadRef.current()));
 
   useEffect(() => {
     if (!native) return;

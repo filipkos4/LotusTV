@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { openOrPlay } from "./launch";
 import { img, TV_GENRES, type TvFull, type TvListItem, type CastMember } from "./tmdb";
 import { continueWatching, isWatched, markWatched, onProgressChange, readProgress, removeProgress, saveProgress } from "./progress";
 import { onTrackChange, removeFromLibrary, resolveTrack, saveTrack, setStatus, setTrackEps, STATUSES, statusInfo, type Status } from "./tracking";
@@ -136,7 +137,7 @@ function handle(name: string, value: string | undefined, d: DramaInput, nav: Dra
   });
   switch (name) {
     case "back": nav.back(); break;
-    case "play": if (value) nav.go(value); break;
+    case "play": if (value) openOrPlay(value, nav.go); break;
     case "episode": if (value) nav.go(watchHref("series", metaId, value)); break;
     case "seasonRetry": d.retrySeason(); break;
     case "season": if (value) nav.replace(`/drama/?id=${tv.id}&s=${value}`); break;

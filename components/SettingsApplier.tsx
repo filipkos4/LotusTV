@@ -8,12 +8,13 @@ import { startAutoSync } from "@/lib/sync";
 import { startSimkl } from "@/lib/simkl";
 import { installNavTrail } from "@/lib/navTrail";
 import { installInfuseReturn } from "@/lib/infuse";
+import { installPlayerEvents } from "@/lib/launch";
 
 /** Primjenjuje postavke izgleda i pokreće provjeru novih epizoda */
 export function SettingsApplier() {
   const [{ accent, notifyNew, notifyHour }] = useSettings();
   const router = useRouter();
-  useEffect(() => { installNavTrail(); installInfuseReturn(); }, []);
+  useEffect(() => { installNavTrail(); installInfuseReturn(); installPlayerEvents((h) => router.push(h)); }, [router]);
 
   useEffect(() => {
     const a = ACCENTS.find((x) => x.value === accent) ?? ACCENTS[0];
