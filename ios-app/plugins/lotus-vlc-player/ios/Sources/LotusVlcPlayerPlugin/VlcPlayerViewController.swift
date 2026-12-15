@@ -777,7 +777,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     @objc func episodesTapped() {
         haptic.impactOccurred()
         hideTimer?.invalidate()
-        let list = EpisodeListController(episodes: config.episodes, current: config.currentEpisode)
+        let list = EpisodeListController(episodes: config.episodes, current: config.currentEpisode, artwork: config.artwork)
         list.onPick = { [weak self] e in
             guard let self = self, e.id != self.config.currentEpisode else { return }
             self.finish(ended: false) { [weak self] in self?.onEpisode?(e.id) }
