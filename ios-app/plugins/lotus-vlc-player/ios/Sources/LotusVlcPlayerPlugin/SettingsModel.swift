@@ -54,9 +54,11 @@ struct NAddon: Codable, Identifiable {
     var enabled: Bool
     var showCatalogs: Bool?
     var hasCatalogs: Bool?
+    var catalogs: [NCatalog]?
     var resources: [String]?
     var id: String { key }
 }
+struct NCatalog: Codable, Identifiable { var key: String; var name: String; var on: Bool; var id: String { key } }
 struct NLogin: Codable { var code: String; var url: String }
 struct NSimkl: Codable {
     var client: String

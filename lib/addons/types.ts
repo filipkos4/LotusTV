@@ -39,6 +39,8 @@ export interface InstalledAddon {
   enabled: boolean;
   /** Prikaži kataloge ovog addona na početnoj stranici */
   showCatalogs: boolean;
+  /** koji katalozi ("tip/id") idu na početnu; bez popisa svi */
+  homeCatalogs?: string[];
 }
 
 export interface MetaPreview {

@@ -104,6 +104,7 @@ struct AddonRow: View {
     @ObservedObject var model: SettingsModel
     let addon: NAddon
     let index: Int
+    @State private var picking = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -126,6 +127,19 @@ struct AddonRow: View {
             if addon.hasCatalogs == true && addon.enabled {
                 Toggle("Katalozi na početnoj", isOn: Binding(get: { addon.showCatalogs ?? false }, set: { model.action("addonCatalogs", value: $0 ? "1" : "0", index: index) }))
                     .font(.subheadline)
+                if addon.showCatalogs == true, let cats = addon.catalogs, cats.count > 1 {
+                    Button { picking = true } label: {
+                        HStack {
+                            Text("Odaberi kataloge")
+                            Spacer()
+                            Text("\(cats.filter { $0.on }.count) od \(cats.count)").foregroundColor(.secondary)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                        }
+                        .font(.subheadline)
+                    }
+                    .buttonStyle(.borderless)
+                    .sheet(isPresented: $picking) { CatalogPicker(model: model, index: index) }
+                }
             }
         }
         .padding(.vertical, 4)
@@ -456,5 +470,45 @@ struct LooksPage: View {
                 }
             }
         }
+    }
+}
+
+
+/// Koji katalozi addona idu na početnu (veliki addoni imaju desetke kataloga)
+struct CatalogPicker: View {
+    @ObservedObject var model: SettingsModel
+    let index: Int
+    @Environment(\.dismiss) private var dismiss
+
+    private var addon: NAddon? {
+        guard let a = model.state?.addons, a.indices.contains(index) else { return nil }
+        return a[index]
+    }
+
+    var body: some View {
+        NavigationView {
+            List {
+                if let a = addon, let cats = a.catalogs {
+                    Section {
+                        Button("Uključi sve") { model.action("addonCatalog", value: "all|1", index: index) }
+                        Button("Isključi sve") { model.action("addonCatalog", value: "all|0", index: index) }
+                    } footer: {
+                        Text("Svaki uključeni katalog je jedan red na početnoj i jedan zahtjev addonu kad se početna učita.")
+                    }
+                    Section("\(cats.filter { $0.on }.count) od \(cats.count) na početnoj") {
+                        ForEach(cats) { c in
+                            Toggle(c.name, isOn: Binding(get: { c.on }, set: { model.action("addonCatalog", value: "\(c.key)|\($0 ? "1" : "0")", index: index) }))
+                        }
+                    }
+                }
+            }
+            .navigationTitle(addon?.name ?? "Katalozi")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Gotovo") { dismiss() } }
+            }
+        }
+        .navigationViewStyle(.stack)
+        .preferredColorScheme(.dark)
     }
 }

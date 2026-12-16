@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchManifest, normalizeManifestUrl } from "@/lib/addons/client";
-import { addonHost, addonKey, DEFAULT_ADDONS, getAddons, saveAddons } from "@/lib/addons/store";
+import { addonHost, addonKey, catalogKey, catalogLabel, DEFAULT_ADDONS, getAddons, homeChoices, isOnHome, newAddon, saveAddons, setHomeCatalog } from "@/lib/addons/store";
 import type { InstalledAddon } from "@/lib/addons/types";
 
 const RES_LABEL: Record<string, string> = { stream: "Izvori", subtitles: "Titlovi", catalog: "Katalozi", meta: "Podaci" };
@@ -30,7 +30,7 @@ export function AddonManager() {
       if (manifest.behaviorHints?.configurationRequired)
         throw new Error("ovaj addon prvo treba konfigurirati na njegovoj stranici, a zatim zalijepiti URL koji dobiješ");
       const i = addons.findIndex((a) => a.manifestUrl === manifestUrl);
-      const entry: InstalledAddon = { manifestUrl, manifest, enabled: true, showCatalogs: (manifest.catalogs?.length ?? 0) > 0 };
+      const entry = newAddon(manifestUrl, manifest);
       update(i >= 0 ? addons.map((a, j) => (j === i ? { ...a, manifest } : a)) : [...addons, entry]);
       setMsg({ ok: true, text: `Instaliran: ${manifest.name}` });
       setUrl("");
@@ -108,11 +108,30 @@ export function AddonManager() {
                 <input type="checkbox" checked={a.enabled} onChange={(e) => patch(i, { enabled: e.target.checked })} />
                 Uključen
               </label>
-              {(a.manifest.catalogs?.length ?? 0) > 0 && (
+              {homeChoices(a.manifest).length > 0 && (
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={a.showCatalogs} onChange={(e) => patch(i, { showCatalogs: e.target.checked })} />
                   Katalozi na početnoj
                 </label>
+              )}
+              {a.showCatalogs && homeChoices(a.manifest).length > 1 && (
+                <details className="w-full">
+                  <summary className="cursor-pointer text-fg/70">
+                    Odaberi kataloge ({homeChoices(a.manifest).filter((c) => isOnHome(a, c)).length} od {homeChoices(a.manifest).length})
+                  </summary>
+                  <div className="mt-2 flex gap-3 text-xs">
+                    <button onClick={() => patch(i, setHomeCatalog(a, "all", true))} className="underline">Sve</button>
+                    <button onClick={() => patch(i, setHomeCatalog(a, "all", false))} className="underline">Nijedan</button>
+                  </div>
+                  <div className="mt-2 grid max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">
+                    {homeChoices(a.manifest).map((c) => (
+                      <label key={catalogKey(c)} className="flex items-center gap-2">
+                        <input type="checkbox" checked={isOnHome(a, c)} onChange={(e) => patch(i, setHomeCatalog(a, catalogKey(c), e.target.checked))} />
+                        {catalogLabel(c)}
+                      </label>
+                    ))}
+                  </div>
+                </details>
               )}
               <div className="ml-auto flex gap-1">
                 <button disabled={i === 0} onClick={() => move(i, -1)} className="rounded px-2 py-1 hover:bg-surface-2 disabled:opacity-30" aria-label="Gore">↑</button>

@@ -1,5 +1,5 @@
 import { callResource, fanOut, supports } from "./client";
-import { getEnabledAddons } from "./store";
+import { getEnabledAddons, homeChoices, isOnHome } from "./store";
 import type { Meta, MetaPreview } from "./types";
 
 /** Pretraga kroz sve addone koji imaju katalog sa "search" opcijom */
@@ -24,14 +24,10 @@ export async function search(query: string): Promise<{ addon: string; title: str
     .filter((r) => r.items.length > 0);
 }
 
-/** Katalozi za početnu stranicu (samo addoni s uključenom opcijom "showCatalogs") */
+/** Katalozi za početnu stranicu (addoni s uključenom opcijom "showCatalogs", samo odabrani katalozi) */
 export async function homeCatalogs(): Promise<{ title: string; items: MetaPreview[] }[]> {
   const addons = getEnabledAddons().filter((a) => a.showCatalogs);
-  const jobs = addons.flatMap((a) =>
-    (a.manifest.catalogs ?? [])
-      .filter((c) => !c.extra?.some((e) => e.isRequired) && !(c.extraRequired?.length))
-      .map((c) => ({ a, c })),
-  );
+  const jobs = addons.flatMap((a) => homeChoices(a.manifest).filter((c) => isOnHome(a, c)).map((c) => ({ a, c })));
   const settled = await Promise.allSettled(
     jobs.map(({ a, c }) => callResource<{ metas?: MetaPreview[] }>(a, "catalog", c.type, c.id)),
   );

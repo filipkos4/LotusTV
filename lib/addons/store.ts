@@ -1,4 +1,4 @@
-import type { InstalledAddon } from "./types";
+import type { InstalledAddon, Manifest, ManifestCatalog } from "./types";
 
 // Addoni se spremaju na uređaju (localStorage): na iPhoneu u aplikaciji, na računalu u pregledniku.
 const KEY = "lotus:addons";
@@ -66,3 +66,40 @@ export function addonKey(a: InstalledAddon) {
 export const addonHost = (a: InstalledAddon) => {
   try { return new URL(a.manifestUrl).host; } catch { return ""; }
 };
+
+// --- katalozi na početnoj ---
+
+/** Ključ kataloga: "tip/id" */
+export const catalogKey = (c: ManifestCatalog) => `${c.type}/${c.id}`;
+const TYPE_LABEL: Record<string, string> = { series: "Serije", movie: "Filmovi", anime: "Anime", tv: "TV", channel: "Kanali" };
+export const catalogLabel = (c: ManifestCatalog) => `${c.name ?? c.id} · ${TYPE_LABEL[c.type] ?? c.type}`;
+
+/** Katalozi koji mogu na početnu (bez obaveznih dodatnih podataka) */
+export const homeChoices = (m: Manifest) =>
+  (m.catalogs ?? []).filter((c) => !c.extra?.some((e) => e.isRequired) && !c.extraRequired?.length);
+
+/** Je li katalog odabran za početnu */
+export const isOnHome = (a: InstalledAddon, c: ManifestCatalog) => !a.homeCatalogs || a.homeCatalogs.includes(catalogKey(c));
+
+/** Najviše kataloga koji se sami uključe kod instalacije (ostale biraš u postavkama addona) */
+const FIRST_ON_HOME = 8;
+
+/** Novi addon; kod velikog addona na početnu idu samo prvi katalozi */
+export function newAddon(manifestUrl: string, manifest: Manifest): InstalledAddon {
+  const choices = homeChoices(manifest);
+  return {
+    manifestUrl, manifest, enabled: true, showCatalogs: choices.length > 0,
+    homeCatalogs: choices.length > FIRST_ON_HOME ? choices.slice(0, FIRST_ON_HOME).map(catalogKey) : undefined,
+  };
+}
+
+/** Uključi/isključi katalog na početnoj ("all" / "none" za sve) */
+export function setHomeCatalog(a: InstalledAddon, key: string, on: boolean): InstalledAddon {
+  const all = homeChoices(a.manifest).map(catalogKey);
+  const cur = new Set(a.homeCatalogs ?? all);
+  if (key === "all") all.forEach((k) => (on ? cur.add(k) : cur.delete(k)));
+  else if (on) cur.add(key);
+  else cur.delete(key);
+  const next = all.filter((k) => cur.has(k));
+  return { ...a, homeCatalogs: next.length === all.length ? undefined : next };
+}

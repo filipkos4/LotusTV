@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor
 import { ACCENTS, DEFAULT_SETTINGS, getSettings, resetSettings, setSettings, SUB_COLORS, SUB_LANG_CHOICES, type Settings } from "./settings";
 import { clearProgress, isWatched, onProgressChange, readProgress, removeSeries } from "./progress";
 import { HOME_ROW_TITLES, hasTmdb, setTmdbKey, testTmdb, tmdbKey } from "./tmdb";
-import { addonHost, addonKey, DEFAULT_ADDONS, getAddons, saveAddons } from "./addons/store";
+import { addonHost, addonKey, catalogKey, catalogLabel, DEFAULT_ADDONS, getAddons, homeChoices, isOnHome, newAddon, saveAddons, setHomeCatalog } from "./addons/store";
 import { fetchManifest, normalizeManifestUrl } from "./addons/client";
 import type { InstalledAddon } from "./addons/types";
 import { langName } from "./streams";
@@ -92,7 +92,8 @@ function state() {
       logo: a.manifest.logo ?? null,
       enabled: a.enabled,
       showCatalogs: a.showCatalogs,
-      hasCatalogs: (a.manifest.catalogs?.length ?? 0) > 0,
+      hasCatalogs: homeChoices(a.manifest).length > 0,
+      catalogs: homeChoices(a.manifest).map((c) => ({ key: catalogKey(c), name: catalogLabel(c), on: isOnHome(a, c) })),
       resources: resNames(a),
     })),
     addonBusy,
@@ -144,7 +145,7 @@ async function handle(name: string, value: string | undefined, index: number | u
         const manifest = await fetchManifest(manifestUrl);
         if (manifest.behaviorHints?.configurationRequired) throw new Error("ovaj addon prvo treba konfigurirati na njegovoj stranici, a zatim zalijepiti URL koji dobiješ");
         const i = addons.findIndex((a) => a.manifestUrl === manifestUrl);
-        const entry: InstalledAddon = { manifestUrl, manifest, enabled: true, showCatalogs: (manifest.catalogs?.length ?? 0) > 0 };
+        const entry = newAddon(manifestUrl, manifest);
         saveAddons(i >= 0 ? addons.map((a, j) => (j === i ? { ...a, manifest } : a)) : [...addons, entry]);
         say("izvori", `Instaliran: ${manifest.name}`);
       } catch (e) {
@@ -160,6 +161,14 @@ async function handle(name: string, value: string | undefined, index: number | u
       if (i < 0) break;
       const on = value === "1";
       saveAddons(addons.map((a, j) => (j === i ? { ...a, ...(name === "addonEnabled" ? { enabled: on } : { showCatalogs: on }) } : a)));
+      break;
+    }
+    case "addonCatalog": {
+      // value: "ključ|1" ili "all|0"
+      const i = at(index);
+      const [key, on] = (value ?? "").split("|");
+      if (i < 0 || !key) break;
+      saveAddons(addons.map((a, j) => (j === i ? setHomeCatalog(a, key, on === "1") : a)));
       break;
     }
     case "addonMove": {
