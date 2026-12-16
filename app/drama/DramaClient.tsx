@@ -120,7 +120,7 @@ export function DramaClient() {
         <div className="relative h-[64svh] min-h-[440px] overflow-hidden md:h-[80vh]">
           {tv.backdrop_path ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img ref={heroRef} src={img(tv.backdrop_path, "original")} alt="" className="h-full w-full animate-kenburns object-cover" />
+            <img ref={heroRef} src={img(tv.backdrop_path, "w1280")} alt="" className="h-full w-full animate-kenburns object-cover" />
           ) : tv.poster_path ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img ref={heroRef} src={img(tv.poster_path, "w780")} alt="" className="h-full w-full scale-110 object-cover blur-2xl" />

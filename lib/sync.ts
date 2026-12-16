@@ -229,11 +229,13 @@ export function startAutoSync() {
   if (started || typeof window === "undefined") return;
   started = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastRun = 0;
   const soon = (ms: number) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       // player se otvorio u međuvremenu: šalje se nakon zatvaranja (lotus:player-closed)
       if (isPlayerOpen()) { lastLocal = ""; return; }
+      lastRun = Date.now();
       void syncNow();
     }, ms);
   };
@@ -251,9 +253,12 @@ export function startAutoSync() {
   // povratak u aplikaciju: povuci s drugih uređaja; odlazak: pošalji odmah
   document.addEventListener("visibilitychange", () => {
     if (!localStorage.getItem(TOKEN)) return;
-    if (document.visibilityState === "visible") soon(500);
+    // povlačenje s drugih uređaja najviše jednom u minuti (česta prebacivanja između aplikacija)
+    if (document.visibilityState === "visible") { if (Date.now() - lastRun > 60_000) soon(500); }
     else if (fingerprint() !== lastLocal) void syncNow();
   });
+  // povratak iz vanjskog playera (Infuse): pošalji odmah
+  window.addEventListener("lotus:flush", () => { if (localStorage.getItem(TOKEN)) { lastLocal = fingerprint(); soon(300); } });
   // povremeno povuci (npr. dok je aplikacija otvorena na iPadu, a gledaš na iPhoneu)
-  setInterval(() => { if (localStorage.getItem(TOKEN) && document.visibilityState === "visible" && !isPlayerOpen()) soon(0); }, 5 * 60 * 1000);
+  setInterval(() => { if (localStorage.getItem(TOKEN) && document.visibilityState === "visible" && !isPlayerOpen() && Date.now() - lastRun > 4 * 60_000) soon(0); }, 5 * 60 * 1000);
 }

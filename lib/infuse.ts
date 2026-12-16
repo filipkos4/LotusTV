@@ -1,6 +1,7 @@
 "use client";
 
 import { saveProgress, type ProgressEntry } from "./progress";
+import { flashHud } from "./native";
 
 // Infuse (vanjska aplikacija): otvara se x-callback-url linkom s popisom epizoda
 // (za svaku url, position, filename, sub). Kad se player zatvori, Infuse se vraća na
@@ -29,8 +30,13 @@ function handle(u: unknown) {
   let items: { url: string; entry: Entry }[] = [];
   try { items = JSON.parse(localStorage.getItem(PENDING) ?? "[]"); } catch {}
   localStorage.removeItem(PENDING);
+  const q = new URLSearchParams(u.includes("?") ? u.slice(u.indexOf("?") + 1) : "");
+  if (u.startsWith("lotustv://infuse/error")) {
+    // x-callback-url šalje errorMessage (ili errorCode)
+    const why = q.get("errorMessage") || q.get("error") || (q.get("errorCode") ? `greška ${q.get("errorCode")}` : "");
+    return flashHud(why ? `Infuse: ${why}` : "Infuse nije mogao pustiti ovaj izvor", 3000);
+  }
   if (!Array.isArray(items) || !items.length || !u.startsWith("lotustv://infuse/done")) return;
-  const q = new URLSearchParams(u.slice(u.indexOf("?") + 1));
   const pos = Number(q.get("position"));
   const frac = Number(q.get("progress"));
   if (!q.has("position") || !(pos >= 0)) return;
@@ -47,8 +53,9 @@ function handle(u: unknown) {
   const duration = frac > 0 && pos > 0 ? pos / frac : entry.duration;
   const time = frac >= 0.99 && duration ? duration : pos;
   saveProgress({ ...entry, time, duration, updatedAt: now });
-  // isto kao zatvaranje VLC-a: osvježi stranicu, pošalji sinkronizaciju i Simkl
+  // isto kao zatvaranje VLC-a (osvježi stranicu), a sinkronizacija i Simkl šalju odmah
   window.dispatchEvent(new Event("lotus:player-closed"));
+  window.dispatchEvent(new Event("lotus:flush"));
 }
 
 let installed = false;

@@ -390,6 +390,8 @@ export function startSimkl() {
   window.addEventListener("lotus:track", changed);
   window.addEventListener("lotus:progress", changed);
   window.addEventListener("lotus:player-closed", changed);
+  // povratak iz vanjskog playera (Infuse): pošalji odmah
+  window.addEventListener("lotus:flush", () => { if (on()) soon(300, { pushOnly: true }); });
   let last = Date.now();
   document.addEventListener("visibilitychange", () => {
     if (!on()) return;

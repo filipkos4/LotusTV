@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { openOrPlay } from "./launch";
+import { openOrPlay, warmUp } from "./launch";
 import { useNativeScreen, type ScreenAction } from "./nativeScreen";
 import type { HeroSlide } from "@/components/HeroCarousel";
 import { loadFollowing, sortedList } from "@/components/HomeExtras";
@@ -203,6 +203,7 @@ export function useNativeHome(data: HomeData | null, nav: { go: (href: string) =
   // nove epizode i preporuke: s mreže, nakon prvog prikaza
   useEffect(() => {
     if (!native || !hasData) return;
+    warmUp();
     let alive = true;
     const t = setTimeout(() => {
       loadFollowing().then((following) => alive && setEx((e) => ({ ...e, following }))).catch(() => {});

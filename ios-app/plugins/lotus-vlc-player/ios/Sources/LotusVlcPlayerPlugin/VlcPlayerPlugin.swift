@@ -20,9 +20,10 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Mali indikator iznad svih ekrana ("Pokrećem…"); bez teksta se skriva
     @objc func hud(_ call: CAPPluginCall) {
         let text = call.getString("text")
+        let spinner = call.getBool("spinner") ?? true
         DispatchQueue.main.async {
             if let text, !text.isEmpty {
-                self.showHud(text)
+                self.showHud(text, spinner: spinner)
             } else if let v = self.hudView {
                 self.hudView = nil
                 UIView.animate(withDuration: 0.2, animations: { v.alpha = 0 }) { _ in v.removeFromSuperview() }
@@ -31,16 +32,19 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private func showHud(_ text: String) {
+    private func showHud(_ text: String, spinner showSpinner: Bool) {
         guard let host = bridge?.viewController?.view.window ?? bridge?.viewController?.view else { return }
         hudView?.removeFromSuperview()
         let spin = UIActivityIndicatorView(style: .medium)
         spin.color = .white
-        spin.startAnimating()
+        if showSpinner { spin.startAnimating() }
         let label = UILabel()
         label.text = text
         label.textColor = .white
         label.font = .systemFont(ofSize: 15, weight: .semibold)
+        spin.isHidden = !showSpinner
+        label.numberOfLines = 2
+        label.textAlignment = .center
         let row = UIStackView(arrangedSubviews: [spin, label])
         row.spacing = 10
         row.alignment = .center
@@ -60,6 +64,7 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             row.topAnchor.constraint(equalTo: box.topAnchor, constant: 11),
             row.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -11),
             box.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+            box.widthAnchor.constraint(lessThanOrEqualTo: host.widthAnchor, constant: -48),
             box.centerYAnchor.constraint(equalTo: host.centerYAnchor),
         ])
         box.alpha = 0

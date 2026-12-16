@@ -7,7 +7,7 @@ import { resolveWatch, type WatchInfo } from "./resolve";
 import { labelSubtitles, pickBest, pickSubtitle, quality, setSubPref, sortStreams } from "./streams";
 import { forgetIntro, getSeriesPrefs, setSeriesPrefs } from "./seriesPrefs";
 import { getSettings } from "./settings";
-import { isWatched, readProgress, saveProgress } from "./progress";
+import { continueWatching, isWatched, readProgress, saveProgress } from "./progress";
 import { nearEnd, prepareEpisode } from "./prefetch";
 import { infuseLink, type InfuseItem } from "./infuse";
 
@@ -153,13 +153,19 @@ let busy = false;
  * Pronađi najbolji izvor i pusti epizodu odmah. false: ne ide u VLC/Infuse ili nema izvora
  * (tada se otvara stranica izvora).
  */
-export async function playEpisode(type: string, metaId: string, videoId: string): Promise<boolean> {
+async function playEpisode(type: string, metaId: string, videoId: string): Promise<boolean> {
   if (busy) return true;
   busy = true;
   void showHud("Pokrećem…");
   try {
     const [info, best] = await Promise.all([resolveWatch(type, metaId, videoId).catch(() => null), bestStream(type, metaId, videoId)]);
-    if (!best || !goesNative(best.stream)) return false;
+    if (!best) {
+      // kratko javi zašto se otvara popis izvora
+      await showHud("Nema izvora · otvaram popis", false);
+      await new Promise((r) => setTimeout(r, 1200));
+      return false;
+    }
+    if (!goesNative(best.stream)) return false;
     setSeriesPrefs(metaId, { addon: best.addon, quality: quality(best.stream), bingeGroup: best.stream.behaviorHints?.bingeGroup });
     await showHud(null);
     await launchStream({ name: "LotusTV", backHref: "/", ...info, type, metaId, videoId }, best.stream);
@@ -171,6 +177,19 @@ export async function playEpisode(type: string, metaId: string, videoId: string)
     busy = false;
     void showHud(null);
   }
+}
+
+let warmed = false;
+/**
+ * Jednom po pokretanju, kad se početna prikaže: pripremi prve dvije serije iz "Nastavi gledati"
+ * (podaci epizode, izvori, titlovi), pa "Pusti" kreće skoro odmah. Samo nekoliko malih zahtjeva.
+ */
+export function warmUp() {
+  if (warmed || !hasNativePlayer() || getSettings().player === "web") return;
+  warmed = true;
+  setTimeout(() => {
+    for (const e of continueWatching().slice(0, 2)) void prepareEpisode(e.type, e.metaId, e.videoId);
+  }, 3000);
 }
 
 /** Gumbi "Pusti" (adrese /watch/…&auto=1): izravno u player, inače stranica izvora */
