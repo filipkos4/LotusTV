@@ -18,15 +18,13 @@ import { clearCache } from "@/lib/http";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useNativeHome } from "@/lib/nativeHome";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 const STATUS: Record<string, string> = { "Returning Series": "U tijeku", Ended: "Završeno", Canceled: "Otkazano", "In Production": "Uskoro", Planned: "Uskoro" };
 
 async function loadHome() {
   const tmdb = hasTmdb();
-  const [rows, catalogs] = await Promise.all([
-    tmdb ? homeRows().catch(() => []) : Promise.resolve([]),
-    homeCatalogs().catch(() => []),
-  ]);
+  const rows = tmdb ? await homeRows().catch(() => []) : [];
   // Hero: 6 najpopularnijih s pozadinskom slikom, s logom i prijevodom opisa
   const top = (rows[0]?.items ?? []).filter((t) => t.backdrop_path).slice(0, 8);
   const details = await Promise.all(top.map((t) => getTv(t.id).catch(() => null)));
@@ -44,12 +42,31 @@ async function loadHome() {
     trailer: details[i]?.trailer,
     metaId: details[i] ? details[i]!.external_ids?.imdb_id || `tmdb:${t.id}` : undefined,
   }));
-  return { tmdb, rows, catalogs, slides };
+  return { tmdb, rows, slides };
+}
+
+/** Katalozi addona: ne čekaju se, redovi se dodaju kako stižu (najviše ~3 osvježavanja u sekundi) */
+function useHomeCatalogs(tick: number) {
+  const [catalogs, setCatalogs] = useState<Awaited<ReturnType<typeof homeCatalogs>>>([]);
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let latest: typeof catalogs = [];
+    const flush = () => { timer = undefined; if (alive) setCatalogs(latest); };
+    homeCatalogs((rows) => { latest = rows; timer ??= setTimeout(flush, 300); })
+      .then((rows) => { latest = rows; clearTimeout(timer); flush(); })
+      .catch(() => {});
+    return () => { alive = false; clearTimeout(timer); };
+  }, [tick]);
+  return catalogs;
 }
 
 export function HomeClient() {
-  const { data, loading, reload } = useAsync(loadHome, []);
-  const refresh = () => { clearCache(); return reload(); };
+  const { data: base, loading, reload } = useAsync(loadHome, []);
+  const [tick, setTick] = useState(0);
+  const catalogs = useHomeCatalogs(tick);
+  const data = useMemo(() => (base ? { ...base, catalogs } : undefined), [base, catalogs]);
+  const refresh = () => { clearCache(); setTick((n) => n + 1); return reload(); };
   const [{ hiddenRows }] = useSettings();
   const router = useRouter();
   // iOS aplikacija: početna je nativni (SwiftUI) ekran
@@ -58,7 +75,7 @@ export function HomeClient() {
   if (native) return <div className="min-h-svh" />;
   if (loading || !data) return <HomeSkeleton />;
 
-  const { tmdb, rows, catalogs, slides } = data;
+  const { tmdb, rows, slides } = data;
   return (
     <PullToRefresh onRefresh={refresh}>
       <HomeTopBar />

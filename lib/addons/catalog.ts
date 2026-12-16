@@ -24,19 +24,28 @@ export async function search(query: string): Promise<{ addon: string; title: str
     .filter((r) => r.items.length > 0);
 }
 
-/** Katalozi za početnu stranicu (addoni s uključenom opcijom "showCatalogs", samo odabrani katalozi) */
-export async function homeCatalogs(): Promise<{ title: string; items: MetaPreview[] }[]> {
+type HomeCatalog = { title: string; items: MetaPreview[] };
+
+/**
+ * Katalozi za početnu stranicu (addoni s uključenom opcijom "showCatalogs", samo odabrani katalozi).
+ * onPartial: redovi koji su već stigli, redom kao u addonu (početna ih prikazuje odmah)
+ */
+export async function homeCatalogs(onPartial?: (rows: HomeCatalog[]) => void): Promise<HomeCatalog[]> {
   const addons = getEnabledAddons().filter((a) => a.showCatalogs);
   const jobs = addons.flatMap((a) => homeChoices(a.manifest).filter((c) => isOnHome(a, c)).map((c) => ({ a, c })));
-  const settled = await Promise.allSettled(
-    jobs.map(({ a, c }) => callResource<{ metas?: MetaPreview[] }>(a, "catalog", c.type, c.id)),
+  const done: (HomeCatalog | null)[] = jobs.map(() => null);
+  const rows = () => done.filter((r): r is HomeCatalog => !!r && r.items.length > 0);
+  await Promise.all(
+    jobs.map(({ a, c }, i) =>
+      callResource<{ metas?: MetaPreview[] }>(a, "catalog", c.type, c.id)
+        .then((r) => r.metas ?? [], () => [] as MetaPreview[])
+        .then((items) => {
+          done[i] = { title: c.name ?? `${a.manifest.name} · ${c.type}`, items: items.slice(0, 30) };
+          if (items.length) onPartial?.(rows());
+        }),
+    ),
   );
-  return settled
-    .map((s, i) => ({
-      title: jobs[i].c.name ?? `${jobs[i].a.manifest.name} · ${jobs[i].c.type}`,
-      items: s.status === "fulfilled" ? (s.value.metas ?? []).slice(0, 30) : [],
-    }))
-    .filter((r) => r.items.length > 0);
+  return rows();
 }
 
 /** Detalji naslova: prvi addon koji ima "meta" za taj ID */
