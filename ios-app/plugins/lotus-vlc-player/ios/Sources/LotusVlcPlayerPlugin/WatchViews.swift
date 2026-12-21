@@ -85,13 +85,15 @@ struct WatchPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     HmImage(url: s.backdrop)
-                        .frame(width: geo.size.width + geo.safeAreaInsets.trailing, height: heroH + geo.safeAreaInsets.top)
+                        .frame(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, height: heroH + geo.safeAreaInsets.top)
                                                 .overlay(LinearGradient(stops: [
                             .init(color: Lt.ink, location: 0),
                             .init(color: Lt.ink.opacity(0.5), location: 0.3),
                             .init(color: .clear, location: 0.7),
                         ], startPoint: .bottom, endPoint: .top))
-                        .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
+                        // vodoravni iPhone: slika ide do oba ruba
+                        .padding(.leading, -geo.safeAreaInsets.leading)
+                        .padding(.trailing, -geo.safeAreaInsets.trailing)
                     titleBlock(center: false).padding(.horizontal, 16).padding(.bottom, 14)
                 }
                 sources.padding(.horizontal, 16).padding(.top, 6)

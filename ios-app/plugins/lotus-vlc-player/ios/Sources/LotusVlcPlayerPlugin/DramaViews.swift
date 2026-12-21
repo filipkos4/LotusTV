@@ -127,17 +127,18 @@ struct DramaPage: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            hero(width: geo.size.width, top: geo.safeAreaInsets.top)
-                                .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
+                            hero(geo)
+                                // vodoravni iPhone: slika ide do oba ruba
+                                .padding(.leading, -geo.safeAreaInsets.leading)
+                                .padding(.trailing, -geo.safeAreaInsets.trailing)
                                 .id("top")
-                            header.padding(.horizontal, pad).padding(.top, -70)
-                            content.padding(.horizontal, pad).padding(.top, 14).padding(.bottom, 32)
+                            header.frame(maxWidth: 1200, alignment: .leading).padding(.horizontal, pad).padding(.top, -70)
+                            content.frame(maxWidth: 1200, alignment: .leading).padding(.horizontal, pad).padding(.top, 14).padding(.bottom, 32)
                         }
-                        .frame(maxWidth: 1100, alignment: .leading)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .ignoresSafeArea(edges: .top)
-                    .onScrollPast(heroHeight(geo.size.width) - 40) { titleGone = $0 }
+                    .onScrollPast(heroHeight(geo) - 40) { titleGone = $0 }
                     .onChange(of: s.id) { _ in
                         tab = .episodes
                         expanded = false
@@ -165,9 +166,9 @@ struct DramaPage: View {
 
     // MARK: Zaglavlje
 
-    private func hero(width: CGFloat, top: CGFloat) -> some View {
+    private func hero(_ geo: GeometryProxy) -> some View {
         DrImage(url: s.backdrop)
-            .frame(height: heroHeight(width) + top)
+            .frame(height: heroHeight(geo) + geo.safeAreaInsets.top)
             .frame(maxWidth: .infinity)
             .overlay(LinearGradient(colors: [Lt.ink.opacity(0.4), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.4)))
             // slika se pretapa u boju pozadine (bez ruba ispod naslova)
@@ -175,7 +176,11 @@ struct DramaPage: View {
                                  startPoint: .top, endPoint: .bottom))
     }
 
-    private func heroHeight(_ width: CGFloat) -> CGFloat { min(max(width * (wide ? 0.45 : 0.72), 280), 560) }
+    /// na niskom ekranu (vodoravno) naslov i gumbi moraju stati ispod slike
+    private func heroHeight(_ geo: GeometryProxy) -> CGFloat {
+        let h = min(max(geo.size.width * (wide ? 0.45 : 0.72), 280), 560)
+        return geo.size.width > geo.size.height ? min(h, geo.size.height * 0.62) : h
+    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {

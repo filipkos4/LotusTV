@@ -118,9 +118,11 @@ struct HomePage: View {
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
-                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero, pad: wide ? 32 : 16,
-                                   size: CGSize(width: geo.size.width + geo.safeAreaInsets.trailing, height: geo.size.height), top: geo.safeAreaInsets.top)
-                                .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
+                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero, pad: wide ? 32 : 16, lead: geo.safeAreaInsets.leading,
+                                   size: CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, height: geo.size.height), top: geo.safeAreaInsets.top)
+                                // vodoravni iPhone: slika ide do oba ruba
+                                .padding(.leading, -geo.safeAreaInsets.leading)
+                                .padding(.trailing, -geo.safeAreaInsets.trailing)
                         }
                         LazyVStack(alignment: .leading, spacing: wide ? 44 : 38) {
                             ForEach(s.rows) { r in
@@ -151,6 +153,8 @@ struct HmHero: View {
     let wide: Bool
     /// lijeva margina, ista kao u redovima ispod
     let pad: CGFloat
+    /// širina izreza s lijeve strane (vodoravni iPhone)
+    let lead: CGFloat
     let size: CGSize
     let top: CGFloat
     @State private var page = 0
@@ -280,7 +284,7 @@ struct HmHero: View {
             buttons(sl).padding(.top, 8)
         }
         .frame(maxWidth: 520, alignment: .leading)
-        .padding(.leading, pad)
+        .padding(.leading, pad + lead)
         .padding(.bottom, 40)
     }
 
