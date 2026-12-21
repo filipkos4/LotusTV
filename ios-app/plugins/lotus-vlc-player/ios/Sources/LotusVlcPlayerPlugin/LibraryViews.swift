@@ -315,7 +315,7 @@ struct LibraryPage: View {
         Button { model.act("open", e.playHref ?? e.href) } label: {
             HStack(spacing: 12) {
                 HmImage(url: e.backdrop)
-                    .frame(width: 112, height: 63)
+                    .frame(width: 96, height: 54)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(e.title).font(.system(size: 15, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1)

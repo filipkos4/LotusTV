@@ -123,7 +123,9 @@ struct WatchPage: View {
                     titleBlock(center: true).padding(.horizontal, 48)
                     Spacer(minLength: 24)
                     if !s.episodes.isEmpty {
-                        episodes(width: geo.size.width - side, compact: true).padding(.bottom, 24)
+                        episodes(width: geo.size.width - side, compact: true)
+                            .fixedSize(horizontal: false, vertical: true) // traka inače uzme svu visinu i gurne naslov na vrh
+                            .padding(.bottom, 24)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
