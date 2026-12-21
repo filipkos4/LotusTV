@@ -2,49 +2,36 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// Nativne Postavke (SwiftUI). Izgled kao iOS Postavke: grupirani popis, ikone u boji, pravi prekidači.
+// Nativne Postavke (SwiftUI). Izgled kao iOS Postavke: grupirani popis, jednobojne ikone, pravi prekidači.
 
 struct SettingsCategory: Identifiable {
     let id: String
     let title: String
     let symbol: String
-    let color: Color
 }
 
 let settingsCategories: [[SettingsCategory]] = [
     [
-        SettingsCategory(id: "izvori", title: "Izvori i addoni", symbol: "puzzlepiece.extension.fill", color: Color(hex: "#d4472f")),
-        SettingsCategory(id: "player", title: "Reprodukcija", symbol: "play.rectangle.fill", color: Color(hex: "#3b82f6")),
-        SettingsCategory(id: "titlovi", title: "Titlovi", symbol: "captions.bubble.fill", color: Color(hex: "#f59e0b")),
-        SettingsCategory(id: "zvuk", title: "Zvuk", symbol: "speaker.wave.2.fill", color: Color(hex: "#22c55e")),
+        SettingsCategory(id: "izvori", title: "Izvori i addoni", symbol: "puzzlepiece.extension.fill"),
+        SettingsCategory(id: "player", title: "Reprodukcija", symbol: "play.rectangle.fill"),
+        SettingsCategory(id: "titlovi", title: "Titlovi", symbol: "captions.bubble.fill"),
+        SettingsCategory(id: "zvuk", title: "Zvuk", symbol: "speaker.wave.2.fill"),
     ],
     [
-        SettingsCategory(id: "izgled", title: "Izgled i početna", symbol: "paintpalette.fill", color: Color(hex: "#a855f7")),
-        SettingsCategory(id: "povijest", title: "Nastavi gledati", symbol: "clock.arrow.circlepath", color: Color(hex: "#ec4899")),
-        SettingsCategory(id: "simkl", title: "Simkl", symbol: "tv.fill", color: Color(hex: "#14b8a6")),
-        SettingsCategory(id: "obavijesti", title: "Obavijesti", symbol: "bell.badge.fill", color: Color(hex: "#f97316")),
+        SettingsCategory(id: "izgled", title: "Izgled i početna", symbol: "paintpalette.fill"),
+        SettingsCategory(id: "povijest", title: "Nastavi gledati", symbol: "clock.arrow.circlepath"),
+        SettingsCategory(id: "simkl", title: "Simkl", symbol: "tv.fill"),
+        SettingsCategory(id: "obavijesti", title: "Obavijesti", symbol: "bell.badge.fill"),
     ],
     [
-        SettingsCategory(id: "sync", title: "Sinkronizacija", symbol: "arrow.triangle.2.circlepath", color: Color(hex: "#0ea5e9")),
-        SettingsCategory(id: "podaci", title: "Podaci i kopija", symbol: "archivebox.fill", color: Color(hex: "#64748b")),
-        SettingsCategory(id: "info", title: "O aplikaciji", symbol: "info.circle.fill", color: Color(hex: "#6b7280")),
+        SettingsCategory(id: "sync", title: "Sinkronizacija", symbol: "arrow.triangle.2.circlepath"),
+        SettingsCategory(id: "podaci", title: "Podaci i kopija", symbol: "archivebox.fill"),
+        SettingsCategory(id: "info", title: "O aplikaciji", symbol: "info.circle.fill"),
     ],
 ]
 
 struct SettingsRoot: View {
     @ObservedObject var model: SettingsModel
-
-    init(model: SettingsModel) {
-        self.model = model
-        // naslovi u serifnom fontu (New York), kao u ostatku aplikacije
-        let nav = UINavigationBar.appearance()
-        if let d = UIFont.systemFont(ofSize: 34, weight: .bold).fontDescriptor.withDesign(.serif) {
-            nav.largeTitleTextAttributes = [.font: UIFont(descriptor: d, size: 34)]
-        }
-        if let d = UIFont.systemFont(ofSize: 17, weight: .semibold).fontDescriptor.withDesign(.serif) {
-            nav.titleTextAttributes = [.font: UIFont(descriptor: d, size: 17)]
-        }
-    }
 
     var body: some View {
         NavigationView {
@@ -57,24 +44,6 @@ struct SettingsRoot: View {
 }
 
 // MARK: Ikona i zajednički dijelovi
-
-struct CategoryTile: View {
-    let symbol: String
-    let color: Color
-    var size: CGFloat = 29
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                .fill(LinearGradient(colors: [color.opacity(0.82), color], startPoint: .top, endPoint: .bottom))
-                .background(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(Color.white))
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.52, weight: .semibold))
-                .foregroundColor(.white)
-        }
-        .frame(width: size, height: size)
-    }
-}
 
 /// Lotus (isti crtež kao logo aplikacije)
 struct LotusShape: View {
@@ -267,7 +236,10 @@ struct CategoryRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            CategoryTile(symbol: category.symbol, color: category.color)
+            Image(systemName: category.symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundColor(Lt.ivory.opacity(0.85))
+                .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(category.title)
                 if !summary.isEmpty {
@@ -285,14 +257,9 @@ struct ProfileSection: View {
     var body: some View {
         Section {
             HStack(spacing: 14) {
-                ZStack {
-                    Circle().fill(LinearGradient(colors: [Color(hex: "#5a0f26"), Color(hex: "#16060c")], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    LotusShape().frame(width: 34, height: 34)
-                }
-                .frame(width: 58, height: 58)
-                .overlay(Circle().stroke(Color.white.opacity(0.15), lineWidth: 1))
+                LotusShape().frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("LotusTV").font(Lt.serif(20, .bold))
+                    Text("LotusTV").font(Lt.title(20))
                     Text(model.state?.sync.connected == true ? "Sinkronizirano s GitHubom" : "Samo na ovom uređaju")
                         .font(.subheadline).foregroundColor(.secondary)
                 }
@@ -326,8 +293,8 @@ struct ProfileSection: View {
         let n = Int(v), a = n % 10, b = n % 100
         let label = a == 1 && b != 11 ? one : (2...4).contains(a) && !(12...14).contains(b) ? few : many
         return VStack(spacing: 2) {
-            Text("\(n)").font(Lt.serif(21, .bold)).monospacedDigit()
-            Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundColor(.secondary)
+            Text("\(n)").font(Lt.title(21, .semibold)).monospacedDigit()
+            Text(label).font(.footnote).foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity)
     }

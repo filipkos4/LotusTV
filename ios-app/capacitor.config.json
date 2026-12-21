@@ -2,10 +2,10 @@
   "appId": "hr.lotustv.app",
   "appName": "LotusTV",
   "webDir": "../out",
-  "backgroundColor": "#0c0a09",
+  "backgroundColor": "#0b0b0d",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#0c0a09",
+    "backgroundColor": "#0b0b0d",
     "allowsLinkPreview": false,
     "limitsNavigationsToAppBoundDomains": false
   },

@@ -15,15 +15,8 @@ export const TabBar = registerPlugin<TabBarPlugin>("TabBar");
 export const hasNativeTabBar = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("TabBar");
 
 let hidden = 0;
-let desktop = false;
 function sync() {
-  if (hasNativeTabBar()) TabBar.setHidden({ hidden: hidden > 0 || desktop }).catch(() => {});
-}
-
-/** Na širokom zaslonu (iPad) je gornji izbornik, pa se donja traka skriva */
-export function setTabBarDesktop(v: boolean) {
-  desktop = v;
-  sync();
+  if (hasNativeTabBar()) TabBar.setHidden({ hidden: hidden > 0 }).catch(() => {});
 }
 
 /** Sakrij traku dok je otvoren donji prozor (inače bi ga prekrila) */

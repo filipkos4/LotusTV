@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#0c0a09", viewportFit: "cover", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0b0b0d", viewportFit: "cover", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -20,7 +20,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-screen antialiased">
         <SettingsApplier />
         <Navbar />
-        <main className="pb-[calc(env(safe-area-inset-bottom)+6.5rem)] md:pb-10 md:pl-[84px] lg:pl-[232px]">{children}</main>
+        <main className="pb-[calc(env(safe-area-inset-bottom)+6.5rem)]">{children}</main>
       </body>
     </html>
   );

@@ -369,14 +369,9 @@ struct AboutPage: View {
             if let i = model.state?.info {
                 Section {
                     HStack(spacing: 14) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                .fill(LinearGradient(colors: [Color(hex: "#5a0f26"), Color(hex: "#16060c")], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            LotusShape().frame(width: 38, height: 38)
-                        }
-                        .frame(width: 58, height: 58)
+                        LotusShape().frame(width: 40, height: 40)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("LotusTV").font(Lt.serif(20, .bold))
+                            Text("LotusTV").font(Lt.title(20))
                             Text("Verzija \(i.build)").font(.subheadline).foregroundColor(.secondary)
                         }
                     }

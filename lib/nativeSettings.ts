@@ -299,7 +299,7 @@ export function showNativeSettings(page: string | null, nav: Nav, layout: { left
   };
 }
 
-/** Promjena rasporeda (npr. iPad okrenut, bočna traka šira) */
+/** Promjena rasporeda (uređaj okrenut) */
 export function setNativeSettingsInset(layout: { left: number; bottom: number }) {
   if (layout.left === inset.left && layout.bottom === inset.bottom) return;
   inset = layout;

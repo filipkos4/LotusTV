@@ -75,7 +75,7 @@ function scheduleCard(x: ScheduleItem, fresh: boolean): Card {
     title: x.name,
     image: x.backdrop ?? x.poster ?? null,
     label: `S${x.season} E${x.episode}${x.title && !/^Episode \d+$/i.test(x.title) ? ` · ${x.title}` : ""}`,
-    badge: fresh ? `Novo · ${whenText(x.date)}` : whenText(x.date),
+    badge: whenText(x.date),
     badgeAccent: fresh,
   };
 }

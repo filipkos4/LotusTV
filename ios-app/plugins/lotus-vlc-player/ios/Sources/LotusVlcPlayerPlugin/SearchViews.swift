@@ -89,7 +89,7 @@ struct SearchPage: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Pretraga")
-                .font(Lt.serif(wide ? 40 : 34, .bold))
+                .font(Lt.title(34))
                 .foregroundColor(Lt.ivory)
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
@@ -118,8 +118,8 @@ struct SearchPage: View {
                         focused = false
                         submit("")
                     }
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundColor(accent)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(Lt.ivory)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
@@ -154,9 +154,9 @@ struct SearchPage: View {
                                 Text(i.sub).font(.system(size: 13)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            if let r = i.rating { LtRating(text: r) }
+                            if let r = i.rating { Text("★ \(r)").font(.system(size: 13)).foregroundColor(Lt.soft) }
                         }
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 9)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -182,7 +182,7 @@ struct SearchPage: View {
     // MARK: Bez upita: nedavno, žanrovi, Otkrij
 
     @ViewBuilder private var browse: some View {
-        VStack(alignment: .leading, spacing: 30) {
+        VStack(alignment: .leading, spacing: 38) {
             if !s.recent.isEmpty { recent }
             if !s.tiles.isEmpty { tiles }
             if let d = s.discover { discover(d).id("discover") }
@@ -199,7 +199,7 @@ struct SearchPage: View {
                 LtSectionTitle(text: "Nedavno")
                 Button("Obriši") { model.act("recentClear") }
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(accent)
+                    .foregroundColor(Lt.soft)
             }
             ForEach(s.recent, id: \.self) { r in
                 HStack(spacing: 12) {
@@ -219,7 +219,6 @@ struct SearchPage: View {
                     }
                     .accessibilityLabel("Upiši")
                 }
-                if r != s.recent.last { Divider().overlay(Color.white.opacity(0.06)) }
             }
         }
         .padding(.horizontal, pad)
@@ -227,7 +226,7 @@ struct SearchPage: View {
 
     private var tiles: some View {
         VStack(alignment: .leading, spacing: 12) {
-            LtSectionTitle(text: "Žanrovi", size: wide ? 25 : 22)
+            LtSectionTitle(text: "Žanrovi", size: wide ? 24 : 20)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: wide ? 14 : 10), count: wide ? 4 : 2), spacing: wide ? 14 : 10) {
                 ForEach(s.tiles) { t in tile(t) }
             }
@@ -237,19 +236,16 @@ struct SearchPage: View {
 
     private func tile(_ t: SrTile) -> some View {
         let on = s.tile == t.id
-        let c = Color(hex: t.color)
         return Button { model.act("genre", t.id) } label: {
             Color.clear
-                .aspectRatio(16 / 10, contentMode: .fit)
-                .background(c)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .background(Lt.panel)
                 .overlay(LtImage(url: t.art))
-                .overlay(Lt.ink.opacity(t.art == nil ? 0.3 : 0))
-                .overlay(LinearGradient(colors: [c.opacity(0.15), c.opacity(0.55), Color.black.opacity(0.85)], startPoint: .topTrailing, endPoint: .bottomLeading))
+                .overlay(LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                 .overlay(alignment: .bottomLeading) {
                     Text(t.label)
-                        .font(Lt.serif(wide ? 19 : 17, .bold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.white)
-                        .shadow(color: .black.opacity(0.5), radius: 4)
                         .padding(.horizontal, 12).padding(.bottom, 10)
                 }
                 .overlay(alignment: .topTrailing) {
@@ -257,21 +253,19 @@ struct SearchPage: View {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundColor(.white).padding(9)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(on ? Color.white : Color.white.opacity(0.1), lineWidth: on ? 2.5 : 1))
+                .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
         }
         .buttonStyle(HmPress())
     }
 
     private func discover(_ d: SrDiscover) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            LtSectionTitle(text: "Otkrij kineske drame", size: wide ? 25 : 22).padding(.horizontal, pad)
+            LtSectionTitle(text: "Otkrij kineske drame", size: wide ? 24 : 20).padding(.horizontal, pad)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(d.cats) { c in
                         chip(c.label, on: d.cat == c.id) { model.act("cat", c.id) }
                     }
-                    Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 20).padding(.horizontal, 4)
                     Menu {
                         Button("Svi žanrovi") { model.act("dgenre", "") }
                         ForEach(d.genres) { g in
@@ -325,10 +319,10 @@ struct SearchPage: View {
     private func chip(_ label: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 14, weight: .bold))
-                .foregroundColor(on ? Lt.ink : Lt.ivory.opacity(0.85))
-                .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(Capsule().fill(on ? Lt.ivory : Color.white.opacity(0.07)))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(on ? Lt.ink : Lt.ivory)
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(Capsule().fill(on ? Lt.ivory : Color.white.opacity(0.1)))
         }
         .buttonStyle(HmPress())
     }
@@ -338,10 +332,10 @@ struct SearchPage: View {
             Text(label)
             Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).opacity(0.7)
         }
-        .font(.system(size: 14, weight: .bold))
-        .foregroundColor(on ? accent : Lt.ivory.opacity(0.85))
-        .padding(.leading, 14).padding(.trailing, 11).padding(.vertical, 7)
-        .background(Capsule().fill(on ? accent.opacity(0.2) : Color.white.opacity(0.07)))
+        .font(.system(size: 14, weight: .medium))
+        .foregroundColor(on ? Lt.ink : Lt.ivory)
+        .padding(.leading, 14).padding(.trailing, 11).padding(.vertical, 9)
+        .background(Capsule().fill(on ? Lt.ivory : Color.white.opacity(0.1)))
     }
 
     // MARK: Rezultati
@@ -353,12 +347,12 @@ struct SearchPage: View {
             if r.empty {
                 message("magnifyingglass", "Nema rezultata za „\(s.query)”", "Probaj engleski ili kineski naziv, ili ime glumca.")
             } else {
-                VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 38) {
                     if let t = r.top { top(t) }
                     if !r.people.isEmpty { people(r.people) }
                     if !r.dramas.isEmpty {
                         VStack(alignment: .leading, spacing: 12) {
-                            LtSectionTitle(text: "Drame", size: wide ? 25 : 22)
+                            LtSectionTitle(text: "Drame", size: wide ? 24 : 20)
                             grid(r.dramas)
                         }
                         .padding(.horizontal, pad)
@@ -372,25 +366,19 @@ struct SearchPage: View {
 
     private func top(_ t: SrTop) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            LtSectionTitle(text: "Najbolji rezultat", size: wide ? 25 : 22)
+            LtSectionTitle(text: "Najbolji rezultat", size: wide ? 24 : 20)
             Button { model.act("open", t.href) } label: {
-                Color.clear
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay(HmImage(url: t.image))
-                    .overlay(LinearGradient(colors: [Color.black.opacity(0.95), Color.black.opacity(0.3), .clear], startPoint: .bottom, endPoint: .top))
-                    .overlay(alignment: .bottomLeading) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(t.title).font(Lt.serif(23, .bold)).foregroundColor(Lt.ivory).lineLimit(2).multilineTextAlignment(.leading)
-                            HStack(spacing: 8) {
-                                if !t.meta.isEmpty { Text(t.meta).foregroundColor(.white.opacity(0.7)).lineLimit(1) }
-                                if let r = t.rating { Text("★ \(r)").foregroundColor(Lt.gold) }
-                            }
-                            .font(.system(size: 14, weight: .semibold))
-                        }
-                        .padding(16)
+                VStack(alignment: .leading, spacing: 10) {
+                    Color.clear
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .overlay(HmImage(url: t.image))
+                        .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(t.title).font(.system(size: 18, weight: .semibold)).foregroundColor(Lt.ivory).lineLimit(2).multilineTextAlignment(.leading)
+                        Text([t.rating.map { "★ \($0)" } ?? "", t.meta].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.system(size: 14)).foregroundColor(Lt.soft).lineLimit(1)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
+                }
                     .frame(maxWidth: wide ? 560 : .infinity, alignment: .leading)
             }
             .buttonStyle(HmPress())
@@ -400,7 +388,7 @@ struct SearchPage: View {
 
     private func people(_ list: [SrPerson]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            LtSectionTitle(text: "Glumci", size: wide ? 25 : 22).padding(.horizontal, pad)
+            LtSectionTitle(text: "Glumci", size: wide ? 24 : 20).padding(.horizontal, pad)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(list) { p in
@@ -409,7 +397,6 @@ struct SearchPage: View {
                                 DrImage(url: p.photo)
                                     .frame(width: wide ? 112 : 88, height: wide ? 112 : 88)
                                     .clipShape(Circle())
-                                    .overlay(Circle().stroke(Color.white.opacity(0.08), lineWidth: 2))
                                 Text(p.name)
                                     .font(.system(size: 13, weight: .semibold))
                                     .foregroundColor(Lt.ivory)
@@ -428,10 +415,10 @@ struct SearchPage: View {
 
     private func addonRow(_ row: SrRow) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            LtSectionTitle(text: row.title, size: wide ? 25 : 22).padding(.horizontal, pad)
+            LtSectionTitle(text: row.title, size: wide ? 24 : 20).padding(.horizontal, pad)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(row.items) { c in poster(c).frame(width: wide ? 150 : 118) }
+                    ForEach(row.items) { c in poster(c).frame(width: wide ? 160 : 128) }
                 }
                 .padding(.horizontal, pad)
             }
@@ -458,7 +445,7 @@ struct SearchPage: View {
     private var skeleton: some View {
         LazyVGrid(columns: columns, spacing: 18) {
             ForEach(0..<9, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: Lt.radius, style: .continuous)
                     .fill(Color.white.opacity(0.06))
                     .aspectRatio(2 / 3, contentMode: .fit)
             }
@@ -472,7 +459,7 @@ struct SearchPage: View {
                 .foregroundColor(.white.opacity(0.5))
                 .frame(width: 64, height: 64)
                 .background(Circle().fill(Color.white.opacity(0.07)))
-            Text(title).font(Lt.serif(19, .bold)).foregroundColor(Lt.ivory).multilineTextAlignment(.center)
+            Text(title).font(Lt.title(19)).foregroundColor(Lt.ivory).multilineTextAlignment(.center)
             Text(sub).font(.system(size: 15)).foregroundColor(.white.opacity(0.55)).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)

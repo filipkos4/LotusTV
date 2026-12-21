@@ -8,16 +8,12 @@ import VLCKitSPM
 extension VlcPlayerViewController {
     // MARK: Gradivni blokovi
 
-    /// boje i font kao u ostatku aplikacije (tinta, bjelokost, zlato; naslovi u serifu)
+    /// boje i font kao u ostatku aplikacije (Theme.swift)
     enum Pal {
-        static let ink = UIColor(red: 12 / 255, green: 10 / 255, blue: 9 / 255, alpha: 1)
-        static let ivory = UIColor(red: 243 / 255, green: 236 / 255, blue: 224 / 255, alpha: 1)
-        static let gold = UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1)
-        static func serif(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
-            let base = UIFont.systemFont(ofSize: size, weight: weight)
-            guard let d = base.fontDescriptor.withDesign(.serif) else { return base }
-            return UIFont(descriptor: d, size: size)
-        }
+        static let ink = UIColor(red: 11 / 255, green: 11 / 255, blue: 13 / 255, alpha: 1)
+        static let ivory = UIColor(red: 245 / 255, green: 245 / 255, blue: 247 / 255, alpha: 1)
+        /// sporedni tekst
+        static let soft = UIColor(white: 1, alpha: 0.62)
     }
 
     static let blur = UIBlurEffect(style: .systemUltraThinMaterialDark)
@@ -83,7 +79,7 @@ extension VlcPlayerViewController {
         var c = UIButton.Configuration.plain()
         c.title = title
         c.baseForegroundColor = Pal.ivory
-        c.image = symbol(name, 14, weight: .semibold)?.withTintColor(Pal.gold, renderingMode: .alwaysOriginal)
+        c.image = symbol(name, 14, weight: .semibold)?.withTintColor(Pal.ivory, renderingMode: .alwaysOriginal)
         c.imagePadding = 7
         c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
@@ -107,7 +103,7 @@ extension VlcPlayerViewController {
         if let name = name {
             // ikona u zlatnoj boji na staklenim gumbima
             c.image = filled ? symbol(name, 13, weight: .semibold)
-                : symbol(name, 13, weight: .semibold)?.withTintColor(Pal.gold, renderingMode: .alwaysOriginal)
+                : symbol(name, 13, weight: .semibold)?.withTintColor(Pal.ivory, renderingMode: .alwaysOriginal)
             c.imagePadding = 7
         }
         c.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 15, bottom: 9, trailing: 15)
@@ -178,13 +174,13 @@ extension VlcPlayerViewController {
 
         // --- Dolje (kao Apple TV): naslov, traka vremena, vrijeme, gumbi
         titleLabel.text = config.title
-        titleLabel.font = Pal.serif(23, .bold)
+        titleLabel.font = .systemFont(ofSize: 22, weight: .semibold)
         titleLabel.textColor = Pal.ivory
         titleLabel.adjustsFontSizeToFitWidth = true
         titleLabel.minimumScaleFactor = 0.7
         subtitleLabel.text = config.subtitle
-        subtitleLabel.font = .systemFont(ofSize: 12, weight: .bold)
-        subtitleLabel.textColor = Pal.gold
+        subtitleLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        subtitleLabel.textColor = Pal.soft
         // sjena: tekst se čita i na svijetloj sceni
         for v in [titleLabel, subtitleLabel, timeLabel, remainingLabel, slider] as [UIView] {
             v.layer.shadowColor = UIColor.black.cgColor

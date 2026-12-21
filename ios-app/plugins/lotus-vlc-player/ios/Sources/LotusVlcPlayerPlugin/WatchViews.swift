@@ -80,19 +80,20 @@ struct WatchPage: View {
     // MARK: Mobitel
 
     private func phoneLayout(_ geo: GeometryProxy) -> some View {
-        let heroH = max(260, geo.size.height * 0.42)
+        let heroH = max(220, geo.size.height * 0.34)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     HmImage(url: s.backdrop)
-                        .frame(width: geo.size.width + geo.safeAreaInsets.trailing, height: heroH + geo.safeAreaInsets.top)
-                        .overlay(Color.black.opacity(0.2))
-                        .overlay(LinearGradient(stops: [
+                        .frame(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, height: heroH + geo.safeAreaInsets.top)
+                                                .overlay(LinearGradient(stops: [
                             .init(color: Lt.ink, location: 0),
                             .init(color: Lt.ink.opacity(0.5), location: 0.3),
                             .init(color: .clear, location: 0.7),
                         ], startPoint: .bottom, endPoint: .top))
-                        .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
+                        // vodoravni iPhone: slika ide do oba ruba
+                        .padding(.leading, -geo.safeAreaInsets.leading)
+                        .padding(.trailing, -geo.safeAreaInsets.trailing)
                     titleBlock(center: false).padding(.horizontal, 16).padding(.bottom, 14)
                 }
                 sources.padding(.horizontal, 16).padding(.top, 6)
@@ -149,32 +150,22 @@ struct WatchPage: View {
                     .shadow(color: .black.opacity(0.6), radius: 18, y: 4)
                     .accessibilityLabel(s.title)
                 if let l = s.label {
-                    HStack(spacing: 6) {
-                        Text(l).foregroundColor(accent)
-                        if let t = s.episodeTitle {
-                            Text("·").foregroundColor(.white.opacity(0.4))
-                            Text(t).foregroundColor(.white.opacity(0.85))
-                        }
-                    }
-                    .font(.system(size: 17, weight: .bold))
+                    Text([l, s.episodeTitle].compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundColor(.white.opacity(0.8))
                     .padding(.top, 14)
                 }
             } else {
-                if let l = s.label {
-                    Text(l).font(.system(size: 15, weight: .heavy)).foregroundColor(Lt.gold)
-                }
                 Text(s.episodeTitle ?? s.title)
-                    .font(Lt.serif(center ? 46 : 30, .bold))
+                    .font(Lt.title(center ? 42 : 30))
                     .foregroundColor(Lt.ivory)
                     .lineLimit(3)
                     .minimumScaleFactor(0.8)
-                    .shadow(color: .black.opacity(0.5), radius: 10)
-                if s.episodeTitle != nil {
-                    Button { model.act("back") } label: {
-                        Text(s.title).font(.system(size: 16, weight: .bold)).foregroundColor(.white.opacity(0.65)).lineLimit(1)
-                    }
-                    .buttonStyle(.plain)
+                Button { model.act("back") } label: {
+                    Text([s.episodeTitle == nil ? nil : s.title, s.label].compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 15, weight: .medium)).foregroundColor(.white.opacity(0.65)).lineLimit(1)
                 }
+                .buttonStyle(.plain)
             }
             if let n = s.next {
                 Button { model.act("next") } label: {
@@ -182,8 +173,8 @@ struct WatchPage: View {
                         Text("Sljedeća: \(n)")
                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
                     }
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(.white.opacity(0.7))
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundColor(.white.opacity(0.65))
                     .padding(.top, 6)
                 }
                 .buttonStyle(.plain)
@@ -201,33 +192,32 @@ struct WatchPage: View {
             } else {
                 // bez filtera: osvježi stoji u istom redu
                 HStack(spacing: 10) {
-                    if let st = s.status { status(st) }
-                    Spacer(minLength: 0)
+                    if let st = s.status { status(st).frame(maxWidth: .infinity, alignment: .leading) } else { Spacer(minLength: 0) }
                     refreshButton
                 }
             }
             if s.loading && s.groups.isEmpty {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.06)).frame(height: 130)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Lt.panel).frame(height: 92)
                 }
             }
             ForEach(s.groups) { g in
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(g.addon)
-                        .font(Lt.serif(18, .bold))
-                        .foregroundColor(Lt.ivory)
-                        .padding(.top, 10)
-                    ForEach(g.items) { src in card(src) }
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Lt.soft)
+                        .padding(.top, 14)
+                    ForEach(g.items) { src in card(src, addon: g.addon) }
                 }
             }
             if s.empty {
                 VStack(spacing: 4) {
-                    Text("Nema izvora").font(Lt.serif(17, .bold)).foregroundColor(Lt.ivory)
+                    Text("Nema izvora").font(Lt.title(17, .semibold)).foregroundColor(Lt.ivory)
                     Button("Provjeri addone ›") { model.act("addons") }.font(.system(size: 14, weight: .semibold)).foregroundColor(accent)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.07)))
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Lt.panel))
             }
             if let f = s.failed {
                 Text(f).font(.system(size: 12)).foregroundColor(.white.opacity(0.5)).padding(.horizontal, 4)
@@ -239,44 +229,40 @@ struct WatchPage: View {
         switch st.kind {
         case "continue":
             Button { model.act("continue") } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "play.fill").font(.system(size: 18))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(st.text).font(.system(size: 16, weight: .heavy))
-                        if let sub = st.sub { Text(sub).font(.system(size: 12, weight: .semibold)).opacity(0.6) }
-                    }
-                    Spacer(minLength: 0)
+                VStack(spacing: 1) {
+                    Label(st.text, systemImage: "play.fill").font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    if let sub = st.sub { Text(sub).font(.system(size: 12)).opacity(0.6).lineLimit(1) }
                 }
                 .foregroundColor(Lt.ink)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Lt.ivory))
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Capsule().fill(Lt.ivory))
             }
             .buttonStyle(HmPress())
         case "resume":
             Button { model.act("resume") } label: {
                 Label(st.text, systemImage: "play.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(Lt.ivory)
-                    .padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(Capsule().fill(chip))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(Lt.ink)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Capsule().fill(Lt.ivory))
             }
             .buttonStyle(HmPress())
         default:
             HStack(spacing: 10) {
                 ProgressView().scaleEffect(0.8)
-                Text(st.text).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory)
+                Text(st.text).font(.system(size: 15, weight: .medium)).foregroundColor(Lt.soft)
             }
-            .padding(.horizontal, 16).padding(.vertical, 9)
-            .background(Capsule().fill(chip))
+            .frame(minHeight: 50)
         }
     }
 
     private var refreshButton: some View {
         Button { model.act("refresh") } label: {
             Image(systemName: "arrow.clockwise")
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: 16, weight: .medium))
                 .foregroundColor(Lt.ivory)
-                .frame(width: 40, height: 40)
+                .frame(width: s.filters.count > 2 ? 38 : 50, height: s.filters.count > 2 ? 38 : 50)
                 .background(Circle().fill(chip))
         }
         .buttonStyle(HmPress())
@@ -286,7 +272,7 @@ struct WatchPage: View {
     }
 
     /// podloga malih gumba
-    private let chip = Color.white.opacity(0.14)
+    private let chip = Color.white.opacity(0.12)
 
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -296,10 +282,10 @@ struct WatchPage: View {
                         let on = f.id == s.filter
                         Button { model.act("filter", f.id) } label: {
                             Text(f.label)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(on ? Lt.ink : Lt.ivory.opacity(0.85))
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(on ? Lt.ink : Lt.ivory)
                                 .padding(.horizontal, 16)
-                                .frame(height: 40)
+                                .frame(height: 38)
                                 .background(Capsule().fill(on ? Lt.ivory : chip))
                         }
                         .buttonStyle(HmPress())
@@ -310,54 +296,37 @@ struct WatchPage: View {
         }
     }
 
-    /// Jedan izvor: tekst addona onakav kakav jest (AIOStreams ga već lijepo složi)
-    private func card(_ src: WtSource) -> some View {
-        Button { model.act("play", key: src.key) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 6) {
-                    Text(src.name)
-                        .font(.system(size: wide ? 15 : 17, weight: .heavy))
+    /// Jedan izvor: naslov, podaci u mirnim redovima, najbolji označen tekstom
+    private func card(_ src: WtSource, addon: String) -> some View {
+        let lines = SourceText.lines(src.body)
+        return Button { model.act("play", key: src.key) } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(SourceText.name(src.name, addon: addon))
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundColor(Lt.ivory)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    if src.best { LtSeal(text: "Najbolje", color: accent, size: 11) }
-                    ForEach(src.tags, id: \.self) { t in
-                        Text(t.uppercased())
-                            .font(.system(size: 10, weight: .black))
-                            .foregroundColor(Lt.ivory.opacity(0.8))
-                            .padding(.horizontal, 6).padding(.vertical, 3)
-                            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(0.15)))
-                    }
+                    Text(((src.best ? ["Preporučeno"] : []) + src.tags.map { $0.uppercased() }).joined(separator: " · "))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(src.best ? Lt.ivory : Lt.soft)
                 }
-                if !src.body.isEmpty {
-                    Text(src.body)
-                        .font(.system(size: wide ? 13.5 : 15, weight: .semibold))
-                        .lineSpacing(wide ? 3 : 4)
-                        .foregroundColor(Lt.ivory.opacity(0.8))
+                if !lines.isEmpty {
+                    Text(lines)
+                        .font(.system(size: 14))
+                        .lineSpacing(4)
+                        .foregroundColor(.white.opacity(0.66))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let size = src.size {
-                    Text("VELIČINA \(size)")
-                        .font(.system(size: wide ? 11 : 12, weight: .black))
-                        .foregroundColor(Lt.ivory.opacity(0.9))
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.1)))
-                        .padding(.top, 2)
-                }
-                if let w = src.warn {
-                    Text(w).font(.system(size: 12, weight: .semibold)).foregroundColor(Lt.gold)
-                }
+                if let size = src.size { Text(size).font(.system(size: 14)).foregroundColor(.white.opacity(0.66)) }
+                if let w = src.warn { Text(w).font(.system(size: 13, weight: .medium)).foregroundColor(accent) }
             }
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 16).padding(.vertical, 14)
+            .padding(16)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(src.active ? accent.opacity(0.25) : Lt.ink2.opacity(wide ? 0.85 : 1))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(src.active ? accent : Color.white.opacity(0.06), lineWidth: src.active ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(src.active ? Color(hex: "#2c2c31") : Lt.panel.opacity(wide ? 0.88 : 1))
             )
             .opacity(src.disabled ? 0.5 : 1)
         }
@@ -371,11 +340,7 @@ struct WatchPage: View {
         let w: CGFloat = compact ? 168 : min(240, width * 0.46)
         let pad: CGFloat = compact ? 32 : 16
         return VStack(alignment: .leading, spacing: 12) {
-            if compact {
-                Text("Epizode").font(Lt.serif(16, .bold)).foregroundColor(Lt.ivory.opacity(0.85)).padding(.horizontal, pad)
-            } else {
-                LtSectionTitle(text: "Epizode", size: 22).padding(.horizontal, pad)
-            }
+            LtSectionTitle(text: "Epizode", size: compact ? 17 : 20).padding(.horizontal, pad)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 12) {
@@ -397,16 +362,14 @@ struct WatchPage: View {
                     if let still = e.still {
                         HmImage(url: still).opacity(e.done && !e.current ? 0.6 : 1)
                     } else {
-                        // TMDB često nema slike epizoda: blagi prijelaz u boji naglaska i veliki broj epizode
-                        LtNoImage(text: e.label.components(separatedBy: "E").last ?? "", accent: accent, number: true)
+                        LtNoImage(text: e.label.components(separatedBy: "E").last ?? "", number: true)
                             .opacity(e.done && !e.current ? 0.5 : 1)
                     }
                 }
                 .frame(width: width, height: width * 9 / 16)
-                .overlay(alignment: .topLeading) { if e.current { LtSeal(text: "Sada", color: accent, size: 11).padding(8) } }
                 .overlay(alignment: .topTrailing) {
                     if e.done && !e.current {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundColor(.white).padding(8)
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 17)).foregroundStyle(Lt.ink, Lt.ivory).padding(7)
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -414,13 +377,57 @@ struct WatchPage: View {
                         LtProgress(value: e.progress, color: accent).padding(8)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(e.current ? accent : Color.white.opacity(0.1), lineWidth: e.current ? 2.5 : 1))
-                Text(e.label).font(.system(size: 12, weight: .heavy)).foregroundColor(e.current ? accent : .white.opacity(0.5)).padding(.top, 4)
-                if let t = e.title { Text(t).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1) }
+                .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
+                .overlay { if e.current { RoundedRectangle(cornerRadius: Lt.radius, style: .continuous).strokeBorder(Lt.ivory, lineWidth: 2) } }
+                Text(e.title ?? e.label).font(.system(size: 14, weight: .medium)).foregroundColor(Lt.ivory).lineLimit(1).padding(.top, 5)
+                Text([e.title == nil ? nil : e.label, e.current ? "Sada" : nil].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 13)).foregroundColor(Lt.soft)
             }
             .frame(width: width, alignment: .leading)
         }
         .buttonStyle(HmPress())
+    }
+}
+
+// MARK: Tekst addona
+
+/// Addoni opis izvora slažu od emojija ("🎥 WEB-DL 🎞️ HEVC"). Ovdje postaje običan tekst:
+/// ukrasni znakovi odvajaju podatke točkom, a oni koji nose značenje dobiju riječ.
+/// Zastave i oznake predmemorije (⚡ ⏳ ✅ ❌) ostaju.
+enum SourceText {
+    private static let words: [Character: String] = [
+        "🗣": "Zvuk ", "🎙": "Zvuk ", "📝": "Titlovi ", "💬": "Titlovi ", "👤": "Seederi ", "👥": "Seederi ", "🌱": "Seederi ",
+    ]
+    private static let keep: Set<Character> = ["⚡", "⏳", "✅", "❌"]
+
+    /// bez oznaka prikaza (FE0F), da "🗣️" i "🗣" budu isti znak
+    private static func bare(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.unicodeScalars.filter { $0.value != 0xFE0F && $0.value != 0xFE0E }))
+    }
+
+    private static func isFlag(_ c: Character) -> Bool {
+        c.unicodeScalars.allSatisfy { (0x1F1E6...0x1F1FF).contains($0.value) } || c.unicodeScalars.first?.value == 0x1F3F4
+    }
+
+    private static func isIcon(_ c: Character) -> Bool {
+        guard let u = c.unicodeScalars.first, u.value > 0x238C else { return false }
+        return u.properties.isEmoji && !isFlag(c) && !keep.contains(c)
+    }
+
+    static func lines(_ body: String) -> String {
+        body.components(separatedBy: .newlines).compactMap { raw -> String? in
+            var parts = [""]
+            for c in bare(raw) {
+                if isIcon(c) { parts.append(words[c] ?? "") } else if c == "|" { parts.append("") } else { parts[parts.count - 1].append(c) }
+            }
+            let clean = parts.map { $0.split(separator: " ").joined(separator: " ") }.filter { !$0.isEmpty }
+            return clean.isEmpty ? nil : clean.joined(separator: " · ")
+        }.joined(separator: "\n")
+    }
+
+    /// naziv u jednom redu, bez imena addona (ono je već naslov skupine)
+    static func name(_ name: String, addon: String) -> String {
+        let one = bare(name).components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        let rest = one.replacingOccurrences(of: addon, with: "").split(separator: " ").joined(separator: " ")
+        return rest.rangeOfCharacter(from: .alphanumerics) == nil ? one : rest
     }
 }
