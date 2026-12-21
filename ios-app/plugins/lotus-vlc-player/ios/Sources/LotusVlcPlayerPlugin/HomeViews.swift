@@ -116,7 +116,9 @@ struct HomePage: View {
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
-                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wide, size: geo.size, top: geo.safeAreaInsets.top)
+                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wide,
+                                   size: CGSize(width: geo.size.width + geo.safeAreaInsets.trailing, height: geo.size.height), top: geo.safeAreaInsets.top)
+                                .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
                         }
                         LazyVStack(alignment: .leading, spacing: wide ? 40 : 30) {
                             ForEach(s.rows) { r in
