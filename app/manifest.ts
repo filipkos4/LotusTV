@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Osobni media centar za kineske drame",
     start_url: "/",
     display: "standalone",
-    background_color: "#0c0a09",
-    theme_color: "#0c0a09",
+    background_color: "#0b0b0d",
+    theme_color: "#0b0b0d",
     orientation: "any",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

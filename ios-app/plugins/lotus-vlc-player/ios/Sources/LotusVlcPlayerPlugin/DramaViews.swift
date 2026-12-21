@@ -106,6 +106,7 @@ struct DramaPage: View {
     private var tint: Color { Color(hex: s.tint ?? "#1a1a1a") }
     private var accent: Color { Color(hex: s.accent ?? "#d4472f") }
     private var wide: Bool { sizeClass == .regular }
+    private var pad: CGFloat { wide ? 32 : 16 }
 
     private var tabs: [DrTab] {
         DrTab.allCases.filter {
@@ -113,7 +114,7 @@ struct DramaPage: View {
             case .episodes: return true
             case .cast: return !s.cast.isEmpty
             case .similar: return !s.similar.isEmpty
-            case .details: return !s.details.isEmpty
+            case .details: return !s.details.isEmpty || !s.genres.isEmpty
             }
         }
     }
@@ -121,7 +122,7 @@ struct DramaPage: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [tint.opacity(0.9), Lt.ink], startPoint: .top, endPoint: .init(x: 0.5, y: 0.7))
+                Lt.ink.overlay(LinearGradient(colors: [tint.opacity(0.45), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.6)))
                     .ignoresSafeArea()
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -129,8 +130,8 @@ struct DramaPage: View {
                             hero(width: geo.size.width, top: geo.safeAreaInsets.top)
                                 .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
                                 .id("top")
-                            header.padding(.horizontal, 16).padding(.top, -70)
-                            content.padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 32)
+                            header.padding(.horizontal, pad).padding(.top, -70)
+                            content.padding(.horizontal, pad).padding(.top, 14).padding(.bottom, 32)
                         }
                         .frame(maxWidth: 1100, alignment: .leading)
                         .frame(maxWidth: .infinity)
@@ -177,7 +178,7 @@ struct DramaPage: View {
     private func heroHeight(_ width: CGFloat) -> CGFloat { min(max(width * (wide ? 0.45 : 0.72), 280), 560) }
 
     private var header: some View {
-        VStack(alignment: wide ? .leading : .center, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             if let logo = s.logo, let url = URL(string: logo) {
                 AsyncImage(url: url) { phase in
                     if case .success(let img) = phase {
@@ -186,21 +187,18 @@ struct DramaPage: View {
                         titleText
                     }
                 }
-                .frame(maxWidth: wide ? 360 : 260, maxHeight: wide ? 120 : 90)
-                .shadow(color: .black.opacity(0.6), radius: 12)
+                .frame(maxWidth: wide ? 360 : 260, maxHeight: wide ? 120 : 90, alignment: .bottomLeading)
             } else {
                 titleText
-            }
-            if let o = s.original {
-                Text(o).font(Lt.serif(16, .regular)).foregroundColor(Lt.gold.opacity(0.9))
             }
             metaLine
             actions.padding(.top, 4)
             if !s.overview.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(s.overview)
-                        .font(.subheadline)
-                        .foregroundColor(.white.opacity(0.85))
+                        .font(.system(size: 15))
+                        .lineSpacing(3)
+                        .foregroundColor(.white.opacity(0.78))
                         .lineLimit(expanded ? nil : 3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if s.overview.count > (wide ? 330 : 140) {
@@ -212,53 +210,26 @@ struct DramaPage: View {
                 .padding(.top, 6)
                 .frame(maxWidth: 760, alignment: .leading)
             }
-            if !s.genres.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(s.genres, id: \.self) { g in
-                            Button { model.act("genre", String(g.id)) } label: {
-                                Text(g.name)
-                                    .font(.footnote.weight(.medium))
-                                    .padding(.horizontal, 12).padding(.vertical, 6)
-                                    .background(Color.white.opacity(0.1), in: Capsule())
-                                    .foregroundColor(Lt.ivory)
-                            }
-                        }
-                    }
-                }
-            }
         }
-        .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var titleText: some View {
         Text(s.title)
-            .font(Lt.serif(wide ? 40 : 30, .bold))
-            .multilineTextAlignment(wide ? .leading : .center)
+            .font(Lt.title(wide ? 40 : 32))
             .foregroundColor(Lt.ivory)
-            .shadow(color: .black.opacity(0.5), radius: 8)
     }
 
+    /// kineski naslov i podaci: dva mirna reda bez oznaka
     private var metaLine: some View {
-        HStack(spacing: 6) {
-            if let r = s.rating {
-                Label(r, systemImage: "star.fill")
-                    .labelStyle(.titleAndIcon)
-                    .foregroundColor(Lt.gold)
-                Text("·").foregroundColor(.white.opacity(0.4))
-            }
-            Text(s.meta.joined(separator: " · ")).foregroundColor(.white.opacity(0.75))
-            if let st = s.status {
-                Text(st)
-                    .font(.caption2.weight(.bold))
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background((s.returning ? Lt.jade : Color.white).opacity(0.18), in: Capsule())
-                    .foregroundColor(s.returning ? Lt.jade : Color.white.opacity(0.8))
-            }
+        VStack(alignment: .leading, spacing: 3) {
+            if let o = s.original { Text(o) }
+            Text(([s.rating.map { "★ \($0)" }] + s.meta.map { $0 } + [s.status]).compactMap { $0 }.joined(separator: " · "))
+                .minimumScaleFactor(0.8)
         }
-        .font(.footnote.weight(.medium))
+        .font(.system(size: 14, weight: .medium))
+        .foregroundColor(.white.opacity(0.62))
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
     }
 
     private var actions: some View {
@@ -266,51 +237,50 @@ struct DramaPage: View {
             if let r = s.resume {
                 Button { model.act("play", r.href) } label: {
                     Label(r.label, systemImage: "play.fill")
-                        .font(.headline)
                         .lineLimit(1)
                         .frame(maxWidth: wide ? nil : .infinity)
                         .padding(.horizontal, wide ? 28 : 12)
-                        .frame(height: 48)
-                        .background(Lt.ivory, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .frame(height: 50)
+                        .background(Lt.ivory, in: Capsule())
                         .foregroundColor(Lt.ink)
                 }
+                .buttonStyle(HmPress())
             }
             Button { showTrack = true } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: s.track.status == nil ? "plus" : "checkmark.circle.fill")
-                        .foregroundColor(s.track.color.map { Color(hex: $0) } ?? .white)
-                    Text(s.track.label ?? "Moja lista").lineLimit(1)
+                HStack(spacing: 7) {
+                    Image(systemName: s.track.status == nil ? "plus" : "checkmark")
+                    // uz veliki gumb dovoljan je znak; naziv statusa je u listu koji se otvori
+                    if s.resume == nil || wide { Text(s.track.label ?? "Moja lista").lineLimit(1) }
                 }
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14)
-                .frame(height: 48)
-                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, s.resume == nil || wide ? 20 : 0)
+                .frame(minWidth: 50)
+                .frame(height: 50)
+                .background(Color.white.opacity(0.12), in: Capsule())
                 .foregroundColor(Lt.ivory)
             }
+            .buttonStyle(HmPress())
+            .accessibilityLabel(s.track.label ?? "Moja lista")
             if let t = s.trailer, let url = URL(string: t) {
                 Button { openURL(url) } label: {
                     Image(systemName: "film")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 48, height: 48)
-                        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .frame(width: 50, height: 50)
+                        .background(Color.white.opacity(0.12), in: Circle())
                         .foregroundColor(Lt.ivory)
                 }
+                .buttonStyle(HmPress())
                 .accessibilityLabel("Trailer")
             }
         }
+        .font(.system(size: 16, weight: .semibold))
         .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
     }
 
     // MARK: Kartice
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
             if tabs.count > 1 {
-                Picker("", selection: $tab) {
-                    ForEach(tabs, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 520)
+                LtTabs(items: tabs.map { ($0, $0.rawValue) }, selection: $tab)
             }
             switch tab {
             case .episodes: episodes
@@ -336,15 +306,13 @@ struct DramaPage: View {
                             Text(s.seasons.first(where: { $0.n == s.season })?.label ?? "Sezona \(s.season)")
                             Image(systemName: "chevron.down").font(.caption.weight(.bold))
                         }
-                        .font(Lt.serif(17, .semibold))
-                        .foregroundColor(Lt.ivory)
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Color.white.opacity(0.1), in: Capsule())
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(Lt.soft)
+                        .frame(height: 32)
+                        .contentShape(Rectangle())
                     }
-                } else {
-                    Text("Epizode").font(Lt.serif(21, .bold))
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 if s.seasonLoading { ProgressView() }
             }
             if s.seasonFailed == true {
@@ -358,7 +326,7 @@ struct DramaPage: View {
             } else if s.episodes.isEmpty && !s.seasonLoading {
                 Text("Nema epizoda.").foregroundColor(.secondary).font(.subheadline)
             }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 14, alignment: .top)], spacing: 14) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 24, alignment: .top)], spacing: 20) {
                 ForEach(s.episodes) { e in
                     DrEpisodeRow(e: e, accent: accent)
                         .contentShape(Rectangle())
@@ -414,6 +382,23 @@ struct DramaPage: View {
 
     private var detailsList: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if !s.genres.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(s.genres, id: \.self) { g in
+                            Button { model.act("genre", String(g.id)) } label: {
+                                Text(g.name)
+                                    .font(.system(size: 14, weight: .medium))
+                                    .padding(.horizontal, 14).frame(height: 36)
+                                    .background(Color.white.opacity(0.1), in: Capsule())
+                                    .foregroundColor(Lt.ivory)
+                            }
+                            .buttonStyle(HmPress())
+                        }
+                    }
+                }
+                .padding(.bottom, 10)
+            }
             ForEach(s.details, id: \.self) { d in
                 HStack(alignment: .top) {
                     Text(d.k).foregroundColor(.white.opacity(0.55)).frame(width: 120, alignment: .leading)
@@ -422,7 +407,6 @@ struct DramaPage: View {
                 }
                 .font(.subheadline)
                 .padding(.vertical, 10)
-                Divider().background(Lt.gold.opacity(0.18))
             }
         }
         .frame(maxWidth: 620, alignment: .leading)
@@ -437,11 +421,11 @@ struct DrEpisodeRow: View {
     private var started: Bool { e.progress > 0.02 && !e.watched }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 14) {
             Color.clear
                 .frame(width: 150, height: 84)
                 .overlay {
-                    if e.still != nil { DrImage(url: e.still) } else { LtNoImage(text: "\(e.number)", accent: accent, number: true) }
+                    if e.still != nil { DrImage(url: e.still) } else { LtNoImage(text: "\(e.number)", number: true) }
                 }
                 .overlay(alignment: .bottom) {
                     if started { LtProgress(value: e.progress, color: accent).padding(7) }
@@ -449,39 +433,22 @@ struct DrEpisodeRow: View {
                 .overlay(alignment: .topTrailing) {
                     if e.watched {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 18))
-                            .foregroundStyle(Color.white, accent)
-                            .padding(5)
-                    }
-                }
-                .overlay {
-                    // ▶ samo na epizodi koju si započeo
-                    if started {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 14))
-                            .foregroundColor(Lt.ink)
-                            .frame(width: 34, height: 34)
-                            .background(Lt.ivory, in: Circle())
+                            .font(.system(size: 17))
+                            .foregroundStyle(Lt.ink, Lt.ivory)
+                            .padding(6)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
                 .opacity(e.watched ? 0.6 : e.upcoming ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(e.number). \(e.title)")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundColor(Lt.ivory)
                     .lineLimit(2)
                 if !e.info.isEmpty {
                     Text(e.info)
-                        .font(.caption)
-                        .foregroundColor(e.upcoming ? accent : Color.white.opacity(0.55))
-                }
-                if !e.overview.isEmpty {
-                    Text(e.overview)
-                        .font(.caption)
-                        .foregroundColor(.white.opacity(0.65))
-                        .lineLimit(2)
+                        .font(.system(size: 13))
+                        .foregroundColor(Lt.soft)
                 }
             }
             Spacer(minLength: 0)
@@ -672,7 +639,7 @@ struct TrackEditor: View {
                     Button { act("score", Int(score ?? 0) == n ? "0" : String(n)) } label: {
                         Image(systemName: on ? "star.fill" : "star")
                             .font(.system(size: 20))
-                            .foregroundColor(on ? Lt.gold : Color.white.opacity(0.35))
+                            .foregroundColor(on ? Lt.ivory : Color.white.opacity(0.35))
                             .frame(maxWidth: .infinity, minHeight: 36)
                     }
                     .buttonStyle(.plain)

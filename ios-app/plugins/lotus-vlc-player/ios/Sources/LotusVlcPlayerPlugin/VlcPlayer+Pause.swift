@@ -28,12 +28,12 @@ extension VlcPlayerViewController {
         pauseView.addSubview(shade)
 
         let watching = UILabel()
-        watching.attributedText = NSAttributedString(string: "GLEDAŠ", attributes: [
-            .kern: 2.4, .font: UIFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: Pal.gold
+        watching.attributedText = NSAttributedString(string: "Gledaš", attributes: [
+            .font: UIFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: Pal.soft
         ])
         let title = UILabel()
         title.text = config.title
-        title.font = Pal.serif(34, .bold)
+        title.font = .systemFont(ofSize: 34, weight: .bold)
         title.textColor = Pal.ivory
         title.numberOfLines = 2
         let episode = UILabel()
@@ -60,8 +60,6 @@ extension VlcPlayerViewController {
             iv.contentMode = .center
             iv.backgroundColor = UIColor.white.withAlphaComponent(0.08)
             iv.layer.cornerRadius = 26
-            iv.layer.borderWidth = 1
-            iv.layer.borderColor = Pal.gold.withAlphaComponent(0.35).cgColor
             iv.clipsToBounds = true
             iv.translatesAutoresizingMaskIntoConstraints = false
             if let u = c.photo { castImageViews.append((iv, u)) }
@@ -183,12 +181,12 @@ extension VlcPlayerViewController {
 
         let next = nextEpisode
         let small = UILabel()
-        small.attributedText = NSAttributedString(string: "SLJEDEĆA EPIZODA", attributes: [
-            .kern: 2.4, .font: UIFont.systemFont(ofSize: 12, weight: .bold), .foregroundColor: Pal.gold
+        small.attributedText = NSAttributedString(string: "Sljedeća epizoda", attributes: [
+            .font: UIFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: Pal.soft
         ])
         let big = UILabel()
         big.text = next?.title ?? config.nextLabel
-        big.font = Pal.serif(32, .bold)
+        big.font = .systemFont(ofSize: 32, weight: .bold)
         big.textColor = Pal.ivory
         big.textAlignment = .center
         big.numberOfLines = 2
@@ -209,12 +207,12 @@ extension VlcPlayerViewController {
         track.lineWidth = 4
         countdownRing.path = path
         countdownRing.fillColor = UIColor.clear.cgColor
-        countdownRing.strokeColor = Pal.gold.cgColor
+        countdownRing.strokeColor = Pal.ivory.cgColor
         countdownRing.lineWidth = 4
         countdownRing.lineCap = .round
         ringView.layer.addSublayer(track)
         ringView.layer.addSublayer(countdownRing)
-        countdownLabel.font = Pal.serif(30, .bold)
+        countdownLabel.font = .systemFont(ofSize: 30, weight: .bold)
         countdownLabel.textColor = Pal.ivory
         countdownLabel.textAlignment = .center
         countdownLabel.translatesAutoresizingMaskIntoConstraints = false

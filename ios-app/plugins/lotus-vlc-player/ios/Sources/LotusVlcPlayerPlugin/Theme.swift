@@ -1,85 +1,37 @@
 import SwiftUI
 
-/// Vizualni identitet: tinta, bjelokost, zlato, žad, cinober; naslovi u serifnom fontu (New York)
+/// Izgled: neutralna tamna pozadina, jedan (sistemski) font, bez ukrasa. Boju nose slike.
+/// Boja naglaska samo za napredak i novo.
 enum Lt {
-    /// pozadina (topla tinta umjesto čiste crne)
-    static let ink = Color(hex: "#0c0a09")
-    static let ink2 = Color(hex: "#171312")
-    static let ivory = Color(hex: "#f3ece0")
-    static let gold = Color(hex: "#d6a95c")
-    static let jade = Color(hex: "#5bb394")
-    static let vermilion = Color(hex: "#d4472f")
+    static let ink = Color(hex: "#0b0b0d")
+    static let ink2 = Color(hex: "#161619")
+    /// ploha kartice i retka
+    static let panel = Color(hex: "#19191c")
+    static let ivory = Color(hex: "#f5f5f7")
+    /// sporedni tekst
+    static let soft = Color.white.opacity(0.56)
+    /// polumjer slika
+    static let radius: CGFloat = 12
 
-    static func serif(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .serif)
-    }
+    static func title(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font { .system(size: size, weight: weight) }
 }
 
-/// Tanka zlatna linija koja se gubi udesno (uz naslove sekcija)
-struct GoldRule: View {
-    var body: some View {
-        LinearGradient(colors: [Lt.gold.opacity(0.55), Lt.gold.opacity(0)], startPoint: .leading, endPoint: .trailing)
-            .frame(height: 1)
-            .frame(minWidth: 24)
-            .accessibilityHidden(true)
-    }
-}
-
-/// Naslov sekcije: serif + zlatna linija
+/// Naslov sekcije
 struct LtSectionTitle: View {
     let text: String
-    var size: CGFloat = 21
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(text)
-                .font(Lt.serif(size, .bold))
-                .foregroundColor(Lt.ivory)
-                .lineLimit(1)
-                .layoutPriority(1)
-            GoldRule().padding(.top, 3)
-        }
-    }
-}
-
-/// Pečat: oznaka u boji naglaska sa serifnim slovima ("Novo", "Sljedeća"…)
-struct LtSeal: View {
-    let text: String
-    let color: Color
-    var size: CGFloat = 12
+    var size: CGFloat = 20
 
     var body: some View {
         Text(text)
-            .font(Lt.serif(size, .bold))
-            .kerning(0.4)
-            .foregroundColor(Color(hex: "#fbf3e6"))
-            .padding(.horizontal, 9).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(color))
-            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Color(hex: "#fff0dc").opacity(0.25), lineWidth: 1))
+            .font(Lt.title(size))
+            .foregroundColor(Lt.ivory)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
 // MARK: Zajednički dijelovi (isti na svim ekranima)
-
-extension Lt {
-    /// ploha kartice i retka na tintanoj pozadini
-    static let panel = Color(hex: "#1b1614")
-}
-
-/// Ocjena na plakatu
-struct LtRating: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "star.fill").font(.system(size: 8, weight: .bold)).foregroundColor(Lt.gold)
-            Text(text).foregroundColor(Lt.ivory)
-        }
-        .font(.system(size: 11, weight: .bold))
-        .padding(.horizontal, 7).padding(.vertical, 3)
-        .background(Lt.ink.opacity(0.72), in: Capsule())
-    }
-}
 
 /// Traka napretka (0–1)
 struct LtProgress: View {
@@ -90,7 +42,7 @@ struct LtProgress: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.22))
+                Capsule().fill(Color.white.opacity(0.28))
                 Capsule().fill(color).frame(width: g.size.width * CGFloat(min(max(value, 0), 1)))
             }
         }
@@ -98,54 +50,119 @@ struct LtProgress: View {
     }
 }
 
-/// Zamjena za sliku koje nema: prijelaz u boji naglaska i tekst (naslov ili broj epizode)
+/// Zamjena za sliku koje nema: mirna ploha i tekst (naslov ili broj epizode)
 struct LtNoImage: View {
     let text: String
-    let accent: Color
     var number = false
 
     var body: some View {
-        LinearGradient(colors: [accent.opacity(0.35), Lt.ink2], startPoint: .topLeading, endPoint: .bottomTrailing)
+        Lt.panel
             .overlay(alignment: number ? .center : .bottomLeading) {
                 Text(text)
-                    .font(Lt.serif(number ? 32 : 15, .bold))
-                    .foregroundColor(Lt.ivory.opacity(0.9))
+                    .font(Lt.title(number ? 28 : 15, .semibold))
+                    .foregroundColor(Lt.soft)
                     .padding(number ? 0 : 10)
             }
     }
 }
 
-/// Plakat s naslovom: početna, Pretraga, Biblioteka i slične serije
+/// Plakat: čista slika, naslov i jedan mirni red ispod
 struct LtPoster: View {
     let title: String
     let image: String?
     var sub: String?
     var rating: String?
     var progress: Double?
+    var rank: Int?
     var width: CGFloat?
     let accent: Color
 
+    /// uz ocjenu ide samo prvi podatak (godina), da se red ne reže
+    private var line: String {
+        guard let r = rating else { return sub ?? "" }
+        return ["★ \(r)", sub?.components(separatedBy: " · ").first ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 9) {
             Color.clear
                 .aspectRatio(2 / 3, contentMode: .fit)
-                .overlay {
-                    if image != nil { HmImage(url: image) } else { LtNoImage(text: title, accent: accent) }
+                .overlay { if image != nil { HmImage(url: image) } else { LtNoImage(text: title) } }
+                .overlay(alignment: .bottom) { if let p = progress { LtProgress(value: p, color: accent).padding(8) } }
+                .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
+            HStack(alignment: .top, spacing: 9) {
+                if let n = rank {
+                    Text("\(n)").font(Lt.title(32)).monospacedDigit().foregroundColor(Lt.ivory).frame(height: 34)
                 }
-                .overlay(alignment: .topLeading) { if let r = rating { LtRating(text: r).padding(7) } }
-                .overlay(alignment: .bottom) { if let p = progress { LtProgress(value: p, color: accent).padding(9) } }
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
-            Text(title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(Lt.ivory)
-                .lineLimit(1)
-                .padding(.top, 6)
-            if let s = sub, !s.isEmpty {
-                Text(s).font(.system(size: 12.5, weight: .medium)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 14, weight: .medium)).foregroundColor(Lt.ivory).lineLimit(1)
+                    if !line.isEmpty { Text(line).font(.system(size: 13)).foregroundColor(Lt.soft).lineLimit(1) }
+                }
             }
         }
         .frame(width: width, alignment: .leading)
+    }
+}
+
+/// Široka slika (epizoda, nastavak gledanja): tekst je ispod slike, ne preko nje
+struct LtWide: View {
+    let title: String
+    let image: String?
+    var sub: String?
+    var progress: Double?
+    var fresh = false
+    let width: CGFloat
+    var ratio: CGFloat = 9 / 16
+    var titleSize: CGFloat = 16
+    let accent: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HmImage(url: image)
+                .frame(width: width, height: width * ratio)
+                .overlay(alignment: .bottom) {
+                    if let p = progress, p > 0 {
+                        LtProgress(value: p, color: accent, height: 4)
+                            .padding(10)
+                            .background(LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: titleSize, weight: .semibold)).foregroundColor(Lt.ivory).lineLimit(1)
+                if let s = sub, !s.isEmpty {
+                    HStack(spacing: 6) {
+                        if fresh { Circle().fill(accent).frame(width: 6, height: 6) }
+                        Text(s).font(.system(size: 14)).foregroundColor(Lt.soft).lineLimit(1)
+                    }
+                }
+            }
+        }
+        .frame(width: width, alignment: .leading)
+    }
+}
+
+/// Kartice kao običan tekst: odabrana je bijela, ostale prigušene
+struct LtTabs<T: Hashable>: View {
+    let items: [(id: T, label: String)]
+    @Binding var selection: T
+
+    var body: some View {
+        HStack(spacing: 24) {
+            ForEach(items, id: \.id) { i in
+                let on = i.id == selection
+                Button { withAnimation(.easeOut(duration: 0.18)) { selection = i.id } } label: {
+                    Text(i.label)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundColor(on ? Lt.ivory : Color.white.opacity(0.42))
+                        .lineLimit(1)
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }
 
@@ -159,7 +176,7 @@ struct LtBackBar: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Text(title)
-                .font(Lt.serif(17, .bold))
+                .font(Lt.title(17, .semibold))
                 .foregroundColor(Lt.ivory)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
@@ -179,7 +196,6 @@ struct LtBackBar: View {
         .frame(height: 52)
         .background(
             Lt.ink
-                .overlay(alignment: .bottom) { Lt.gold.opacity(0.18).frame(height: 1) }
                 .ignoresSafeArea(edges: .top)
                 .opacity(shown ? 1 : 0)
         )
@@ -198,7 +214,7 @@ extension View {
     }
 }
 
-/// Popis u Postavkama: topla tinta umjesto sistemske crne i sive
+/// Popis u Postavkama u bojama aplikacije
 struct LtList<Content: View>: View {
     @ViewBuilder let content: () -> Content
 

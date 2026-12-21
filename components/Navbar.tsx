@@ -56,7 +56,7 @@ export function Navbar() {
   return (
     <>
       {/* iPad / Mac: bočna traka (uska s ikonama, šira s nazivima na velikom ekranu) */}
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[84px] flex-col border-r border-white/[.06] bg-[#110e0c]/90 pb-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] backdrop-blur-2xl md:flex lg:w-[232px]">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[84px] flex-col border-r border-white/[.06] bg-[#0b0b0d]/90 pb-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] backdrop-blur-2xl md:flex lg:w-[232px]">
         <div className="mb-8 flex justify-center px-4 lg:justify-start lg:px-6">
           <span className="lg:hidden"><Link href="/" aria-label="Početna"><LotusIcon className="h-9 w-9" /></Link></span>
           <span className="hidden lg:block"><Logo /></span>
@@ -71,7 +71,7 @@ export function Navbar() {
                   onClick={() => selection()}
                   title={n.label}
                   className={`group flex flex-col items-center gap-1 rounded-2xl px-2 py-2.5 text-[11px] font-semibold transition lg:flex-row lg:gap-3.5 lg:px-3.5 lg:text-[15px] ${
-                    active ? "glass-lens text-fg" : "text-fg/55 hover:bg-white/[.06] hover:text-fg"
+                    active ? "bg-white/[.1] text-fg" : "text-fg/55 hover:bg-white/[.06] hover:text-fg"
                   }`}
                 >
                   <svg viewBox="0 0 24 24" className="h-[26px] w-[26px] shrink-0 lg:h-6 lg:w-6" fill={active && n.href !== "/search" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

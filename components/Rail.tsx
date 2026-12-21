@@ -19,7 +19,6 @@ export function Rail({ title, href, children }: { title: string; href?: string; 
         ) : (
           <h2 className="text-[22px] font-extrabold md:text-[26px]">{title}</h2>
         )}
-        <span aria-hidden className="gold-rule mt-1" />
       </div>
       <div className="relative">
         <button

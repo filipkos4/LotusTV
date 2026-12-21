@@ -31,7 +31,7 @@ final class EpisodeListController: UITableViewController {
         bar.configureWithOpaqueBackground()
         bar.backgroundColor = EpisodeCell.ink
         bar.shadowColor = .clear
-        bar.titleTextAttributes = [.font: EpisodeCell.serif(19, .bold), .foregroundColor: EpisodeCell.ivory]
+        bar.titleTextAttributes = [.font: UIFont.systemFont(ofSize: 17, weight: .semibold), .foregroundColor: EpisodeCell.ivory]
         navigationItem.standardAppearance = bar
         navigationItem.scrollEdgeAppearance = bar
         navigationItem.compactAppearance = bar
@@ -85,22 +85,15 @@ final class EpisodeListController: UITableViewController {
 
 /// Jedan red: slika 16:9, naslov i stanje (pogledano / sada gledaš)
 final class EpisodeCell: UITableViewCell {
-    static let ink = UIColor(red: 12 / 255, green: 10 / 255, blue: 9 / 255, alpha: 1)
-    static let ivory = UIColor(red: 243 / 255, green: 236 / 255, blue: 224 / 255, alpha: 1)
-    static let gold = UIColor(red: 214 / 255, green: 169 / 255, blue: 92 / 255, alpha: 1)
-    static func serif(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
-        let base = UIFont.systemFont(ofSize: size, weight: weight)
-        guard let d = base.fontDescriptor.withDesign(.serif) else { return base }
-        return UIFont(descriptor: d, size: size)
-    }
-
+    static let ink = UIColor(red: 11 / 255, green: 11 / 255, blue: 13 / 255, alpha: 1)
+    static let ivory = UIColor(red: 245 / 255, green: 245 / 255, blue: 247 / 255, alpha: 1)
+    static let soft = UIColor(white: 1, alpha: 0.62)
     private let card = UIView()
     private let thumb = UIView()
     private let still = UIImageView()
     // tamni sloj umjesto živog zamućenja: isti dojam, bez stalnog GPU rada pri pomicanju
     private let shade: UIView = { let v = UIView(); v.backgroundColor = UIColor.black.withAlphaComponent(0.55); return v }()
     private let number = UILabel()
-    private let seal = UILabel()
     private let check = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
     private let titleLabel = UILabel()
     private let subLabel = UILabel()
@@ -121,8 +114,6 @@ final class EpisodeCell: UITableViewCell {
         thumb.layer.cornerRadius = 10
         thumb.layer.cornerCurve = .continuous
         thumb.clipsToBounds = true
-        thumb.layer.borderColor = UIColor.white.withAlphaComponent(0.08).cgColor
-        thumb.layer.borderWidth = 1
         thumb.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(thumb)
 
@@ -136,25 +127,17 @@ final class EpisodeCell: UITableViewCell {
         }
         still.contentMode = .scaleAspectFill
         still.clipsToBounds = true
-        number.font = Self.serif(34, .bold)
+        number.font = .systemFont(ofSize: 28, weight: .semibold)
         number.textAlignment = .center
 
-        seal.font = Self.serif(11, .bold)
-        seal.text = "  Sada  "
-        seal.textColor = UIColor(red: 251 / 255, green: 243 / 255, blue: 230 / 255, alpha: 1)
-        seal.backgroundColor = UIColor(red: 212 / 255, green: 71 / 255, blue: 47 / 255, alpha: 1)
-        seal.layer.cornerRadius = 4
-        seal.clipsToBounds = true
         check.tintColor = Self.ivory
         check.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
         check.layer.shadowColor = UIColor.black.cgColor
         check.layer.shadowOpacity = 0.5
         check.layer.shadowRadius = 3
         check.layer.shadowOffset = .zero
-        for v in [seal, check] as [UIView] {
-            v.translatesAutoresizingMaskIntoConstraints = false
-            thumb.addSubview(v)
-        }
+        check.translatesAutoresizingMaskIntoConstraints = false
+        thumb.addSubview(check)
 
         titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
         titleLabel.numberOfLines = 2
@@ -174,9 +157,6 @@ final class EpisodeCell: UITableViewCell {
             thumb.centerYAnchor.constraint(equalTo: card.centerYAnchor),
             thumb.widthAnchor.constraint(equalToConstant: Self.thumbSize.width),
             thumb.heightAnchor.constraint(equalToConstant: Self.thumbSize.height),
-            seal.leadingAnchor.constraint(equalTo: thumb.leadingAnchor, constant: 6),
-            seal.topAnchor.constraint(equalTo: thumb.topAnchor, constant: 6),
-            seal.heightAnchor.constraint(equalToConstant: 19),
             check.trailingAnchor.constraint(equalTo: thumb.trailingAnchor, constant: -6),
             check.topAnchor.constraint(equalTo: thumb.topAnchor, constant: 6),
             text.leadingAnchor.constraint(equalTo: thumb.trailingAnchor, constant: 14),
@@ -201,15 +181,12 @@ final class EpisodeCell: UITableViewCell {
         let generic = e.title.isEmpty || e.title.range(of: #"^Epizoda \d+$"#, options: .regularExpression) != nil
         let dim = e.watched && !current
         titleLabel.text = generic ? "Epizoda \(n)" : e.title
-        titleLabel.textColor = current ? Self.gold : Self.ivory.withAlphaComponent(dim ? 0.6 : 1)
+        titleLabel.textColor = Self.ivory.withAlphaComponent(dim ? 0.6 : 1)
         let state = current ? "sada gledaš" : e.watched ? "pogledano" : nil
         subLabel.text = [generic ? nil : e.label, state].compactMap { $0 }.joined(separator: " · ")
         subLabel.isHidden = subLabel.text?.isEmpty ?? true
-        subLabel.textColor = current ? Self.gold.withAlphaComponent(0.75) : Self.ivory.withAlphaComponent(0.45)
-        card.backgroundColor = current ? Self.gold.withAlphaComponent(0.12) : .clear
-        card.layer.borderWidth = current ? 1 : 0
-        card.layer.borderColor = Self.gold.withAlphaComponent(0.35).cgColor
-        seal.isHidden = !current
+        subLabel.textColor = Self.soft
+        card.backgroundColor = current ? UIColor.white.withAlphaComponent(0.1) : .clear
         check.isHidden = !dim
         accessibilityLabel = [titleLabel.text, subLabel.text].compactMap { $0 }.joined(separator: ", ")
 
