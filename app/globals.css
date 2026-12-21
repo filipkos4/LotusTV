@@ -104,6 +104,7 @@ body { background: var(--color-bg); color: var(--color-fg); }
 h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
 /* identitet: serifni naslovi (male naslove u velikim slovima ostavljamo bez serifa) */
 h1, h2:not(.uppercase), .font-serif { font-family: var(--font-serif); letter-spacing: -0.01em; }
+h1, h2:not(.uppercase) { font-weight: 700; }
 
 /* tanka zlatna linija uz naslov sekcije */
 .gold-rule { height: 1px; flex: 1; min-width: 24px; background: linear-gradient(90deg, color-mix(in srgb, var(--color-gold) 55%, transparent), transparent); }

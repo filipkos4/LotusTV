@@ -14,7 +14,7 @@ struct SourcesPage: View {
     @State private var removeIndex: Int?
 
     var body: some View {
-        List {
+        LtList {
             Section {
                 SecureField("API Read Access Token (eyJ…)", text: $key)
                     .textInputAutocapitalization(.never)
@@ -168,7 +168,7 @@ struct PlaybackPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        List {
+        LtList {
             Section {
                 Picker("Player", selection: model.bind(\.player, "player")) {
                     Text("Uvijek VLC player").tag("vlc")
@@ -290,7 +290,7 @@ struct SubtitlesPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        List {
+        LtList {
             Section {
                 SubtitlePreview(s: model.s)
                     .listRowInsets(EdgeInsets())
@@ -402,7 +402,7 @@ struct AudioPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        List {
+        LtList {
             Section {
                 Picker("Zvuk", selection: model.bind(\.audioLang, "audioLang")) {
                     Text("Mandarinski (originalni)").tag("zh")
@@ -427,7 +427,7 @@ struct LooksPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        List {
+        LtList {
             Section("Boja naglaska") {
                 SwatchRow(options: model.state?.accents ?? [], selected: model.s.accent) { v in
                     model.s.accent = v; model.set(["accent": v])
@@ -487,7 +487,7 @@ struct CatalogPicker: View {
 
     var body: some View {
         NavigationView {
-            List {
+            LtList {
                 if let a = addon, let cats = a.catalogs {
                     Section {
                         Button("Uključi sve") { model.action("addonCatalog", value: "all|1", index: index) }

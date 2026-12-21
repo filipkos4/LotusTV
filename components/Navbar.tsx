@@ -56,7 +56,7 @@ export function Navbar() {
   return (
     <>
       {/* iPad / Mac: bočna traka (uska s ikonama, šira s nazivima na velikom ekranu) */}
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[84px] flex-col border-r border-white/[.06] bg-[#0b0b10]/85 pb-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] backdrop-blur-2xl md:flex lg:w-[232px]">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[84px] flex-col border-r border-white/[.06] bg-[#110e0c]/90 pb-6 pt-[calc(env(safe-area-inset-top)+1.25rem)] backdrop-blur-2xl md:flex lg:w-[232px]">
         <div className="mb-8 flex justify-center px-4 lg:justify-start lg:px-6">
           <span className="lg:hidden"><Link href="/" aria-label="Početna"><LotusIcon className="h-9 w-9" /></Link></span>
           <span className="hidden lg:block"><Logo /></span>

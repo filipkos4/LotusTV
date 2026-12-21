@@ -169,7 +169,7 @@ function WebLibrary() {
           </div>
         ) : (
           <div className="mx-auto max-w-[1600px] px-4 md:px-10">
-            <div className="divide-y divide-white/[.06] overflow-hidden rounded-[1.4rem] bg-[#131318] ring-1 ring-white/[.05] md:grid md:grid-cols-2 md:divide-y-0 md:bg-transparent md:ring-0 md:gap-2">
+            <div className="divide-y divide-white/[.06] overflow-hidden rounded-[1.4rem] bg-surface ring-1 ring-white/[.05] md:grid md:grid-cols-2 md:divide-y-0 md:bg-transparent md:ring-0 md:gap-2">
               {shown.map((e) => <Row key={e.key} e={e} onEdit={() => setEdit(e)} />)}
             </div>
           </div>
@@ -231,7 +231,7 @@ function Row({ e, onEdit }: { e: LibEntry; onEdit: () => void }) {
   const s = statusInfo(e.status)!;
   const { handlers } = useLongPress(onEdit);
   return (
-    <div {...handlers} className="flex items-center gap-3 px-3 py-2.5 md:rounded-2xl md:bg-[#131318] md:ring-1 md:ring-white/[.05]">
+    <div {...handlers} className="flex items-center gap-3 px-3 py-2.5 md:rounded-2xl md:bg-surface md:ring-1 md:ring-white/[.05]">
       <Link href={e.href} className="shimmer h-[4.8rem] w-[3.2rem] shrink-0 overflow-hidden rounded-[0.65rem]">
         {e.poster && <FadeImg src={e.poster} alt="" loading="lazy" className="h-full w-full object-cover" />}
       </Link>

@@ -217,7 +217,7 @@ function insight(st: WatchStats) {
 
 function Tile({ value, label }: { value: number | string; label: string }) {
   return (
-    <div className="rounded-2xl bg-[#141419] px-4 py-3.5 ring-1 ring-white/[.06]">
+    <div className="rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-white/[.06]">
       <p className="text-[26px] font-black leading-none tabular-nums">{value}</p>
       <p className="mt-1.5 text-[13px] font-semibold leading-tight text-muted">{label}</p>
     </div>
@@ -226,7 +226,7 @@ function Tile({ value, label }: { value: number | string; label: string }) {
 
 function Card({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[1.4rem] bg-[#141419] p-4 ring-1 ring-white/[.06] md:p-5">
+    <section className="rounded-[1.4rem] bg-surface p-4 ring-1 ring-white/[.06] md:p-5">
       <h2 className="text-[18px] font-black tracking-tight">{title}</h2>
       {note && <p className="mt-0.5 text-[13px] font-semibold text-muted">{note}</p>}
       <div className="mt-4">{children}</div>

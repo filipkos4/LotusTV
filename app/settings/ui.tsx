@@ -6,7 +6,7 @@ export function Group({ title, footer, children }: { title?: string; footer?: Re
   return (
     <section className="mt-7 first:mt-0">
       {title && <h3 className="mb-1.5 px-4 text-[13px] font-medium uppercase tracking-wide text-fg/45">{title}</h3>}
-      <div className="overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] ring-1 ring-white/[.06]">{children}</div>
+      <div className="overflow-hidden rounded-[1.25rem] bg-surface ring-1 ring-white/[.06]">{children}</div>
       {footer && <p className="mt-2 px-4 text-xs leading-relaxed text-muted">{footer}</p>}
     </section>
   );

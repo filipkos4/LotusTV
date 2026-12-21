@@ -37,7 +37,7 @@ async function loadHome() {
     year: t.first_air_date?.slice(0, 4),
     rating: t.vote_average,
     genres: (t.genre_ids ?? []).slice(0, 3).map((g) => TV_GENRES[g]).filter(Boolean),
-    poster: img(t.poster_path, "w780"),
+    poster: img(details[i]?.cleanPoster ?? t.poster_path, "w780"),
     status: STATUS[details[i]?.status ?? ""],
     trailer: details[i]?.trailer,
     metaId: details[i] ? details[i]!.external_ids?.imdb_id || `tmdb:${t.id}` : undefined,

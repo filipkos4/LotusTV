@@ -125,7 +125,7 @@ function WebSearch() {
 
           {/* prijedlozi */}
           {showSugg && sugg && (sugg.tv.length > 0 || sugg.people.length > 0) && (
-            <div className="absolute inset-x-4 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-[#1c1c22] md:inset-x-10 shadow-2xl shadow-black/60 ring-1 ring-white/10 backdrop-blur-2xl" onMouseDown={(e) => e.preventDefault()}>
+            <div className="absolute inset-x-4 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-surface-2 md:inset-x-10 shadow-2xl shadow-black/60 ring-1 ring-white/10 backdrop-blur-2xl" onMouseDown={(e) => e.preventDefault()}>
               {sugg.tv.map((t) => (
                 <button key={t.id} type="button" onClick={() => open(dramaHref(t.id))} className="flex w-full items-center gap-3 px-3 py-2 text-left active:bg-white/5">
                   <span className="h-[3.4rem] w-[2.3rem] shrink-0 overflow-hidden rounded-md bg-surface-2">

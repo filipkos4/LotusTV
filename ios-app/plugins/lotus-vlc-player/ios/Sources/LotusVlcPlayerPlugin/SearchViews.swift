@@ -154,7 +154,7 @@ struct SearchPage: View {
                                 Text(i.sub).font(.system(size: 13)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            if let r = i.rating { Text("★ \(r)").font(.system(size: 13, weight: .bold)).foregroundColor(Lt.gold) }
+                            if let r = i.rating { LtRating(text: r) }
                         }
                         .padding(.vertical, 7)
                         .contentShape(Rectangle())
@@ -243,6 +243,7 @@ struct SearchPage: View {
                 .aspectRatio(16 / 10, contentMode: .fit)
                 .background(c)
                 .overlay(LtImage(url: t.art))
+                .overlay(Lt.ink.opacity(t.art == nil ? 0.3 : 0))
                 .overlay(LinearGradient(colors: [c.opacity(0.15), c.opacity(0.55), Color.black.opacity(0.85)], startPoint: .topTrailing, endPoint: .bottomLeading))
                 .overlay(alignment: .bottomLeading) {
                     Text(t.label)
@@ -388,8 +389,8 @@ struct SearchPage: View {
                         }
                         .padding(16)
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
                     .frame(maxWidth: wide ? 560 : .infinity, alignment: .leading)
             }
             .buttonStyle(HmPress())
@@ -449,30 +450,7 @@ struct SearchPage: View {
 
     private func poster(_ c: SrCard) -> some View {
         Button { model.act("open", c.href) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Color.clear
-                    .aspectRatio(2 / 3, contentMode: .fit)
-                    .overlay(HmImage(url: c.poster))
-                    .overlay(alignment: .topTrailing) {
-                        if let r = c.rating {
-                            Text("★ \(r)")
-                                .font(.system(size: 11, weight: .heavy))
-                                .foregroundColor(Lt.gold)
-                                .padding(.horizontal, 6).padding(.vertical, 3)
-                                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Lt.ink.opacity(0.75)))
-                                .padding(6)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
-                Text(c.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Lt.ivory)
-                    .lineLimit(1)
-                if let sub = c.sub {
-                    Text(sub).font(.system(size: 12)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
-                }
-            }
+            LtPoster(title: c.title, image: c.poster, sub: c.sub, rating: c.rating, accent: accent)
         }
         .buttonStyle(HmPress())
     }

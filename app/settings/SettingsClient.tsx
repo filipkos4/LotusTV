@@ -176,7 +176,7 @@ function WebSettings() {
           <ProfileCard />
           <div className="mt-5 space-y-6">
             {GROUPS.map((ids) => (
-              <div key={ids[0]} className="overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] ring-1 ring-white/[.06]">
+              <div key={ids[0]} className="overflow-hidden rounded-[1.25rem] bg-surface ring-1 ring-white/[.06]">
                 {ids.map((id) => CATS.find((x) => x.id === id)!).map((x) => (
                   <button
                     key={x.id}
@@ -237,7 +237,7 @@ function ProfileCard() {
     return () => { off(); off2(); };
   }, []);
   return (
-    <Link href="/stats/" className="group relative block overflow-hidden rounded-[1.25rem] bg-[#1c1c1f] p-4 ring-1 ring-white/[.06] transition active:scale-[0.99]">
+    <Link href="/stats/" className="group relative block overflow-hidden rounded-[1.25rem] bg-surface p-4 ring-1 ring-white/[.06] transition active:scale-[0.99]">
       <div aria-hidden className="absolute -right-10 -top-16 h-40 w-40 rounded-full bg-accent/25 blur-3xl" />
       <div className="relative flex items-center gap-3.5">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#5a0f26] to-[#16060c] ring-1 ring-white/15">
@@ -399,7 +399,7 @@ function Subtitles({ s, set }: P) {
   return (
     <>
       {/* Pregled */}
-      <div className="relative mb-7 aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-[#2b1830] via-[#13202e] to-[#0c0c10] ring-1 ring-white/10">
+      <div className="relative mb-7 aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-[#2b1830] via-[#13202e] to-bg ring-1 ring-white/10">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_30%,rgba(255,200,120,.25),transparent_60%)]" />
         <div className="absolute inset-x-0 bottom-[8%] text-center">
           <span style={subtitlePreviewStyle(s)}>Ovo je pregled titla – čćžšđ</span>

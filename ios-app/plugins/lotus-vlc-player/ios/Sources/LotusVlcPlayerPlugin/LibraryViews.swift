@@ -233,11 +233,19 @@ struct LibraryPage: View {
                 // zadnja serija velika, ostale kao kompaktni redovi (kao "Sljedeće" u aplikaciji TV)
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Nastavi gledati")
-                    watchingCard(first, width: min(width - pad * 2, 640))
+                    if width > 700 && watching.count > 1 {
+                        // iPad i Mac: velika lijevo, ostale u stupcu desno
+                        HStack(alignment: .top, spacing: 14) {
+                            watchingCard(first, width: (width - pad * 2 - 14) * 0.56)
+                            VStack(spacing: 10) { ForEach(watching.dropFirst().prefix(3)) { e in upNextRow(e) } }
+                        }
                         .padding(.horizontal, pad)
+                    } else {
+                        watchingCard(first, width: min(width - pad * 2, 640)).padding(.horizontal, pad)
+                    }
                     if watching.count > 1 {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 10)], spacing: 10) {
-                            ForEach(watching.dropFirst().prefix(6)) { e in upNextRow(e) }
+                            ForEach(watching.dropFirst(width > 700 ? 4 : 1).prefix(6)) { e in upNextRow(e) }
                         }
                         .padding(.horizontal, pad)
                         if watching.count > 7 {
@@ -358,19 +366,16 @@ struct LibraryPage: View {
         .frame(maxWidth: 700 + pad * 2, alignment: .leading)
     }
 
+    private func ratio(_ e: LbEntry) -> Double { e.total.map { $0 > 0 ? Double(e.eps) / Double($0) : 0 } ?? 0 }
+
     private func progressBar(_ e: LbEntry, height: CGFloat = 4) -> some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.18))
-                Capsule().fill(Color(hex: e.color))
-                    .frame(width: g.size.width * CGFloat(e.total.map { $0 > 0 ? min(Double(e.eps) / Double($0), 1) : 0 } ?? 0))
-            }
-        }
-        .frame(height: height)
+        LtProgress(value: ratio(e), color: accent, height: height)
     }
 
+    /// "12/48 ep"; dok ništa nije pogledano samo broj epizoda ili godina
     private func epsText(_ e: LbEntry) -> String {
-        "\(e.eps)\(e.total.map { "/\($0)" } ?? "") ep"
+        if e.eps > 0 { return "\(e.eps)\(e.total.map { "/\($0)" } ?? "") ep" }
+        return e.total.map { "\($0) ep" } ?? e.year ?? ""
     }
 
     private func watchingCard(_ e: LbEntry, width: CGFloat) -> some View {
@@ -398,8 +403,8 @@ struct LibraryPage: View {
                 .padding(14)
             }
             .frame(width: width, height: width * 9 / 16)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
         }
         .buttonStyle(HmPress())
         .contextMenu { entryMenu(e) }
@@ -412,7 +417,7 @@ struct LibraryPage: View {
                 LinearGradient(colors: [Lt.ink.opacity(0.95), Lt.ink.opacity(0.2), Color.clear], startPoint: .bottom, endPoint: .top)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(x.label).font(.system(size: 12, weight: .heavy)).foregroundColor(.white.opacity(0.85)).lineLimit(1)
-                    Text(x.title).font(.system(size: 16, weight: .heavy)).foregroundColor(Lt.ivory).lineLimit(1)
+                    Text(x.title).font(Lt.serif(17, .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                 }
                 .padding(12)
             }
@@ -450,39 +455,10 @@ struct LibraryPage: View {
 
     private func posterTile(_ e: LbEntry, width: CGFloat?) -> some View {
         Button { model.act("open", e.href) } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Color.clear
-                    .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                    .overlay(
-                        ZStack(alignment: .bottom) {
-                            if e.poster != nil {
-                                HmImage(url: e.poster)
-                            } else {
-                                LinearGradient(colors: [accent.opacity(0.35), Color.white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                    .overlay(Text(e.title).font(.system(size: 13, weight: .bold)).foregroundColor(Lt.ivory).padding(8), alignment: .bottomLeading)
-                            }
-                            if let t = e.total, e.eps > 0, e.eps < t {
-                                progressBar(e, height: 3).padding(8)
-                            }
-                        }
-                    )
-                    .overlay(alignment: .topLeading) {
-                        if let sc = e.score {
-                            Text("★ \(Int(sc))")
-                                .font(.system(size: 11, weight: .heavy))
-                                .foregroundColor(Lt.gold)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Lt.ink.opacity(0.62), in: Capsule())
-                                .padding(6)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 1))
-                Text(e.title).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1).padding(.top, 5)
-                Text(e.eps > 0 || e.total != nil ? epsText(e) : (e.year ?? ""))
-                    .font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.5)).lineLimit(1)
-            }
-            .frame(width: width, alignment: .leading)
+            LtPoster(
+                title: e.title, image: e.poster, sub: epsText(e), rating: e.score.map { "\(Int($0))" },
+                progress: e.total.flatMap { e.eps > 0 && e.eps < $0 ? ratio(e) : nil }, width: width, accent: accent
+            )
         }
         .buttonStyle(HmPress())
         .contextMenu { entryMenu(e) }
