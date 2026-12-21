@@ -1,17 +1,17 @@
 import SwiftUI
 
-/// Izgled: neutralna tamna pozadina, jedan (sistemski) font, bez ukrasa. Boju nose slike.
+/// Izgled: jedan (sistemski) font, bez ukrasa. Boju daju slike: razlivaju se u pozadinu ekrana (LtAmbient).
 /// Boja naglaska samo za napredak i novo.
 enum Lt {
     static let ink = Color(hex: "#0b0b0d")
     static let ink2 = Color(hex: "#161619")
     /// ploha kartice i retka
-    static let panel = Color(hex: "#19191c")
+    static let panel = Color.white.opacity(0.08)
     static let ivory = Color(hex: "#f5f5f7")
     /// sporedni tekst
     static let soft = Color.white.opacity(0.56)
     /// polumjer slika
-    static let radius: CGFloat = 12
+    static let radius: CGFloat = 18
 
     static func title(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font { .system(size: size, weight: weight) }
 }
@@ -87,18 +87,21 @@ struct LtPoster: View {
         VStack(alignment: .leading, spacing: 9) {
             Color.clear
                 .aspectRatio(2 / 3, contentMode: .fit)
+                .frame(width: width, height: width.map { $0 * 1.5 })
                 .overlay { if image != nil { HmImage(url: image) } else { LtNoImage(text: title) } }
                 .overlay(alignment: .bottom) { if let p = progress { LtProgress(value: p, color: accent).padding(8) } }
-                .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
+                .ltCard()
+            // u redu svi plakati imaju isto mjesto za naslov (do dva reda), pa su jednako veliki
             HStack(alignment: .top, spacing: 9) {
                 if let n = rank {
                     Text("\(n)").font(Lt.title(32)).monospacedDigit().foregroundColor(Lt.ivory).frame(height: 34)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 14, weight: .medium)).foregroundColor(Lt.ivory).lineLimit(1)
+                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundColor(Lt.ivory).lineLimit(2).multilineTextAlignment(.leading)
                     if !line.isEmpty { Text(line).font(.system(size: 13)).foregroundColor(Lt.soft).lineLimit(1) }
                 }
             }
+            .frame(height: width == nil ? nil : 58, alignment: .top)
         }
         .frame(width: width, alignment: .leading)
     }
@@ -122,12 +125,15 @@ struct LtWide: View {
                 .frame(width: width, height: width * ratio)
                 .overlay(alignment: .bottom) {
                     if let p = progress, p > 0 {
-                        LtProgress(value: p, color: accent, height: 4)
-                            .padding(10)
-                            .background(LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .top, endPoint: .bottom))
+                        HStack(spacing: 10) {
+                            Image(systemName: "play.fill").font(.system(size: 13)).foregroundColor(.white)
+                            LtProgress(value: p, color: accent, height: 4)
+                        }
+                        .padding(.horizontal, 14).padding(.bottom, 13).padding(.top, 30)
+                        .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
+                .ltCard()
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: titleSize, weight: .semibold)).foregroundColor(Lt.ivory).lineLimit(1)
                 if let s = sub, !s.isEmpty {
@@ -186,8 +192,8 @@ struct LtBackBar: View {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(Lt.ivory)
-                    .frame(width: 40, height: 40)
-                    .background(Lt.ink.opacity(shown ? 0 : 0.5), in: Circle())
+                    .frame(width: 44, height: 44)
+                    .ltGlass(Circle())
                     .contentShape(Circle())
             }
             .accessibilityLabel("Natrag")
@@ -195,7 +201,7 @@ struct LtBackBar: View {
         }
         .frame(height: 52)
         .background(
-            Lt.ink
+            Rectangle().fill(.ultraThinMaterial)
                 .ignoresSafeArea(edges: [.top, .horizontal])
                 .opacity(shown ? 1 : 0)
         )
@@ -204,6 +210,26 @@ struct LtBackBar: View {
 }
 
 extension View {
+    /// Staklo za gumbe koji ne putuju s popisom: Liquid Glass na iOS-u 26, inače prozirna ploha
+    @ViewBuilder func ltGlass<S: Shape>(_ shape: S) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(Color.white.opacity(0.18), in: shape)
+        }
+        #else
+        background(Color.white.opacity(0.18), in: shape)
+        #endif
+    }
+
+    /// Slika kao kartica: zaobljeni kut i tanki odsjaj po rubu
+    func ltCard(_ radius: CGFloat = Lt.radius) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.24), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+    }
+
     /// Javlja prelazak zadane visine pri listanju (samo promjenu, ne svaki pomak; iOS 18+)
     @ViewBuilder func onScrollPast(_ y: CGFloat, _ action: @escaping (Bool) -> Void) -> some View {
         if #available(iOS 18.0, *) {

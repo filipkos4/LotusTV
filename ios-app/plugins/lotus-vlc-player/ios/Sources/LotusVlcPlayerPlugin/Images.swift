@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import ImageIO
+import CoreImage.CIFilterBuiltins
 
 /// Slike za nativne ekrane: dekodiraju se jednom, odmah u veličini u kojoj se prikazuju
 /// (ne u punoj TMDB rezoluciji) i ostaju u memoriji. AsyncImage je pri svakom listanju
@@ -137,5 +138,56 @@ struct LtImage: View {
                 shown = k
             }
         }
+    }
+}
+
+/// Boje slike razlivene iza cijelog ekrana. Slika se zamuti jednom, u veličini sličice, pa je
+/// pozadina obična mala slika (nema živog zamućenja koje bi pri listanju trošilo bateriju).
+struct LtAmbient: View {
+    let url: String?
+    @State private var img: UIImage?
+
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+    private static let done = NSCache<NSString, UIImage>()
+
+    var body: some View {
+        Lt.ink
+            .overlay {
+                if let i = img {
+                    // ispuni bez rastezanja (rastegnuta slika daje okomite pruge)
+                    Color.clear.overlay(Image(uiImage: i).resizable().interpolation(.high).scaledToFill())
+                        .opacity(0.75)
+                        .id(ObjectIdentifier(i))
+                        .transition(.opacity)
+                }
+            }
+            .overlay(LinearGradient(stops: [.init(color: Lt.ink.opacity(0.1), location: 0), .init(color: Lt.ink.opacity(0.45), location: 0.5), .init(color: Lt.ink, location: 0.9)],
+                                    startPoint: .top, endPoint: .bottom))
+            .clipped()
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
+            .task(id: url) {
+                guard let s = url, let u = URL(string: s) else { return }
+                var out = Self.done.object(forKey: s as NSString)
+                if out == nil, let small = await LtImages.shared.load(u, px: CGSize(width: 48, height: 48), fill: true) {
+                    out = await Task.detached(priority: .utility) { Self.blur(small) }.value
+                    if let o = out { Self.done.setObject(o, forKey: s as NSString) }
+                }
+                if Task.isCancelled || out == nil { return }
+                withAnimation(.easeInOut(duration: 0.8)) { img = out }
+            }
+    }
+
+    private static func blur(_ i: UIImage) -> UIImage? {
+        guard let cg = i.cgImage else { return nil }
+        let src = CIImage(cgImage: cg)
+        let b = CIFilter.gaussianBlur()
+        b.inputImage = src.clampedToExtent()
+        b.radius = 14
+        let c = CIFilter.colorControls()
+        c.inputImage = b.outputImage
+        c.saturation = 1.15
+        guard let o = c.outputImage, let r = context.createCGImage(o, from: src.extent) else { return nil }
+        return UIImage(cgImage: r)
     }
 }

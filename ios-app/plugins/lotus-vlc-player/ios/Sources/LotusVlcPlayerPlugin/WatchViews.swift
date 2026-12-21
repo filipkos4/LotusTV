@@ -73,24 +73,21 @@ struct WatchPage: View {
                 LtBackBar(title: [s.label, s.episodeTitle ?? s.title].compactMap { $0 }.joined(separator: " · "), shown: titleGone) { model.act("back") }
             }
         }
-        .background(Lt.ink.ignoresSafeArea())
+        .background(LtAmbient(url: s.backdrop))
         .tint(accent)
     }
 
     // MARK: Mobitel
 
     private func phoneLayout(_ geo: GeometryProxy) -> some View {
-        let heroH = max(220, geo.size.height * 0.34)
+        let heroH = max(230, geo.size.height * 0.38)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     HmImage(url: s.backdrop)
                         .frame(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, height: heroH + geo.safeAreaInsets.top)
-                                                .overlay(LinearGradient(stops: [
-                            .init(color: Lt.ink, location: 0),
-                            .init(color: Lt.ink.opacity(0.5), location: 0.3),
-                            .init(color: .clear, location: 0.7),
-                        ], startPoint: .bottom, endPoint: .top))
+                                                .mask(LinearGradient(stops: [.init(color: .black, location: 0.4), .init(color: .black.opacity(0.35), location: 0.75), .init(color: .clear, location: 1)],
+                                             startPoint: .top, endPoint: .bottom))
                         // vodoravni iPhone: slika ide do oba ruba
                         .padding(.leading, -geo.safeAreaInsets.leading)
                         .padding(.trailing, -geo.safeAreaInsets.trailing)
@@ -157,7 +154,7 @@ struct WatchPage: View {
                 }
             } else {
                 Text(s.episodeTitle ?? s.title)
-                    .font(Lt.title(center ? 42 : 30))
+                    .font(Lt.title(center ? 48 : 36))
                     .foregroundColor(Lt.ivory)
                     .lineLimit(3)
                     .minimumScaleFactor(0.8)
@@ -198,7 +195,7 @@ struct WatchPage: View {
             }
             if s.loading && s.groups.isEmpty {
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Lt.panel).frame(height: 92)
+                    RoundedRectangle(cornerRadius: Lt.radius, style: .continuous).fill(Lt.panel).frame(height: 92)
                 }
             }
             ForEach(s.groups) { g in
@@ -217,7 +214,7 @@ struct WatchPage: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 20)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Lt.panel))
+                .background(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous).fill(Lt.panel))
             }
             if let f = s.failed {
                 Text(f).font(.system(size: 12)).foregroundColor(.white.opacity(0.5)).padding(.horizontal, 4)
@@ -263,7 +260,7 @@ struct WatchPage: View {
                 .font(.system(size: 16, weight: .medium))
                 .foregroundColor(Lt.ivory)
                 .frame(width: s.filters.count > 2 ? 38 : 50, height: s.filters.count > 2 ? 38 : 50)
-                .background(Circle().fill(chip))
+                .ltGlass(Circle())
         }
         .buttonStyle(HmPress())
         .disabled(s.loading)
@@ -325,8 +322,8 @@ struct WatchPage: View {
             .multilineTextAlignment(.leading)
             .padding(16)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(src.active ? Color(hex: "#2c2c31") : Lt.panel.opacity(wide ? 0.88 : 1))
+                RoundedRectangle(cornerRadius: Lt.radius, style: .continuous)
+                    .fill(src.active ? Color.white.opacity(0.2) : wide ? Lt.ink.opacity(0.62) : Lt.panel)
             )
             .opacity(src.disabled ? 0.5 : 1)
         }
@@ -377,7 +374,7 @@ struct WatchPage: View {
                         LtProgress(value: e.progress, color: accent).padding(8)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
+                .ltCard()
                 .overlay { if e.current { RoundedRectangle(cornerRadius: Lt.radius, style: .continuous).strokeBorder(Lt.ivory, lineWidth: 2) } }
                 Text(e.title ?? e.label).font(.system(size: 14, weight: .medium)).foregroundColor(Lt.ivory).lineLimit(1).padding(.top, 5)
                 Text([e.title == nil ? nil : e.label, e.current ? "Sada" : nil].compactMap { $0 }.joined(separator: " · ")).font(.system(size: 13)).foregroundColor(Lt.soft)

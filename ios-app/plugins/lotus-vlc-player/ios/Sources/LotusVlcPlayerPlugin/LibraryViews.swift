@@ -101,7 +101,7 @@ struct LibraryPage: View {
             }
             .refreshable { await model.refresh(seconds: 6) }
         }
-        .background(Lt.ink.ignoresSafeArea())
+        .background(LtAmbient(url: (sorted.first { $0.status == "watching" } ?? sorted.first)?.backdrop))
         .modifier(BottomFade())
         .tint(accent)
         .onChange(of: s.entries.count) { _ in
@@ -137,7 +137,7 @@ struct LibraryPage: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Biblioteka")
-                    .font(Lt.title(34))
+                    .font(Lt.title(38))
                     .foregroundColor(Lt.ivory)
                 if !s.entries.isEmpty {
                     Text(s.stats)
@@ -169,8 +169,8 @@ struct LibraryPage: View {
         Image(systemName: name)
             .font(.system(size: 15, weight: .semibold))
             .foregroundColor(Lt.ivory)
-            .frame(width: 38, height: 38)
-            .background(Color.white.opacity(0.1), in: Circle())
+            .frame(width: 44, height: 44)
+            .ltGlass(Circle())
     }
 
     private var simklRow: some View {
@@ -221,7 +221,7 @@ struct LibraryPage: View {
     // MARK: Sve
 
     private func sectionTitle(_ t: String) -> some View {
-        LtSectionTitle(text: t, size: wide ? 24 : 20)
+        LtSectionTitle(text: t, size: wide ? 26 : 22)
             .padding(.horizontal, pad)
     }
 
@@ -283,7 +283,7 @@ struct LibraryPage: View {
             ForEach(s.statuses.filter { $0.id != "watching" && count($0.id) > 0 }, id: \.self) { st in
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(st.label).font(Lt.title(wide ? 24 : 20)).foregroundColor(Lt.ivory)
+                        Text(st.label).font(Lt.title(wide ? 26 : 22)).foregroundColor(Lt.ivory)
                         Text("\(count(st.id))").font(.system(size: 15)).foregroundColor(Lt.soft)
                         Spacer(minLength: 0)
                         Button("Sve") { withAnimation { tab = st.id } }
@@ -317,7 +317,7 @@ struct LibraryPage: View {
                 HmImage(url: e.backdrop)
                     .frame(width: 128, height: 72)
                     .overlay(alignment: .bottom) { if e.total != nil && e.eps > 0 { progressBar(e).padding(7) } }
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .ltCard(14)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(e.title).font(.system(size: 16, weight: .medium)).foregroundColor(Lt.ivory).lineLimit(1)
                     Text(nextText(e)).font(.system(size: 14)).foregroundColor(Lt.soft).lineLimit(1)
@@ -339,7 +339,7 @@ struct LibraryPage: View {
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundColor(Lt.soft)
             }
             .padding(.horizontal, 16).frame(height: 54)
-            .background(Lt.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Lt.panel, in: RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
         }
         .buttonStyle(HmPress())
         .padding(.horizontal, pad)
@@ -431,7 +431,7 @@ struct LibraryPage: View {
                 HStack(spacing: 12) {
                     HmImage(url: e.poster)
                         .frame(width: 52, height: 78)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .ltCard(14)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(e.title).font(.system(size: 16, weight: .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                         HStack(spacing: 5) {
@@ -469,7 +469,7 @@ struct LibraryPage: View {
             .accessibilityLabel("Više")
         }
         .padding(10)
-        .background(Lt.panel, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Lt.panel, in: RoundedRectangle(cornerRadius: Lt.radius, style: .continuous))
         .contextMenu { entryMenu(e) }
     }
 

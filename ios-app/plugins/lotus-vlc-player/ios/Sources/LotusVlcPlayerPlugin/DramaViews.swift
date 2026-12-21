@@ -102,8 +102,8 @@ struct DramaPage: View {
     @State private var titleGone = false
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
 
-    private var tint: Color { Color(hex: s.tint ?? "#1a1a1a") }
     private var accent: Color { Color(hex: s.accent ?? "#d4472f") }
     private var wide: Bool { sizeClass == .regular }
     private var pad: CGFloat { wide ? 32 : 16 }
@@ -114,7 +114,7 @@ struct DramaPage: View {
             case .episodes: return true
             case .cast: return !s.cast.isEmpty
             case .similar: return !s.similar.isEmpty
-            case .details: return !s.details.isEmpty || !s.genres.isEmpty
+            case .details: return !s.details.isEmpty
             }
         }
     }
@@ -122,8 +122,7 @@ struct DramaPage: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                Lt.ink.overlay(LinearGradient(colors: [tint.opacity(0.45), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.6)))
-                    .ignoresSafeArea()
+                LtAmbient(url: s.backdrop)
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
@@ -204,9 +203,9 @@ struct DramaPage: View {
                         .font(.system(size: 15))
                         .lineSpacing(3)
                         .foregroundColor(.white.opacity(0.78))
-                        .lineLimit(expanded ? nil : 3)
+                        .lineLimit(expanded ? nil : 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if s.overview.count > (wide ? 330 : 140) {
+                    if s.overview.count > (wide ? 440 : 190) {
                         Button(expanded ? "Manje" : "Više") { withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() } }
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(Lt.ivory)
@@ -215,13 +214,29 @@ struct DramaPage: View {
                 .padding(.top, 6)
                 .frame(maxWidth: 760, alignment: .leading)
             }
+            if !s.genres.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(s.genres, id: \.self) { g in
+                            Button { model.act("genre", String(g.id)) } label: {
+                                Text(g.name)
+                                    .font(.system(size: 14, weight: .medium))
+                                    .padding(.horizontal, 14).frame(height: 36)
+                                    .background(Lt.panel, in: Capsule())
+                                    .foregroundColor(Lt.ivory)
+                            }
+                            .buttonStyle(HmPress())
+                        }
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var titleText: some View {
         Text(s.title)
-            .font(Lt.title(wide ? 40 : 32))
+            .font(Lt.title(wide ? 48 : 38))
             .foregroundColor(Lt.ivory)
     }
 
@@ -237,47 +252,57 @@ struct DramaPage: View {
         .lineLimit(1)
     }
 
-    private var actions: some View {
-        HStack(spacing: 10) {
-            if let r = s.resume {
-                Button { model.act("play", r.href) } label: {
-                    Label(r.label, systemImage: "play.fill")
-                        .lineLimit(1)
-                        .frame(maxWidth: wide ? nil : .infinity)
-                        .padding(.horizontal, wide ? 28 : 12)
-                        .frame(height: 50)
-                        .background(Lt.ivory, in: Capsule())
-                        .foregroundColor(Lt.ink)
+    /// uspravni iPhone: veliki gumb u svom redu, ispod njega lista i trailer; drugdje sve u jednom redu
+    @ViewBuilder private var actions: some View {
+        Group {
+            if wide || heightClass == .compact {
+                HStack(spacing: 10) { playButton; trackButton; trailerButton }
+            } else {
+                VStack(spacing: 10) {
+                    playButton
+                    HStack(spacing: 10) { trackButton; trailerButton }
                 }
-                .buttonStyle(HmPress())
-            }
-            Button { showTrack = true } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: s.track.status == nil ? "plus" : "checkmark")
-                    // uz veliki gumb dovoljan je znak; naziv statusa je u listu koji se otvori
-                    if s.resume == nil || wide { Text(s.track.label ?? "Moja lista").lineLimit(1) }
-                }
-                .padding(.horizontal, s.resume == nil || wide ? 20 : 0)
-                .frame(minWidth: 50)
-                .frame(height: 50)
-                .background(Color.white.opacity(0.12), in: Capsule())
-                .foregroundColor(Lt.ivory)
-            }
-            .buttonStyle(HmPress())
-            .accessibilityLabel(s.track.label ?? "Moja lista")
-            if let t = s.trailer, let url = URL(string: t) {
-                Button { openURL(url) } label: {
-                    Image(systemName: "film")
-                        .frame(width: 50, height: 50)
-                        .background(Color.white.opacity(0.12), in: Circle())
-                        .foregroundColor(Lt.ivory)
-                }
-                .buttonStyle(HmPress())
-                .accessibilityLabel("Trailer")
             }
         }
         .font(.system(size: 16, weight: .semibold))
-        .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var playButton: some View {
+        if let r = s.resume {
+            Button { model.act("play", r.href) } label: {
+                Label(r.label, systemImage: "play.fill")
+                    .lineLimit(1)
+                    .frame(maxWidth: wide ? nil : .infinity)
+                    .padding(.horizontal, wide ? 30 : 12)
+                    .frame(height: 52)
+                    .background(Lt.ivory, in: Capsule())
+                    .foregroundColor(Lt.ink)
+            }
+            .buttonStyle(HmPress())
+        }
+    }
+
+    private var trackButton: some View {
+        Button { showTrack = true } label: {
+            glassLabel(s.track.label ?? "Moja lista", s.track.status == nil ? "plus" : "checkmark")
+        }
+        .buttonStyle(HmPress())
+    }
+
+    @ViewBuilder private var trailerButton: some View {
+        if let t = s.trailer, let url = URL(string: t) {
+            Button { openURL(url) } label: { glassLabel("Trailer", "film") }.buttonStyle(HmPress())
+        }
+    }
+
+    private func glassLabel(_ text: String, _ symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .lineLimit(1)
+            .frame(maxWidth: wide ? nil : .infinity)
+            .padding(.horizontal, wide ? 22 : 10)
+            .frame(height: 48)
+            .foregroundColor(Lt.ivory)
+            .ltGlass(Capsule())
     }
 
     // MARK: Kartice
@@ -387,23 +412,6 @@ struct DramaPage: View {
 
     private var detailsList: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !s.genres.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(s.genres, id: \.self) { g in
-                            Button { model.act("genre", String(g.id)) } label: {
-                                Text(g.name)
-                                    .font(.system(size: 14, weight: .medium))
-                                    .padding(.horizontal, 14).frame(height: 36)
-                                    .background(Color.white.opacity(0.1), in: Capsule())
-                                    .foregroundColor(Lt.ivory)
-                            }
-                            .buttonStyle(HmPress())
-                        }
-                    }
-                }
-                .padding(.bottom, 10)
-            }
             ForEach(s.details, id: \.self) { d in
                 HStack(alignment: .top) {
                     Text(d.k).foregroundColor(.white.opacity(0.55)).frame(width: 120, alignment: .leading)
@@ -426,7 +434,7 @@ struct DrEpisodeRow: View {
     private var started: Bool { e.progress > 0.02 && !e.watched }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             Color.clear
                 .frame(width: 150, height: 84)
                 .overlay {
@@ -443,7 +451,7 @@ struct DrEpisodeRow: View {
                             .padding(6)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .ltCard(14)
                 .opacity(e.watched ? 0.6 : e.upcoming ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(e.number). \(e.title)")
@@ -454,6 +462,12 @@ struct DrEpisodeRow: View {
                     Text(e.info)
                         .font(.system(size: 13))
                         .foregroundColor(Lt.soft)
+                }
+                if !e.overview.isEmpty {
+                    Text(e.overview)
+                        .font(.system(size: 13))
+                        .foregroundColor(.white.opacity(0.72))
+                        .lineLimit(3)
                 }
             }
             Spacer(minLength: 0)

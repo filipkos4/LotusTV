@@ -38,6 +38,7 @@ struct SettingsRoot: View {
             SettingsList(model: model)
         }
         .navigationViewStyle(.stack)
+        .modifier(BottomFade())
         .tint(Color(hex: model.s.accent))
         .preferredColorScheme(.dark)
     }

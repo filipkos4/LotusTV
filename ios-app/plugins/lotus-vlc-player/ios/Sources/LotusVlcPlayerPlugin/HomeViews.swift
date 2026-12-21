@@ -78,18 +78,17 @@ struct HmPress: ButtonStyle {
     }
 }
 
-/// Tamni prijelaz ispod donje trake s karticama: sadržaj se ne vidi oštro ispod i oko nje
+/// Sadržaj završi iznad donjeg izbornika: iza njega je čista podloga, pa se ništa ne nazire napola
 struct BottomFade: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay(
             GeometryReader { g in
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    LinearGradient(colors: [Lt.ink.opacity(0), Lt.ink.opacity(0.8), Lt.ink],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: g.safeAreaInsets.bottom * 0.8 + 28)
+                    LinearGradient(colors: [Lt.ink.opacity(0), Lt.ink], startPoint: .top, endPoint: .bottom).frame(height: 30)
+                    Lt.ink.frame(height: g.safeAreaInsets.bottom + 4)
                 }
-                .ignoresSafeArea(edges: [.bottom, .trailing])
+                .ignoresSafeArea(edges: [.bottom, .horizontal])
             }
             .allowsHitTesting(false)
         )
@@ -103,6 +102,8 @@ struct HomePage: View {
     let s: HmState
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var heroOff = false
+    /// slika slajda koji je na ekranu: boja cijele početne
+    @State private var ambient: String?
 
     private var wide: Bool { sizeClass == .regular }
     private var accent: Color { Color(hex: s.accent) }
@@ -112,13 +113,13 @@ struct HomePage: View {
             // vodoravni iPhone: naslovna kao na iPadu (uspravna bi odrezala gumbe)
             let wideHero = wide || geo.size.width > geo.size.height
             ZStack(alignment: .top) {
-                Lt.ink.ignoresSafeArea()
+                LtAmbient(url: ambient ?? s.slides.first?.backdrop)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
-                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero, pad: wide ? 32 : 16, lead: geo.safeAreaInsets.leading,
+                            HmHero(model: model, slides: s.slides, ambient: $ambient, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero, pad: wide ? 32 : 16, lead: geo.safeAreaInsets.leading,
                                    size: CGSize(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing, height: geo.size.height), top: geo.safeAreaInsets.top)
                                 // vodoravni iPhone: slika ide do oba ruba
                                 .padding(.leading, -geo.safeAreaInsets.leading)
@@ -149,6 +150,7 @@ struct HomePage: View {
 struct HmHero: View {
     @ObservedObject var model: HomeModel
     let slides: [HmSlide]
+    @Binding var ambient: String?
     let autoplay: Bool
     let wide: Bool
     /// lijeva margina, ista kao u redovima ispod
@@ -163,16 +165,11 @@ struct HmHero: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     private var height: CGFloat {
-        wide ? (size.height < 480 ? size.height : min(max(size.height * 0.78, 480), 760)) + top : max(size.height * 0.76, 500) + top
+        wide ? (size.height < 480 ? size.height : min(max(size.height * 0.78, 480), 760)) + top : max(size.height * 0.84, 560) + top
     }
 
     var body: some View {
-        TabView(selection: $page) {
-            ForEach(Array(slides.enumerated()), id: \.element.id) { i, sl in
-                slide(sl).tag(i)
-            }
-        }
-        .tabViewStyle(.page(indexDisplayMode: .never))
+        pager
         .frame(height: height)
         .overlay(alignment: .bottomTrailing) { dots }
         // tajmer postoji samo dok se vrtuljak smije listati (ne budi procesor dok je
@@ -191,10 +188,31 @@ struct HmHero: View {
         }
         .onChange(of: slides.count) { n in if page >= n { page = 0 } }
         .onChange(of: page) { p in
+            if slides.indices.contains(p) { ambient = slides[p].backdrop }
             // "Pusti" kreće odmah: izvori se traže za slajd koji si sam otvorio
             // (ne za svaku automatsku promjenu, to bi stalno opterećivalo addone)
             if autoStep { autoStep = false; return }
             if !lowPower, slides.indices.contains(p), let h = slides[p].play?.href { model.act("prefetch", h) }
+        }
+    }
+
+    @ViewBuilder private var pager: some View {
+        if lead > 0 {
+            // vodoravni iPhone: TabView zbog izreza kamere pomakne slajd pa se vidi rub susjednoga,
+            // zato se ovdje slajdovi pretapaju, a prst u stranu mijenja slajd
+            ZStack {
+                if slides.indices.contains(page) { slide(slides[page]).id(slides[page].id).transition(.opacity) }
+            }
+            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { g in
+                guard abs(g.translation.width) > 50, abs(g.translation.width) > abs(g.translation.height) * 1.5 else { return }
+                let n = page + (g.translation.width < 0 ? 1 : -1)
+                if slides.indices.contains(n) { withAnimation(.easeInOut(duration: 0.4)) { page = n } }
+            })
+        } else {
+            TabView(selection: $page) {
+                ForEach(Array(slides.enumerated()), id: \.element.id) { i, sl in slide(sl).tag(i) }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
         }
     }
 
@@ -218,14 +236,17 @@ struct HmHero: View {
         ZStack(alignment: .bottomLeading) {
             HmImage(url: wide ? sl.backdrop : sl.image, alignment: .top)
                 .frame(width: size.width, height: height)
+                // slika se pretapa u boju ekrana
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0.5), .init(color: .black.opacity(0.3), location: 0.78), .init(color: .clear, location: 1)],
+                                     startPoint: .top, endPoint: .bottom))
                 .contentShape(Rectangle())
                 .onTapGesture { model.act("open", sl.href) }
             if wide {
                 LinearGradient(colors: [Lt.ink.opacity(0.75), Lt.ink.opacity(0.3), Color.clear], startPoint: .leading, endPoint: UnitPoint(x: 0.75, y: 0.5))
                     .allowsHitTesting(false)
             }
-            LinearGradient(stops: [.init(color: Lt.ink.opacity(0.3), location: 0), .init(color: .clear, location: 0.18), .init(color: .clear, location: 0.42),
-                                   .init(color: Lt.ink.opacity(0.7), location: 0.74), .init(color: Lt.ink, location: 1)],
+            LinearGradient(stops: [.init(color: Lt.ink.opacity(0.3), location: 0), .init(color: .clear, location: 0.18), .init(color: .clear, location: 0.45),
+                                   .init(color: Lt.ink.opacity(0.5), location: 0.8), .init(color: .clear, location: 1)],
                            startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
             if wide { wideInfo(sl) } else { phoneInfo(sl) }
@@ -236,7 +257,7 @@ struct HmHero: View {
 
     @ViewBuilder private func logoOrTitle(_ sl: HmSlide, maxW: CGFloat, maxH: CGFloat) -> some View {
         let title = Text(sl.title)
-            .font(Lt.title(wide ? 46 : 34))
+            .font(Lt.title(wide ? 52 : 40))
             .foregroundColor(Lt.ivory)
             .lineLimit(3)
         if let l = sl.logo, let url = URL(string: l) {
@@ -264,6 +285,9 @@ struct HmHero: View {
         VStack(alignment: .leading, spacing: 10) {
             logoOrTitle(sl, maxW: size.width * 0.7, maxH: 92)
             line(sl)
+            if !sl.overview.isEmpty {
+                Text(sl.overview).font(.system(size: 15)).lineSpacing(2).foregroundColor(.white.opacity(0.82)).lineLimit(3)
+            }
             buttons(sl).padding(.top, 8)
         }
         .padding(.horizontal, pad)
@@ -279,7 +303,7 @@ struct HmHero: View {
                     .font(.system(size: 16))
                     .lineSpacing(3)
                     .foregroundColor(.white.opacity(0.8))
-                    .lineLimit(2)
+                    .lineLimit(4)
             }
             buttons(sl).padding(.top, 8)
         }
@@ -305,8 +329,8 @@ struct HmHero: View {
                 Text("Detalji")
                     .padding(.horizontal, 22)
                     .frame(height: 48)
-                    .background(Color.white.opacity(0.16), in: Capsule())
                     .foregroundColor(Lt.ivory)
+                    .ltGlass(Capsule())
             }
             .buttonStyle(HmPress())
         }
@@ -328,7 +352,7 @@ struct HmRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                LtSectionTitle(text: row.title, size: wide ? 24 : 20)
+                LtSectionTitle(text: row.title, size: wide ? 26 : 22)
                 if let m = row.more {
                     Button("Sve") { model.act("open", m) }
                         .font(.system(size: 15, weight: .medium))
