@@ -58,6 +58,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     let backButton = UIButton(type: .system)
     let forwardButton = UIButton(type: .system)
     let slider = UISlider()
+    let trackBack = UIView()
+    var trackBackHeight: NSLayoutConstraint?
     let timeLabel = UILabel()
     let remainingLabel = UILabel()
     let subsButton = UIButton(type: .system)

@@ -39,7 +39,7 @@ export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number;
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
       <div
-        className="max-h-[88svh] w-full max-w-lg overflow-y-auto rounded-t-[1.8rem] bg-[#17171c] px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 ring-1 ring-white/10 sm:rounded-[1.8rem]"
+        className="max-h-[88svh] w-full max-w-lg overflow-y-auto rounded-t-[1.8rem] bg-surface px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 ring-1 ring-white/10 sm:rounded-[1.8rem]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-white/20" />
@@ -144,7 +144,7 @@ export function TrackSheet({ track, eps, onClose }: { track: Track; eps: number;
 
 export function SimklMark({ className = "h-9 w-9" }: { className?: string }) {
   return (
-    <span className={`grid shrink-0 place-items-center rounded-xl bg-[#0b0b0f] ring-1 ring-white/15 ${className}`}>
+    <span className={`grid shrink-0 place-items-center rounded-xl bg-bg ring-1 ring-white/15 ${className}`}>
       <span className="text-[15px] font-black leading-none tracking-tight text-white">S</span>
     </span>
   );

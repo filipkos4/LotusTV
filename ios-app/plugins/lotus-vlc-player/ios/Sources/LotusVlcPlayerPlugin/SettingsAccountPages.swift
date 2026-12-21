@@ -11,7 +11,7 @@ struct HistoryPage: View {
     @State private var confirmClear = false
 
     var body: some View {
-        List {
+        LtList {
             Section("Nastavi gledati") {
                 Toggle("Prikaži na početnoj", isOn: model.bind(\.cwShow, "cwShow"))
                 VStack(alignment: .leading, spacing: 4) {
@@ -83,7 +83,7 @@ struct SimklPage: View {
     @State private var confirmOff = false
 
     var body: some View {
-        List {
+        LtList {
             if let sk = model.state?.simkl {
                 if sk.connected {
                     connected(sk)
@@ -209,7 +209,7 @@ struct NotificationsPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        List {
+        LtList {
             Section {
                 Toggle("Javi kad izađe nova epizoda", isOn: model.bind(\.notifyNew, "notifyNew"))
                 VStack(alignment: .leading, spacing: 8) {
@@ -245,7 +245,7 @@ struct SyncPage: View {
     @State private var confirmOff = false
 
     var body: some View {
-        List {
+        LtList {
             if let sy = model.state?.sync {
                 if sy.connected {
                     Section {
@@ -318,7 +318,7 @@ struct DataPage: View {
     @State private var ask: (title: String, action: String, button: String)?
 
     var body: some View {
-        List {
+        LtList {
             Section {
                 Button { model.action("export") } label: { Label("Izvezi kopiju", systemImage: "square.and.arrow.up") }
                 Button { model.pickBackup() } label: { Label("Uvezi iz datoteke", systemImage: "doc") }
@@ -365,7 +365,7 @@ struct AboutPage: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        List {
+        LtList {
             if let i = model.state?.info {
                 Section {
                     HStack(spacing: 14) {

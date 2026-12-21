@@ -89,16 +89,11 @@ struct BottomFade: ViewModifier {
                                    startPoint: .top, endPoint: .bottom)
                         .frame(height: g.safeAreaInsets.bottom * 0.8 + 28)
                 }
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(edges: [.bottom, .trailing])
             }
             .allowsHitTesting(false)
         )
     }
-}
-
-private struct HmOffsetKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 // MARK: Ekran
@@ -107,7 +102,6 @@ struct HomePage: View {
     @ObservedObject var model: HomeModel
     let s: HmState
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var scrolled = false
     @State private var heroOff = false
 
     private var wide: Bool { sizeClass == .regular }
@@ -115,6 +109,8 @@ struct HomePage: View {
 
     var body: some View {
         GeometryReader { geo in
+            // vodoravni iPhone: naslovna kao na iPadu (uspravna bi odrezala gumbe)
+            let wideHero = wide || geo.size.width > geo.size.height
             ZStack(alignment: .top) {
                 Lt.ink.ignoresSafeArea()
                 ScrollView {
@@ -122,70 +118,44 @@ struct HomePage: View {
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
-                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wide, size: geo.size, top: geo.safeAreaInsets.top)
+                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero,
+                                   size: CGSize(width: geo.size.width + geo.safeAreaInsets.trailing, height: geo.size.height), top: geo.safeAreaInsets.top)
+                                .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
                         }
                         LazyVStack(alignment: .leading, spacing: wide ? 40 : 30) {
                             ForEach(s.rows) { r in
                                 HmRowView(model: model, row: r, width: geo.size.width, wide: wide, accent: accent)
                             }
                         }
-                        .padding(.top, s.slides.isEmpty ? 0 : (wide ? -36 : 6))
+                        .padding(.top, s.slides.isEmpty ? 0 : (wide ? -36 : wideHero ? -20 : 6))
                         .padding(.bottom, 32)
                     }
-                    // položaj sadržaja u odnosu na ekran (ne na ScrollView): za gornju traku
-                    .background(
-                        GeometryReader { g in
-                            Color.clear.preference(key: HmOffsetKey.self, value: g.frame(in: .named("homeRoot")).minY)
-                        }
-                    )
+                    .overlay(alignment: .topLeading) {
+                        if !wideHero { brand.padding(.top, geo.safeAreaInsets.top) }
+                    }
                 }
-                .onPreferenceChange(HmOffsetKey.self) { y in
-                    let v = y + geo.safeAreaInsets.top < -40
-                    if v != scrolled { withAnimation(.easeOut(duration: 0.2)) { scrolled = v } }
-                    // naslovna većinom izvan ekrana: bez automatskog listanja
-                    let off = y + geo.safeAreaInsets.top < -geo.size.height * 0.5
-                    if off != heroOff { heroOff = off }
-                }
+                // naslovna većinom izvan ekrana: bez automatskog listanja
+                .onScrollPast(geo.size.height * 0.5) { heroOff = $0 }
                 .ignoresSafeArea(edges: .top)
                 .refreshable { await model.refresh() }
-                if !wide { topBar }
             }
-            .coordinateSpace(name: "homeRoot")
         }
         .modifier(BottomFade())
         .tint(accent)
     }
 
-    private var topBar: some View {
-        HStack {
-            HStack(spacing: 8) {
-                LotusShape().frame(width: 28, height: 28)
-                (Text("Lotus") + Text("TV").foregroundColor(Lt.gold))
-                    .font(Lt.serif(21, .bold))
-                    .foregroundColor(Lt.ivory)
-            }
-            Spacer()
-            Button { model.act("open", "/settings/") } label: {
-                Image(systemName: "person")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(Lt.ivory)
-                    .frame(width: 36, height: 36)
-                    .background(.ultraThinMaterial, in: Circle())
-            }
-            .accessibilityLabel("Postavke")
+    /// znak aplikacije: dio sadržaja, pa se odlista zajedno s naslovnom slikom
+    private var brand: some View {
+        HStack(spacing: 8) {
+            LotusShape().frame(width: 28, height: 28)
+            (Text("Lotus") + Text("TV").foregroundColor(Lt.gold))
+                .font(Lt.serif(21, .bold))
+                .foregroundColor(Lt.ivory)
         }
+        .shadow(color: .black.opacity(0.5), radius: 6)
         .padding(.horizontal, 16)
         .frame(height: 48)
-        .background(
-            Group {
-                if scrolled {
-                    Rectangle().fill(.ultraThinMaterial)
-                } else {
-                    LinearGradient(colors: [Lt.ink.opacity(0.6), Color.clear], startPoint: .top, endPoint: .bottom)
-                }
-            }
-            .ignoresSafeArea(edges: .top)
-        )
+        .allowsHitTesting(false)
     }
 }
 
@@ -204,7 +174,7 @@ struct HmHero: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     private var height: CGFloat {
-        wide ? min(max(size.height * 0.78, 480), 760) + top : max(size.height * 0.84, 540) + top
+        wide ? (size.height < 480 ? size.height : min(max(size.height * 0.78, 480), 760)) + top : max(size.height * 0.84, 540) + top
     }
 
     var body: some View {
@@ -299,21 +269,13 @@ struct HmHero: View {
         VStack(spacing: 10) {
             logoOrTitle(sl, maxW: size.width * 0.78, maxH: 96, leading: false)
                 .padding(.bottom, 6)
-            Text(sl.line)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(.white.opacity(0.95))
-            HStack(spacing: 10) {
-                if let st = sl.status {
-                    Text(st.uppercased())
-                        .font(Lt.serif(12, .semibold))
-                        .kerning(1.4)
-                        .foregroundColor(Lt.gold)
-                        .padding(.horizontal, 9).padding(.vertical, 3)
-                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Lt.gold.opacity(0.6), lineWidth: 1))
-                }
-                if sl.status != nil && sl.rating != nil { Text("•").foregroundColor(.white.opacity(0.5)) }
+            HStack(spacing: 8) {
                 if let r = sl.rating { ratingBadge(r) }
+                Text([sl.line, sl.status ?? ""].filter { !$0.isEmpty }.joined(separator: "  ·  "))
+                    .foregroundColor(.white.opacity(0.85))
+                    .lineLimit(1)
             }
+            .font(.system(size: 15, weight: .semibold))
             buttons(sl).padding(.top, 10)
         }
         .padding(.horizontal, 24)
@@ -351,14 +313,11 @@ struct HmHero: View {
     }
 
     private func ratingBadge(_ r: String) -> some View {
-        HStack(spacing: 5) {
-            Text("TMDB")
-                .font(.system(size: 10, weight: .black))
-                .foregroundColor(Lt.ink)
-                .padding(.horizontal, 4).padding(.vertical, 1)
-                .background(Lt.gold, in: RoundedRectangle(cornerRadius: 3))
-            Text(r).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.gold)
+        HStack(spacing: 4) {
+            Image(systemName: "star.fill").font(.system(size: 12))
+            Text(r).font(.system(size: 15, weight: .bold))
         }
+        .foregroundColor(Lt.gold)
     }
 
     private func buttons(_ sl: HmSlide) -> some View {
@@ -380,8 +339,8 @@ struct HmHero: View {
                     .font(.system(size: 17, weight: .bold))
                     .padding(.horizontal, 26)
                     .frame(height: 48)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+                    .background(Lt.ink.opacity(0.45), in: Capsule())
+                    .overlay(Capsule().stroke(Lt.ivory.opacity(0.35), lineWidth: 1))
                     .foregroundColor(Lt.ivory)
             }
             .buttonStyle(HmPress())
@@ -448,22 +407,15 @@ struct HmRowView: View {
                     if let l = c.label { Text(l).font(.system(size: 12, weight: .heavy)).foregroundColor(.white.opacity(0.9)) }
                     Text(c.title).font(Lt.serif(19, .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                     if let s = c.sub { Text(s).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.6)).lineLimit(1) }
-                    GeometryReader { g in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.15))
-                            Capsule().fill(accent).frame(width: g.size.width * CGFloat(min(max(c.progress ?? 0, 0), 1)))
-                        }
-                    }
-                    .frame(height: 3)
-                    .padding(.top, 7)
+                    LtProgress(value: c.progress ?? 0, color: accent).padding(.top, 7)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }
             .frame(width: w, height: w / 16 * 9.4)
             .overlay(alignment: .topTrailing) { badge(c).padding(12) }
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 1))
         }
         .buttonStyle(HmPress())
         .contextMenu {
@@ -505,7 +457,7 @@ struct HmRowView: View {
                 LinearGradient(colors: [Lt.ink.opacity(0.95), Lt.ink.opacity(0.2), Color.clear], startPoint: .bottom, endPoint: .top)
                 VStack(alignment: .leading, spacing: 1) {
                     if let l = c.label { Text(l).font(.system(size: 12, weight: .heavy)).foregroundColor(.white.opacity(0.85)).lineLimit(1) }
-                    Text(c.title).font(.system(size: 16, weight: .heavy)).foregroundColor(Lt.ivory).lineLimit(1)
+                    Text(c.title).font(Lt.serif(17, .bold)).foregroundColor(Lt.ivory).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 10)
@@ -522,40 +474,7 @@ struct HmRowView: View {
     private func posterCard(_ c: HmCard) -> some View {
         let w = wide ? 176 : min(width * 0.34, 200)
         return Button { open(c) } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                ZStack(alignment: .bottomLeading) {
-                    if c.image != nil {
-                        HmImage(url: c.image)
-                    } else {
-                        LinearGradient(colors: [accent.opacity(0.35), Color.white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Text(c.title).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory).padding(10)
-                    }
-                }
-                .frame(width: w, height: w * 1.5)
-                .overlay(alignment: .topLeading) {
-                    if let r = c.rating {
-                        HStack(spacing: 2) {
-                            Text("★").foregroundColor(Lt.gold)
-                            Text(r).foregroundColor(Lt.ivory)
-                        }
-                        .font(.system(size: 11, weight: .bold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Lt.ink.opacity(0.62), in: Capsule())
-                        .padding(6)
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.05), lineWidth: 1))
-                Text(c.title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(Lt.ivory)
-                    .lineLimit(1)
-                    .padding(.top, 5)
-                if let s = c.sub, !s.isEmpty {
-                    Text(s).font(.system(size: 13, weight: .semibold)).foregroundColor(.white.opacity(0.55)).lineLimit(1)
-                }
-            }
-            .frame(width: w, alignment: .leading)
+            LtPoster(title: c.title, image: c.image, sub: c.sub, rating: c.rating, width: w, accent: accent)
         }
         .buttonStyle(HmPress())
     }

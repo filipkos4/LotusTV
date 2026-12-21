@@ -55,6 +55,7 @@ struct WatchPage: View {
     @ObservedObject var model: WatchModel
     let s: WtState
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var titleGone = false
 
     private var wide: Bool { sizeClass == .regular }
     private var accent: Color { Color(hex: s.accent) }
@@ -68,22 +69,12 @@ struct WatchPage: View {
                     phoneLayout(geo)
                 }
             }
-            .overlay(alignment: .topLeading) { backButton.padding(.leading, wide ? 32 : 16).padding(.top, 6) }
+            .overlay(alignment: .top) {
+                LtBackBar(title: [s.label, s.episodeTitle ?? s.title].compactMap { $0 }.joined(separator: " · "), shown: titleGone) { model.act("back") }
+            }
         }
         .background(Lt.ink.ignoresSafeArea())
         .tint(accent)
-    }
-
-    private var backButton: some View {
-        Button { model.act("back") } label: {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 17, weight: .bold))
-                .foregroundColor(Lt.ivory)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(.ultraThinMaterial))
-                .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
-        }
-        .accessibilityLabel("Natrag")
     }
 
     // MARK: Mobitel
@@ -94,16 +85,17 @@ struct WatchPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     HmImage(url: s.backdrop)
-                        .frame(width: geo.size.width, height: heroH + geo.safeAreaInsets.top)
+                        .frame(width: geo.size.width + geo.safeAreaInsets.trailing, height: heroH + geo.safeAreaInsets.top)
                         .overlay(Color.black.opacity(0.2))
                         .overlay(LinearGradient(stops: [
                             .init(color: Lt.ink, location: 0),
                             .init(color: Lt.ink.opacity(0.5), location: 0.3),
                             .init(color: .clear, location: 0.7),
                         ], startPoint: .bottom, endPoint: .top))
-                    titleBlock(center: false).padding(.horizontal, 20).padding(.bottom, 14)
+                        .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
+                    titleBlock(center: false).padding(.horizontal, 16).padding(.bottom, 14)
                 }
-                sources.padding(.horizontal, 12).padding(.top, 6)
+                sources.padding(.horizontal, 16).padding(.top, 6)
                 if !s.episodes.isEmpty {
                     episodes(width: geo.size.width, compact: false).padding(.top, 30)
                 }
@@ -111,6 +103,7 @@ struct WatchPage: View {
             .padding(.bottom, 32)
         }
         .ignoresSafeArea(edges: .top)
+        .onScrollPast(heroH - 60) { titleGone = $0 }
         .modifier(BottomFade())
     }
 
@@ -118,30 +111,31 @@ struct WatchPage: View {
 
     private func wideLayout(_ geo: GeometryProxy) -> some View {
         let side = min(600, max(420, geo.size.width * 0.42))
-        return ZStack {
-            HmImage(url: s.backdrop)
-                .frame(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
-                       height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
-                .overlay(Color.black.opacity(0.35))
-                .overlay(LinearGradient(colors: [Color.black.opacity(0.7), Color.black.opacity(0.2), Color.black.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
-                .ignoresSafeArea()
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Spacer(minLength: 60)
-                    titleBlock(center: true).padding(.horizontal, 48)
-                    Spacer(minLength: 24)
-                    if !s.episodes.isEmpty {
-                        episodes(width: geo.size.width - side, compact: true).padding(.bottom, 24)
-                    }
+        return HStack(alignment: .top, spacing: 24) {
+            // naslov i epizode dolje lijevo
+            VStack(alignment: .leading, spacing: 28) {
+                Spacer(minLength: 60)
+                titleBlock(center: true).padding(.horizontal, 32)
+                if !s.episodes.isEmpty {
+                    episodes(width: geo.size.width - side - 44, compact: true)
+                        .fixedSize(horizontal: false, vertical: true) // traka inače uzme svu visinu i gurne naslov na vrh
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                ScrollView(showsIndicators: false) {
-                    sources.padding(.top, 20).padding(.bottom, 32)
-                }
-                .frame(width: side)
-                .padding(.trailing, 20)
             }
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            ScrollView(showsIndicators: false) {
+                sources.padding(.top, 20).padding(.bottom, 32)
+            }
+            .frame(width: side)
+            .padding(.trailing, 20)
         }
+        .background(
+            HmImage(url: s.backdrop)
+                .overlay(Lt.ink.opacity(0.3))
+                .overlay(LinearGradient(colors: [Lt.ink.opacity(0.7), Lt.ink.opacity(0.2), Lt.ink.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
+                .overlay(LinearGradient(colors: [.clear, Lt.ink.opacity(0.85)], startPoint: .center, endPoint: .bottom))
+                .ignoresSafeArea()
+        )
     }
 
     // MARK: Naslov
@@ -201,8 +195,17 @@ struct WatchPage: View {
 
     private var sources: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let st = s.status { status(st) }
-            filters
+            if s.filters.count > 2 {
+                if let st = s.status { status(st) }
+                filters
+            } else {
+                // bez filtera: osvježi stoji u istom redu
+                HStack(spacing: 10) {
+                    if let st = s.status { status(st) }
+                    Spacer(minLength: 0)
+                    refreshButton
+                }
+            }
             if s.loading && s.groups.isEmpty {
                 ForEach(0..<3, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.06)).frame(height: 130)
@@ -213,7 +216,6 @@ struct WatchPage: View {
                     Text(g.addon)
                         .font(Lt.serif(18, .bold))
                         .foregroundColor(Lt.ivory)
-                        .padding(.horizontal, 6)
                         .padding(.top, 10)
                     ForEach(g.items) { src in card(src) }
                 }
@@ -256,7 +258,7 @@ struct WatchPage: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(Lt.ivory)
                     .padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(Capsule().fill(.ultraThinMaterial))
+                    .background(Capsule().fill(chip))
             }
             .buttonStyle(HmPress())
         default:
@@ -265,25 +267,32 @@ struct WatchPage: View {
                 Text(st.text).font(.system(size: 14, weight: .bold)).foregroundColor(Lt.ivory)
             }
             .padding(.horizontal, 16).padding(.vertical, 9)
-            .background(Capsule().fill(.ultraThinMaterial))
+            .background(Capsule().fill(chip))
         }
     }
+
+    private var refreshButton: some View {
+        Button { model.act("refresh") } label: {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(Lt.ivory)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(chip))
+        }
+        .buttonStyle(HmPress())
+        .disabled(s.loading)
+        .opacity(s.loading ? 0.5 : 1)
+        .accessibilityLabel("Osvježi izvore")
+    }
+
+    /// podloga malih gumba
+    private let chip = Color.white.opacity(0.14)
 
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button { model.act("refresh") } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(Lt.ivory)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(.ultraThinMaterial))
-                }
-                .buttonStyle(HmPress())
-                .disabled(s.loading)
-                .accessibilityLabel("Osvježi izvore")
-                if s.filters.count > 2 {
-                    ForEach(s.filters) { f in
+                refreshButton
+                ForEach(s.filters) { f in
                         let on = f.id == s.filter
                         Button { model.act("filter", f.id) } label: {
                             Text(f.label)
@@ -291,11 +300,10 @@ struct WatchPage: View {
                                 .foregroundColor(on ? Lt.ink : Lt.ivory.opacity(0.85))
                                 .padding(.horizontal, 16)
                                 .frame(height: 40)
-                                .background(Capsule().fill(on ? AnyShapeStyle(Lt.ivory) : AnyShapeStyle(.ultraThinMaterial)))
+                                .background(Capsule().fill(on ? Lt.ivory : chip))
                         }
                         .buttonStyle(HmPress())
                     }
-                }
             }
             .padding(.horizontal, 2)
             .padding(.vertical, 2)
@@ -361,7 +369,7 @@ struct WatchPage: View {
 
     private func episodes(width: CGFloat, compact: Bool) -> some View {
         let w: CGFloat = compact ? 168 : min(240, width * 0.46)
-        let pad: CGFloat = compact ? 48 : 16
+        let pad: CGFloat = compact ? 32 : 16
         return VStack(alignment: .leading, spacing: 12) {
             if compact {
                 Text("Epizode").font(Lt.serif(16, .bold)).foregroundColor(Lt.ivory.opacity(0.85)).padding(.horizontal, pad)
@@ -376,7 +384,7 @@ struct WatchPage: View {
                     .padding(.horizontal, pad)
                 }
                 .onAppear {
-                    if let cur = s.episodes.first(where: { $0.current }) { proxy.scrollTo(cur.id, anchor: .leading) }
+                    if let cur = s.episodes.first(where: { $0.current }) { proxy.scrollTo(cur.id, anchor: UnitPoint(x: pad / max(width - w, 1), y: 0)) }
                 }
             }
         }
@@ -390,10 +398,8 @@ struct WatchPage: View {
                         HmImage(url: still).opacity(e.done && !e.current ? 0.6 : 1)
                     } else {
                         // TMDB često nema slike epizoda: blagi prijelaz u boji naglaska i veliki broj epizode
-                        LinearGradient(colors: [accent.opacity(0.35), Lt.ink2], startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Text(e.label.components(separatedBy: "E").last ?? "")
-                            .font(Lt.serif(40, .bold))
-                            .foregroundColor(Lt.ivory.opacity(e.done && !e.current ? 0.35 : 0.9))
+                        LtNoImage(text: e.label.components(separatedBy: "E").last ?? "", accent: accent, number: true)
+                            .opacity(e.done && !e.current ? 0.5 : 1)
                     }
                 }
                 .frame(width: width, height: width * 9 / 16)
@@ -405,14 +411,7 @@ struct WatchPage: View {
                 }
                 .overlay(alignment: .bottom) {
                     if !e.done && e.progress >= 0.03 {
-                        GeometryReader { g in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.white.opacity(0.25))
-                                Capsule().fill(accent).frame(width: g.size.width * CGFloat(min(e.progress, 1)))
-                            }
-                        }
-                        .frame(height: 3)
-                        .padding(.horizontal, 8).padding(.bottom, 8)
+                        LtProgress(value: e.progress, color: accent).padding(8)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))

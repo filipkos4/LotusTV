@@ -89,7 +89,7 @@ interface TvDetails extends TvListItem {
   recommendations?: { results: TvListItem[] };
   similar?: { results: TvListItem[] };
   translations?: { translations: Translation[] };
-  images?: { logos: { file_path: string; iso_639_1: string | null }[] };
+  images?: { logos: { file_path: string; iso_639_1: string | null }[]; posters?: { file_path: string; iso_639_1: string | null }[] };
   videos?: { results: { key: string; site: string; type: string; official?: boolean; iso_639_1?: string }[] };
   next_episode_to_air?: { season_number: number; episode_number: number; air_date?: string; name?: string } | null;
   last_episode_to_air?: { season_number: number; episode_number: number; air_date?: string; name?: string } | null;
@@ -197,6 +197,8 @@ export async function getTv(id: number | string) {
   return {
     ...tv,
     overview: translated(tv.translations?.translations, "overview") || tv.overview,
+    /** plakat bez natpisa (naslov preko njega crta aplikacija) */
+    cleanPoster: tv.images?.posters?.find((p) => p.iso_639_1 === null)?.file_path,
     logo: tv.images?.logos.find((l) => l.iso_639_1 === "en")?.file_path ?? tv.images?.logos[0]?.file_path,
     trailer: pickTrailer(tv.videos?.results),
   };

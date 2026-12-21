@@ -276,7 +276,10 @@ extension VlcPlayerViewController {
     func setTrack(thick: Bool) {
         let h: CGFloat = thick ? 9 : 5
         slider.setMinimumTrackImage(trackImage(Pal.ivory, height: h), for: .normal)
-        slider.setMaximumTrackImage(trackImage(UIColor.white.withAlphaComponent(0.38), height: h), for: .normal)
+        slider.setMaximumTrackImage(trackImage(.clear, height: h), for: .normal)
+        // preostali dio crtamo sami: noviji iOS sliku desne strane klizača ne prikaže
+        trackBackHeight?.constant = h
+        trackBack.layer.cornerRadius = h / 2
     }
 
     @objc func sliderTouched() {

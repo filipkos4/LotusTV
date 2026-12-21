@@ -5,7 +5,11 @@
 	<key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>hr</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>hr</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>LotusTV</string>
 	<key>CFBundleExecutable</key>
@@ -81,6 +85,8 @@
 	<array>
 		<string>arm64</string>
 	</array>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
 	<key>UIStatusBarStyle</key>
 	<string>UIStatusBarStyleLightContent</string>
 	<key>UISupportedInterfaceOrientations</key>

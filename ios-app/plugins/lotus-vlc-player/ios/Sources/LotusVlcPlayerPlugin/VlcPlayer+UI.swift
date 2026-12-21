@@ -196,7 +196,18 @@ extension VlcPlayerViewController {
         titles.alignment = .leading
 
         slider.minimumTrackTintColor = Pal.ivory
-        slider.maximumTrackTintColor = UIColor.white.withAlphaComponent(0.25)
+        trackBack.backgroundColor = UIColor.white.withAlphaComponent(0.32)
+        trackBack.isUserInteractionEnabled = false
+        trackBack.translatesAutoresizingMaskIntoConstraints = false
+        slider.insertSubview(trackBack, at: 0)
+        let backHeight = trackBack.heightAnchor.constraint(equalToConstant: 5)
+        trackBackHeight = backHeight
+        NSLayoutConstraint.activate([
+            trackBack.leadingAnchor.constraint(equalTo: slider.leadingAnchor, constant: 2),
+            trackBack.trailingAnchor.constraint(equalTo: slider.trailingAnchor, constant: -2),
+            trackBack.centerYAnchor.constraint(equalTo: slider.centerYAnchor),
+            backHeight,
+        ])
         setTrack(thick: false)
         slider.setThumbImage(thumbImage(14), for: .normal)
         slider.setThumbImage(thumbImage(24), for: .highlighted)

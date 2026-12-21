@@ -204,7 +204,7 @@ struct SettingsList: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        List {
+        LtList {
             if let err = model.loadError {
                 Section { Text(err).foregroundColor(.red) }
             }
@@ -300,11 +300,11 @@ struct ProfileSection: View {
             .padding(.vertical, 6)
 
             HStack(spacing: 0) {
-                stat(model.state?.stats.series ?? 0, "serija")
+                stat(model.state?.stats.series ?? 0, "serija", "serije", "serija")
                 Divider()
-                stat(model.state?.stats.eps ?? 0, "epizoda")
+                stat(model.state?.stats.eps ?? 0, "epizoda", "epizode", "epizoda")
                 Divider()
-                stat(model.state?.stats.hours ?? 0, "sati")
+                stat(model.state?.stats.hours ?? 0, "sat", "sata", "sati")
             }
             .padding(.vertical, 4)
 
@@ -321,9 +321,12 @@ struct ProfileSection: View {
         }
     }
 
-    private func stat(_ v: Double, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text("\(Int(v))").font(.title3.weight(.heavy)).monospacedDigit()
+    /// 1 serija, 2 serije, 5 serija
+    private func stat(_ v: Double, _ one: String, _ few: String, _ many: String) -> some View {
+        let n = Int(v), a = n % 10, b = n % 100
+        let label = a == 1 && b != 11 ? one : (2...4).contains(a) && !(12...14).contains(b) ? few : many
+        return VStack(spacing: 2) {
+            Text("\(n)").font(Lt.serif(21, .bold)).monospacedDigit()
             Text(label.uppercased()).font(.caption2.weight(.semibold)).foregroundColor(.secondary)
         }
         .frame(maxWidth: .infinity)
