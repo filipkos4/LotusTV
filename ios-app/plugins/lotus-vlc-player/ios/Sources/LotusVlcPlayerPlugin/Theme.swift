@@ -196,7 +196,7 @@ struct LtBackBar: View {
         .frame(height: 52)
         .background(
             Lt.ink
-                .ignoresSafeArea(edges: [.top, .trailing])
+                .ignoresSafeArea(edges: [.top, .horizontal])
                 .opacity(shown ? 1 : 0)
         )
         .animation(.easeOut(duration: 0.18), value: shown)
