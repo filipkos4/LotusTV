@@ -89,7 +89,7 @@ struct BottomFade: ViewModifier {
                                    startPoint: .top, endPoint: .bottom)
                         .frame(height: g.safeAreaInsets.bottom * 0.8 + 28)
                 }
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(edges: [.bottom, .trailing])
             }
             .allowsHitTesting(false)
         )
@@ -109,6 +109,8 @@ struct HomePage: View {
 
     var body: some View {
         GeometryReader { geo in
+            // vodoravni iPhone: naslovna kao na iPadu (uspravna bi odrezala gumbe)
+            let wideHero = wide || geo.size.width > geo.size.height
             ZStack(alignment: .top) {
                 Lt.ink.ignoresSafeArea()
                 ScrollView {
@@ -116,7 +118,7 @@ struct HomePage: View {
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
-                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wide,
+                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero,
                                    size: CGSize(width: geo.size.width + geo.safeAreaInsets.trailing, height: geo.size.height), top: geo.safeAreaInsets.top)
                                 .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
                         }
@@ -125,11 +127,11 @@ struct HomePage: View {
                                 HmRowView(model: model, row: r, width: geo.size.width, wide: wide, accent: accent)
                             }
                         }
-                        .padding(.top, s.slides.isEmpty ? 0 : (wide ? -36 : 6))
+                        .padding(.top, s.slides.isEmpty ? 0 : (wide ? -36 : wideHero ? -20 : 6))
                         .padding(.bottom, 32)
                     }
                     .overlay(alignment: .topLeading) {
-                        if !wide { brand.padding(.top, geo.safeAreaInsets.top) }
+                        if !wideHero { brand.padding(.top, geo.safeAreaInsets.top) }
                     }
                 }
                 // naslovna većinom izvan ekrana: bez automatskog listanja
@@ -172,7 +174,7 @@ struct HmHero: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     private var height: CGFloat {
-        wide ? min(max(size.height * 0.78, 480), 760) + top : max(size.height * 0.84, 540) + top
+        wide ? (size.height < 480 ? size.height : min(max(size.height * 0.78, 480), 760)) + top : max(size.height * 0.84, 540) + top
     }
 
     var body: some View {
