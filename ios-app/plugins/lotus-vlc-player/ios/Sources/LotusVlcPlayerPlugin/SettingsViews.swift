@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// Nativne Postavke (SwiftUI). Izgled kao iOS Postavke: grupirani popis, ikone u boji, pravi prekidači.
+// Nativne Postavke (SwiftUI). Izgled kao iOS Postavke: grupirani popis, jednobojne ikone, pravi prekidači.
 
 struct SettingsCategory: Identifiable {
     let id: String

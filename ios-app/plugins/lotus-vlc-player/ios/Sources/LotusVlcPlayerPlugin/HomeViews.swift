@@ -118,7 +118,7 @@ struct HomePage: View {
                         if s.slides.isEmpty {
                             Color.clear.frame(height: geo.safeAreaInsets.top + 64)
                         } else {
-                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero,
+                            HmHero(model: model, slides: s.slides, autoplay: s.autoplay && model.visible && !heroOff, wide: wideHero, pad: wide ? 32 : 16,
                                    size: CGSize(width: geo.size.width + geo.safeAreaInsets.trailing, height: geo.size.height), top: geo.safeAreaInsets.top)
                                 .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
                         }
@@ -149,6 +149,8 @@ struct HmHero: View {
     let slides: [HmSlide]
     let autoplay: Bool
     let wide: Bool
+    /// lijeva margina, ista kao u redovima ispod
+    let pad: CGFloat
     let size: CGSize
     let top: CGFloat
     @State private var page = 0
@@ -204,7 +206,7 @@ struct HmHero: View {
             }
             .animation(.easeOut(duration: 0.25), value: page)
             .padding(.bottom, wide ? 61 : 41)
-            .padding(.trailing, wide ? 32 : 16)
+            .padding(.trailing, pad)
         }
     }
 
@@ -260,7 +262,7 @@ struct HmHero: View {
             line(sl)
             buttons(sl).padding(.top, 8)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, pad)
         .padding(.bottom, 20)
     }
 
@@ -278,7 +280,7 @@ struct HmHero: View {
             buttons(sl).padding(.top, 8)
         }
         .frame(maxWidth: 520, alignment: .leading)
-        .padding(.leading, 32)
+        .padding(.leading, pad)
         .padding(.bottom, 40)
     }
 
