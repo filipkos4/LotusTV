@@ -24,12 +24,8 @@ function plugin(name: string): ScreenPlugin {
 
 const available = (name: string) => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable(name);
 
-/** Prostor koji zauzimaju web bočna traka (iPad/Mac) i nativna donja traka (iPhone) */
-function screenInset() {
-  const aside = document.querySelector("aside");
-  const left = aside && getComputedStyle(aside).display !== "none" ? Math.round(aside.getBoundingClientRect().width) : 0;
-  return { left, bottom: left ? 0 : 72 };
-}
+/** Prostor koji zauzima plutajući izbornik na dnu (na vodoravnom iPhoneu je niži) */
+export const screenInset = () => ({ left: 0, bottom: window.innerHeight < 480 ? 52 : 72 });
 
 /**
  * Prikaži nativni ekran `name` dok je `state` zadan. Stanje se šalje samo kad se promijeni;

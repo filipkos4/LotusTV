@@ -18,6 +18,7 @@ import { disconnectSimkl, onSimklChange, setSimklClient, simklState, startLogin,
 import { connectSync, disconnectSync, onSyncChange, syncNow, syncState, type SyncState } from "@/lib/sync";
 import { canNotify, checkNewEpisodes, notifyPermission, testNotification } from "@/lib/notify";
 import { hasNativeSettings, setNativeSettingsInset, showNativeSettings } from "@/lib/nativeSettings";
+import { screenInset } from "@/lib/nativeScreen";
 import { applyBackup, backupFileName, exportData, parseBackup, restartApp, wipeData } from "@/lib/backup";
 
 type Glyph = { d: string; stroke?: boolean; o?: number };
@@ -137,14 +138,8 @@ function NativeSettingsHost() {
   const router = useRouter();
   const page = params.get("c");
   useEffect(() => {
-    // iPad/Mac: lijevo je bočna traka; iPhone: dolje je nativna traka s karticama
-    const layout = () => {
-      const aside = document.querySelector("aside");
-      const left = aside && getComputedStyle(aside).display !== "none" ? Math.round(aside.getBoundingClientRect().width) : 0;
-      return { left, bottom: left ? 0 : 72 };
-    };
-    const hide = showNativeSettings(page, { go: (h) => router.push(h), reload: restartApp }, layout());
-    const f = () => setNativeSettingsInset(layout());
+    const hide = showNativeSettings(page, { go: (h) => router.push(h), reload: restartApp }, screenInset());
+    const f = () => setNativeSettingsInset(screenInset());
     window.addEventListener("resize", f);
     return () => { window.removeEventListener("resize", f); hide(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

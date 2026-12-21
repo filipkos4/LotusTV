@@ -145,7 +145,7 @@ public class TabBarPlugin: CAPPlugin, CAPBridgedPlugin {
                     b.centerXAnchor.constraint(equalTo: host.centerXAnchor),
                     b.widthAnchor.constraint(lessThanOrEqualToConstant: 448),
                     full,
-                    b.heightAnchor.constraint(equalToConstant: 66),
+                    b.height,
                     b.bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -2),
                 ])
                 self.bar = b
@@ -183,6 +183,9 @@ final class GlassTabBar: UIView {
     private let effectView = UIVisualEffectView()
     private let lens = UIView()
     private let stack = UIStackView()
+    private(set) lazy var height = heightAnchor.constraint(equalToConstant: 66)
+    /// vodoravni iPhone: niža traka, naziv uz ikonu
+    private var compact: Bool { traitCollection.verticalSizeClass == .compact }
     private var buttons: [UIButton] = []
     private var items: [Item] = []
     private var selected = -1
@@ -260,15 +263,12 @@ final class GlassTabBar: UIView {
 
     private func makeButton(_ i: Int) -> UIButton {
         var c = UIButton.Configuration.plain()
-        c.imagePlacement = .top
-        c.imagePadding = 3
         c.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)
         c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var out = incoming
             out.font = UIFont.systemFont(ofSize: 10.5, weight: .semibold)
             return out
         }
-        c.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 0, bottom: 4, trailing: 0)
         let b = UIButton(configuration: c)
         b.tag = i
         b.accessibilityLabel = items[i].title
@@ -286,6 +286,9 @@ final class GlassTabBar: UIView {
             var c = b.configuration
             c?.title = items[k].title
             c?.image = UIImage(systemName: on ? (items[k].activeSymbol ?? items[k].symbol) : items[k].symbol)
+            c?.imagePlacement = compact ? .leading : .top
+            c?.imagePadding = compact ? 7 : 3
+            c?.contentInsets = compact ? .zero : NSDirectionalEdgeInsets(top: 5, leading: 0, bottom: 4, trailing: 0)
             c?.baseForegroundColor = on ? .white : UIColor.white.withAlphaComponent(0.62)
             b.configuration = c
             b.accessibilityTraits = on ? [.button, .selected] : [.button]
@@ -321,6 +324,15 @@ final class GlassTabBar: UIView {
             lastBounds = bounds
             placeLens(animated: false)
         }
+    }
+
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        guard previous?.verticalSizeClass != traitCollection.verticalSizeClass else { return }
+        height.constant = compact ? 48 : 66
+        let i = selected
+        selected = -2
+        select(i, animated: false)
     }
 
     @objc private func pressDown(_ b: UIButton) {
