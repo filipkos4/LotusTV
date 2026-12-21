@@ -214,7 +214,6 @@ struct WatchPage: View {
                     Text(g.addon)
                         .font(Lt.serif(18, .bold))
                         .foregroundColor(Lt.ivory)
-                        .padding(.horizontal, 6)
                         .padding(.top, 10)
                     ForEach(g.items) { src in card(src) }
                 }
@@ -284,8 +283,8 @@ struct WatchPage: View {
         .accessibilityLabel("Osvježi izvore")
     }
 
-    /// podloga malih gumba: na slici (iPad) tamnija, na tinti svjetlija
-    private var chip: Color { wide ? Lt.ink.opacity(0.6) : Color.white.opacity(0.1) }
+    /// podloga malih gumba
+    private let chip = Color.white.opacity(0.14)
 
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {

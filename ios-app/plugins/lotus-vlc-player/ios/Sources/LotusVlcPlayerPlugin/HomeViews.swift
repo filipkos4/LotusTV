@@ -148,6 +148,7 @@ struct HomePage: View {
                 .font(Lt.serif(21, .bold))
                 .foregroundColor(Lt.ivory)
         }
+        .shadow(color: .black.opacity(0.5), radius: 6)
         .padding(.horizontal, 16)
         .frame(height: 48)
         .allowsHitTesting(false)

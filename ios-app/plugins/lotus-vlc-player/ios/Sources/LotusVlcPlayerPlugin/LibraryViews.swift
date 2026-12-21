@@ -233,19 +233,20 @@ struct LibraryPage: View {
                 // zadnja serija velika, ostale kao kompaktni redovi (kao "Sljedeće" u aplikaciji TV)
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Nastavi gledati")
-                    if width > 700 && watching.count > 1 {
+                    let side = width > 900 && watching.count > 1
+                    if side {
                         // iPad i Mac: velika lijevo, ostale u stupcu desno
                         HStack(alignment: .top, spacing: 14) {
-                            watchingCard(first, width: (width - pad * 2 - 14) * 0.56)
+                            watchingCard(first, width: (width - pad * 2 - 14) * 0.5)
                             VStack(spacing: 10) { ForEach(watching.dropFirst().prefix(3)) { e in upNextRow(e) } }
                         }
                         .padding(.horizontal, pad)
                     } else {
-                        watchingCard(first, width: min(width - pad * 2, 640)).padding(.horizontal, pad)
+                        watchingCard(first, width: min(width - pad * 2, 760)).padding(.horizontal, pad)
                     }
-                    if watching.count > 1 {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 10)], spacing: 10) {
-                            ForEach(watching.dropFirst(width > 700 ? 4 : 1).prefix(6)) { e in upNextRow(e) }
+                    if watching.count > (side ? 4 : 1) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 310), spacing: 10)], spacing: 10) {
+                            ForEach(watching.dropFirst(side ? 4 : 1).prefix(6)) { e in upNextRow(e) }
                         }
                         .padding(.horizontal, pad)
                         if watching.count > 7 {
@@ -402,7 +403,7 @@ struct LibraryPage: View {
                 }
                 .padding(14)
             }
-            .frame(width: width, height: width * 9 / 16)
+            .frame(width: width, height: width * (width > 600 ? 0.45 : 9 / 16))
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
         }
@@ -427,6 +428,7 @@ struct LibraryPage: View {
                     .padding(12)
             }
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
         }
         .buttonStyle(HmPress())
     }

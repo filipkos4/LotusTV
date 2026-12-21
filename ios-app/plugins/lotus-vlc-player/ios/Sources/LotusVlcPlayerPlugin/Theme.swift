@@ -178,7 +178,7 @@ struct LtBackBar: View {
         }
         .frame(height: 52)
         .background(
-            Lt.ink.opacity(0.96)
+            Lt.ink
                 .overlay(alignment: .bottom) { Lt.gold.opacity(0.18).frame(height: 1) }
                 .ignoresSafeArea(edges: .top)
                 .opacity(shown ? 1 : 0)
