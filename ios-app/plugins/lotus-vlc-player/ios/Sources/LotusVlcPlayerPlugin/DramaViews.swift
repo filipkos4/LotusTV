@@ -126,7 +126,9 @@ struct DramaPage: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            hero(width: geo.size.width, top: geo.safeAreaInsets.top).id("top")
+                            hero(width: geo.size.width, top: geo.safeAreaInsets.top)
+                                .padding(.trailing, -geo.safeAreaInsets.trailing) // vodoravni iPhone: do ruba
+                                .id("top")
                             header.padding(.horizontal, 16).padding(.top, -70)
                             content.padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 32)
                         }
