@@ -110,32 +110,31 @@ struct WatchPage: View {
 
     private func wideLayout(_ geo: GeometryProxy) -> some View {
         let side = min(600, max(420, geo.size.width * 0.42))
-        return ZStack {
-            HmImage(url: s.backdrop)
-                .frame(width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
-                       height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
-                .overlay(Color.black.opacity(0.35))
-                .overlay(LinearGradient(colors: [Color.black.opacity(0.7), Color.black.opacity(0.2), Color.black.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
-                .ignoresSafeArea()
-            HStack(alignment: .top, spacing: 24) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Spacer(minLength: 60)
-                    titleBlock(center: true).padding(.horizontal, 48)
-                    Spacer(minLength: 24)
-                    if !s.episodes.isEmpty {
-                        episodes(width: geo.size.width - side, compact: true)
-                            .fixedSize(horizontal: false, vertical: true) // traka inače uzme svu visinu i gurne naslov na vrh
-                            .padding(.bottom, 24)
-                    }
+        return HStack(alignment: .top, spacing: 24) {
+            // naslov i epizode dolje lijevo
+            VStack(alignment: .leading, spacing: 28) {
+                Spacer(minLength: 60)
+                titleBlock(center: true).padding(.horizontal, 32)
+                if !s.episodes.isEmpty {
+                    episodes(width: geo.size.width - side - 44, compact: true)
+                        .fixedSize(horizontal: false, vertical: true) // traka inače uzme svu visinu i gurne naslov na vrh
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                ScrollView(showsIndicators: false) {
-                    sources.padding(.top, 20).padding(.bottom, 32)
-                }
-                .frame(width: side)
-                .padding(.trailing, 20)
             }
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            ScrollView(showsIndicators: false) {
+                sources.padding(.top, 20).padding(.bottom, 32)
+            }
+            .frame(width: side)
+            .padding(.trailing, 20)
         }
+        .background(
+            HmImage(url: s.backdrop)
+                .overlay(Lt.ink.opacity(0.3))
+                .overlay(LinearGradient(colors: [Lt.ink.opacity(0.7), Lt.ink.opacity(0.2), Lt.ink.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
+                .overlay(LinearGradient(colors: [.clear, Lt.ink.opacity(0.85)], startPoint: .center, endPoint: .bottom))
+                .ignoresSafeArea()
+        )
     }
 
     // MARK: Naslov
@@ -369,7 +368,7 @@ struct WatchPage: View {
 
     private func episodes(width: CGFloat, compact: Bool) -> some View {
         let w: CGFloat = compact ? 168 : min(240, width * 0.46)
-        let pad: CGFloat = compact ? 48 : 16
+        let pad: CGFloat = compact ? 32 : 16
         return VStack(alignment: .leading, spacing: 12) {
             if compact {
                 Text("Epizode").font(Lt.serif(16, .bold)).foregroundColor(Lt.ivory.opacity(0.85)).padding(.horizontal, pad)
@@ -384,7 +383,7 @@ struct WatchPage: View {
                     .padding(.horizontal, pad)
                 }
                 .onAppear {
-                    if let cur = s.episodes.first(where: { $0.current }) { proxy.scrollTo(cur.id, anchor: UnitPoint(x: 0.08, y: 0)) }
+                    if let cur = s.episodes.first(where: { $0.current }) { proxy.scrollTo(cur.id, anchor: UnitPoint(x: pad / max(width - w, 1), y: 0)) }
                 }
             }
         }
