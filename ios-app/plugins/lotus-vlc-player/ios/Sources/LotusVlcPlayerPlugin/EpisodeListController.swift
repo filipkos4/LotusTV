@@ -42,19 +42,18 @@ final class EpisodeListController: UITableViewController {
         count.text = "\(done)/\(episodes.count) pogledano"
         count.font = .systemFont(ofSize: 13, weight: .semibold)
         count.textColor = EpisodeCell.ivory.withAlphaComponent(0.5)
-        navigationItem.leftBarButtonItem = UIBarButtonItem(customView: count)
-
-        var close = UIButton.Configuration.filled()
-        close.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .bold))
-        close.baseBackgroundColor = UIColor.white.withAlphaComponent(0.12)
-        close.baseForegroundColor = EpisodeCell.ivory
-        close.cornerStyle = .capsule
-        close.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
-        let btn = UIButton(configuration: close, primaryAction: UIAction { [weak self] _ in
+        let left = UIBarButtonItem(customView: count)
+        let close = UIBarButtonItem(image: UIImage(systemName: "xmark"), primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true) { self?.onDismiss?() }
         })
-        btn.accessibilityLabel = "Zatvori"
-        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: btn)
+        close.tintColor = EpisodeCell.ivory
+        close.accessibilityLabel = "Zatvori"
+        #if compiler(>=6.2)
+        // broj pogledanih nije gumb: bez staklene podloge
+        if #available(iOS 26.0, *) { left.hidesSharedBackground = true }
+        #endif
+        navigationItem.leftBarButtonItem = left
+        navigationItem.rightBarButtonItem = close
     }
 
     override func viewDidAppear(_ animated: Bool) {
