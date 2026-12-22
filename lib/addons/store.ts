@@ -1,6 +1,6 @@
 import type { InstalledAddon, Manifest, ManifestCatalog } from "./types";
 
-// Addoni se spremaju na uređaju (localStorage): na iPhoneu u aplikaciji, na računalu u pregledniku.
+// Addoni se spremaju na uređaju (localStorage).
 const KEY = "lotus:addons";
 
 // Ugrađeni: Cinemeta (Stremiov službeni katalog i podaci) i OpenSubtitles (titlovi).

@@ -53,27 +53,14 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
 
   const url = stream.url;
 
-  // Učitaj video: HLS (.m3u8) preko hls.js, sve ostalo izravno
+  // iOS (WebKit) sam pušta i MP4 i HLS (.m3u8)
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !url) return;
     setError(null);
-    let hls: import("hls.js").default | null = null;
-    const isHls = /\.m3u8(\?|$)/i.test(url);
-    if (isHls && !video.canPlayType("application/vnd.apple.mpegurl")) {
-      import("hls.js").then(({ default: Hls }) => {
-        if (!Hls.isSupported()) return setError("Preglednik ne podržava HLS.");
-        hls = new Hls();
-        hls.loadSource(url);
-        hls.attachMedia(video);
-        hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && setError(`HLS greška: ${d.details}`));
-      });
-    } else {
-      video.src = url;
-    }
+    video.src = url;
     video.play().catch(() => {});
     return () => {
-      hls?.destroy();
       video.removeAttribute("src");
       video.load();
     };
@@ -156,24 +143,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
     setShowSubMenu(false);
   }
 
-  // Playlista za VLC/mpv na računalu
-  const m3uHref = useMemo(
-    () => (url ? URL.createObjectURL(new Blob([`#EXTM3U\n#EXTINF:-1,${title}\n${url}\n`], { type: "audio/x-mpegurl" })) : undefined),
-    [url, title],
-  );
-  const [ios, setIos] = useState(false);
-  useEffect(() => setIos(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)), []);
-  const enc = url ? encodeURIComponent(url) : "";
-  const externalApps = url
-    ? ios && onNativePlay
-      ? [{ label: "Infuse", href: `infuse://x-callback-url/play?url=${enc}`, download: undefined }]
-      : ios
-      ? [
-          { label: "VLC", href: `vlc-x-callback://x-callback-url/stream?url=${enc}`, download: undefined },
-          { label: "Infuse", href: `infuse://x-callback-url/play?url=${enc}`, download: undefined },
-        ]
-      : [{ label: "VLC / mpv", href: m3uHref!, download: `${title}.m3u` }]
-    : [];
+  const infuse = url ? `infuse://x-callback-url/play?url=${encodeURIComponent(url)}` : null;
 
   if (stream.ytId) {
     return (
@@ -223,7 +193,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             if (nextLabel && settings.autoplayNext) setCountdown(settings.nextCountdown);
           }}
           onError={() =>
-            setError("Preglednik ne može pustiti ovaj izvor (najčešće MKV, HEVC ili DTS zvuk). Probaj drugi izvor ili ga otvori u vanjskom playeru.")
+            setError("Ugrađeni player ne može pustiti ovaj izvor (najčešće MKV ili DTS zvuk). Probaj drugi izvor ili ga otvori u VLC playeru.")
           }
         >
           {sub && subSrc && (
@@ -300,9 +270,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
               {onNativePlay && (
                 <button onClick={onNativePlay} className="rounded-full bg-fg px-5 py-2 font-bold text-bg">▶ Pusti u VLC playeru</button>
               )}
-              {externalApps.map((a) => (
-                <a key={a.label} href={a.href} download={a.download} className="rounded-full bg-accent px-5 py-2 font-semibold">Otvori u: {a.label}</a>
-              ))}
+              {infuse && <a href={infuse} className="rounded-full bg-accent px-5 py-2 font-semibold">Otvori u: Infuse</a>}
             </div>
           </div>
         )}
@@ -338,9 +306,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             {onNativePlay && (
               <button onClick={onNativePlay} className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 font-bold active:scale-95">▶ VLC player</button>
             )}
-            {externalApps.map((a) => (
-              <a key={a.label} href={a.href} download={a.download} className={btn}>{a.label}</a>
-            ))}
+            {infuse && <a href={infuse} className={btn}>Infuse</a>}
             <button onClick={() => navigator.clipboard.writeText(url!)} className={btn}>Kopiraj link</button>
           </>
         )}

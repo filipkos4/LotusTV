@@ -73,9 +73,9 @@ export async function getSchedule(): Promise<{ upcoming: ScheduleItem[]; recent:
   return { upcoming, recent };
 }
 
-export const canNotify = () => Capacitor.isNativePlatform();
+const canNotify = () => Capacitor.isNativePlatform();
 
-export async function notifyPermission(ask = false): Promise<boolean> {
+async function notifyPermission(ask = false): Promise<boolean> {
   if (!canNotify()) return false;
   try {
     let p = await LocalNotifications.checkPermissions();
@@ -177,4 +177,17 @@ export function onNotificationTap(go: (href: string) => void) {
   });
   h.catch(() => {});
   return () => { h.then((x) => x.remove()).catch(() => {}); };
+}
+
+const DAYS = ["Ned", "Pon", "Uto", "Sri", "Čet", "Pet", "Sub"];
+
+/** "Danas", "Sutra", "Jučer" ili "Pet 12.12." */
+export function whenText(date: string) {
+  const d = new Date(`${date}T12:00:00`);
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const diff = Math.round((d.getTime() - today.getTime()) / 864e5);
+  if (diff === 0) return "Danas";
+  if (diff === 1) return "Sutra";
+  if (diff === -1) return "Jučer";
+  return `${DAYS[d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`;
 }

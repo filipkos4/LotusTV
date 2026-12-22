@@ -38,7 +38,6 @@ export interface Settings {
   accent: string;
   descLang: "hr" | "en";
   heroAutoplay: boolean;
-  heroTrailer: boolean;
   haptics: boolean;
   hiddenRows: string[];
   // Nastavi gledati
@@ -76,7 +75,6 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: "#d4472f",
   descLang: "hr",
   heroAutoplay: true,
-  heroTrailer: true,
   haptics: true,
   hiddenRows: [],
   cwShow: true,

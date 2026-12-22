@@ -1,7 +1,14 @@
-import type { PersonItem, PosterItem } from "@/components/cards";
+import type { PosterItem } from "@/components/cards";
 import { search } from "./addons/catalog";
 import { discoverCDramas, hasTmdb, img, searchPeople, searchTv, type TvListItem } from "./tmdb";
 import { metaToPoster, personHref, tvToPoster } from "./mappers";
+
+interface PersonItem {
+  href: string;
+  name: string;
+  photo?: string;
+  role?: string;
+}
 
 // Podaci za Pretragu (web i nativni ekran): pretraživanje, nedavno, žanrovi, Otkrij.
 

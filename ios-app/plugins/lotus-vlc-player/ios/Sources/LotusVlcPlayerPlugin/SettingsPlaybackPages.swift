@@ -451,10 +451,6 @@ struct LooksPage: View {
                 Text("Ako hrvatski prijevod ne postoji, koristi se bosanski, srpski pa engleski.")
             }
             Section("Početna") {
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Trailer na velikoj slici", isOn: model.bind(\.heroTrailer, "heroTrailer"))
-                    Text("Tihi trailer s YouTubea nakon 2–3 sekunde").font(.caption).foregroundColor(.secondary)
-                }
                 Toggle("Automatsko listanje velikih slika", isOn: model.bind(\.heroAutoplay, "heroAutoplay"))
                 Toggle("Nastavi gledati", isOn: model.bind(\.cwShow, "cwShow"))
                 ForEach(model.state?.homeRows ?? [], id: \.self) { row in

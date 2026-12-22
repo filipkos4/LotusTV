@@ -1,22 +1,13 @@
 "use client";
 
-import { HeroCarousel, type HeroSlide } from "@/components/HeroCarousel";
-import { Rail } from "@/components/Rail";
-import { PosterCard, TopTenCard } from "@/components/cards";
-import { HomeTopBar } from "@/components/HomeTopBar";
-import { BecauseYouWatched } from "@/components/BecauseYouWatched";
-import { ContinueWatching } from "@/components/ContinueWatching";
-import { FollowingRail, MyListRail } from "@/components/HomeExtras";
 import { NoTmdb } from "@/components/NoTmdb";
 import { HomeSkeleton } from "@/components/Skeleton";
 import { homeCatalogs } from "@/lib/addons/catalog";
 import { getTv, hasTmdb, homeRows, img, TV_GENRES } from "@/lib/tmdb";
-import { dramaHref, metaToPoster, tvToPoster } from "@/lib/mappers";
+import { dramaHref } from "@/lib/mappers";
 import { useAsync } from "@/lib/useAsync";
-import { useSettings } from "@/lib/settings";
 import { clearCache } from "@/lib/http";
-import { PullToRefresh } from "@/components/PullToRefresh";
-import { useNativeHome } from "@/lib/nativeHome";
+import { useNativeHome, type HeroSlide } from "@/lib/nativeHome";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -39,7 +30,6 @@ async function loadHome() {
     genres: (t.genre_ids ?? []).slice(0, 3).map((g) => TV_GENRES[g]).filter(Boolean),
     poster: img(details[i]?.cleanPoster ?? t.poster_path, "w780"),
     status: STATUS[details[i]?.status ?? ""],
-    trailer: details[i]?.trailer,
     metaId: details[i] ? details[i]!.external_ids?.imdb_id || `tmdb:${t.id}` : undefined,
   }));
   return { tmdb, rows, slides };
@@ -67,44 +57,11 @@ export function HomeClient() {
   const catalogs = useHomeCatalogs(tick);
   const data = useMemo(() => (base ? { ...base, catalogs } : undefined), [base, catalogs]);
   const refresh = () => { clearCache(); setTick((n) => n + 1); return reload(); };
-  const [{ hiddenRows }] = useSettings();
   const router = useRouter();
-  // iOS aplikacija: početna je nativni (SwiftUI) ekran
-  const native = useNativeHome(data && data.tmdb ? data : null, { go: (h) => router.push(h), refresh });
+  // početnu crta nativni (SwiftUI) ekran; ovdje su samo učitavanje i upute za ključ
+  const native = useNativeHome(data?.tmdb ? data : null, { go: (h) => router.push(h), refresh });
 
   if (native) return <div className="min-h-svh" />;
-  if (loading || !data) return <HomeSkeleton />;
-
-  const { tmdb, rows, slides } = data;
-  return (
-    <PullToRefresh onRefresh={refresh}>
-      <HomeTopBar />
-      {slides.length > 0 ? <HeroCarousel slides={slides} /> : <div className="h-20" />}
-      {!tmdb && <NoTmdb />}
-      <div className={`relative z-10 space-y-10 md:space-y-14 ${slides.length ? "mt-4 md:-mt-10" : "mt-6"}`}>
-        <ContinueWatching />
-        {tmdb && <FollowingRail />}
-        {rows.filter((r) => !hiddenRows.includes(r.title)).map((r, i) => (
-          <div key={r.title} className="space-y-10 md:space-y-14">
-            {i === 0 && r.title === "Popularno sada" ? (
-              <Rail title="Top 10 danas">
-                {r.items.slice(0, 10).map((t, n) => <TopTenCard key={t.id} rank={n + 1} item={tvToPoster(t)} />)}
-              </Rail>
-            ) : (
-              <Rail title={r.title}>
-                {r.items.map((t) => <PosterCard key={t.id} item={tvToPoster(t)} />)}
-              </Rail>
-            )}
-            {i === 0 && <BecauseYouWatched />}
-            {i === 0 && <MyListRail />}
-          </div>
-        ))}
-        {catalogs.filter((c) => !hiddenRows.includes(c.title)).map((c) => (
-          <Rail key={c.title} title={c.title}>
-            {c.items.map((m) => <PosterCard key={m.id} item={metaToPoster(m)} />)}
-          </Rail>
-        ))}
-      </div>
-    </PullToRefresh>
-  );
+  if (!loading && data && !data.tmdb) return <NoTmdb />;
+  return <HomeSkeleton />;
 }

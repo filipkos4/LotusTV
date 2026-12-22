@@ -92,6 +92,12 @@ export function needsVlc(s: Stream): boolean {
   return /\.(mkv|avi|wmv|flv|ts|m2ts)(\b|$|\?)|matroska|\b(dts|truehd|ac-?3|e-?ac-?3|ddp?5|xvid|divx)\b/i.test(t) || !!s.behaviorHints?.notWebReady;
 }
 
+/** Upozorenje kad bi izvor išao u ugrađeni (sustavni) player, a on ga vjerojatno ne može pustiti */
+export function playerWarning(s: Stream): string | null {
+  if (s.behaviorHints?.proxyHeaders?.request) return "Traži posebna zaglavlja: pusti ga u VLC playeru";
+  return needsVlc(s) ? "Ugrađeni player ovo možda neće pustiti (MKV ili DTS/AC3 zvuk): koristi VLC player" : null;
+}
+
 const AUDIO_CODES: Record<string, string> = { zh: "chi,zho,zh,cmn,mandarin", yue: "yue,can,cantonese", en: "eng,en", any: "" };
 
 export function vlcPrefs(s: Settings): VlcPrefs {

@@ -3,19 +3,50 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { openOrPlay, warmUp } from "./launch";
 import { useNativeScreen, type ScreenAction } from "./nativeScreen";
-import type { HeroSlide } from "@/components/HeroCarousel";
-import { loadFollowing, sortedList } from "@/components/HomeExtras";
-import { loadBecause } from "@/components/BecauseYouWatched";
-import { whenText } from "@/components/ScheduleCard";
 import { continueWatching, markWatched, onProgressChange, removeProgress, removeSeries, type ContinueItem } from "./progress";
 import { useSettings } from "./settings";
 import { dramaHref, metaToPoster, titleHref, tvToPoster, watchHref } from "./mappers";
 import type { PosterItem } from "@/components/cards";
-import { img, type TvListItem } from "./tmdb";
+import { findByImdb, getTv, hasTmdb, img, type TvListItem } from "./tmdb";
 import { prefetchStreams } from "./addons/api";
 import type { MetaPreview } from "./addons/types";
-import type { ScheduleItem } from "./notify";
-import type { ListItem } from "./mylist";
+import { getSchedule, whenText, type ScheduleItem } from "./notify";
+import { readList, type ListItem } from "./mylist";
+
+export interface HeroSlide {
+  href: string;
+  title: string;
+  backdrop?: string;
+  logo?: string;
+  overview?: string;
+  year?: string;
+  rating?: number;
+  genres?: string[];
+  poster?: string;
+  status?: string;
+  metaId?: string;
+}
+
+/** Nove i nadolazeće (do 8 dana) epizode serija koje pratiš */
+async function loadFollowing() {
+  const { recent, upcoming } = await getSchedule();
+  const soon = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
+  return [...recent.map((x) => ({ x, fresh: true })), ...upcoming.filter((x) => x.date <= soon).map((x) => ({ x, fresh: false }))];
+}
+
+/** Moja lista, najnovije prvo */
+const sortedList = () => [...readList()].sort((a, b) => b.addedAt - a.addedAt);
+
+/** Preporuke za seriju koju si zadnju gledao (null ako ih nema dovoljno) */
+async function loadBecause(): Promise<{ name: string; items: TvListItem[] } | null> {
+  const last = continueWatching().find((e) => e.type === "series");
+  if (!last || !hasTmdb()) return null;
+  const id = last.metaId.startsWith("tmdb:") ? Number(last.metaId.slice(5)) : /^tt\d+$/.test(last.metaId) ? await findByImdb(last.metaId) : null;
+  if (!id) return null;
+  const tv = await getTv(id);
+  const items = (tv.recommendations?.results.length ? tv.recommendations.results : tv.similar?.results ?? []).filter((t) => t.poster_path).slice(0, 16);
+  return items.length >= 3 ? { name: tv.name, items } : null;
+}
 
 // Početna kao pravi iOS (SwiftUI) ekran. JS skuplja podatke (TMDB, addoni, povijest),
 // nativni ekran ih crta i javlja radnje.

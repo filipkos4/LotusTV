@@ -4,9 +4,8 @@ import { useRouter } from "next/navigation";
 import { openOrPlay } from "./launch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNativeScreen } from "./nativeScreen";
-import { whenText } from "@/components/ScheduleCard";
 import { dramaHref, titleHref, watchHref } from "./mappers";
-import { getSchedule, type ScheduleItem } from "./notify";
+import { getSchedule, whenText, type ScheduleItem } from "./notify";
 import { onProgressChange } from "./progress";
 import { library, onTrackChange, removeFromLibrary, saveTrack, setStatus, setTrackEps, STATUSES, statusInfo, type LibEntry, type Status, type Track } from "./tracking";
 import { onSimklChange, simklHref, simklState, syncSimkl } from "./simkl";
@@ -17,21 +16,21 @@ import { getSettings } from "./settings";
 
 const HREFS = { drama: dramaHref, title: titleHref, watch: watchHref };
 
-export const toTrack = (e: LibEntry): Track => ({
+const toTrack = (e: LibEntry): Track => ({
   ...(e.track ?? { key: e.key, title: e.title, poster: e.poster, year: e.year, updatedAt: 0 }),
   tmdbId: e.track?.tmdbId ?? (e.key.startsWith("tmdb:") ? Number(e.key.slice(5)) : undefined),
   metaId: e.track?.metaId ?? e.progress?.metaId,
   status: e.status,
 });
 
-export function plural(n: number, one: string, few: string, many: string) {
+function plural(n: number, one: string, few: string, many: string) {
   const d = n % 10, h = n % 100;
   if (d === 1 && h !== 11) return one;
   if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few;
   return many;
 }
 
-export function ago(at: number) {
+function ago(at: number) {
   const m = Math.round((Date.now() - at) / 60000);
   if (m < 1) return "upravo";
   if (m < 60) return `prije ${m} min`;

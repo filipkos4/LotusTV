@@ -25,16 +25,6 @@ export function playKind(s: Stream): "direct" | "youtube" | "external" | "torren
   return "torrent";
 }
 
-/** Upozorenja: formati koje preglednik često ne može pustiti */
-export function browserWarning(s: Stream): string | null {
-  const t = streamText(s);
-  if (s.behaviorHints?.proxyHeaders?.request) return "Traži posebna zaglavlja, pa vjerojatno radi samo u VLC-u";
-  if (/\b(hevc|x265|h\.?265)\b/i.test(t)) return "HEVC/x265: radi u Edgeu i Safariju, u Chromeu ovisi o grafičkoj kartici";
-  if (/\b(dts|truehd|atmos)\b/i.test(t)) return "DTS/TrueHD zvuk: preglednik ga možda neće pustiti";
-  if (s.behaviorHints?.notWebReady) return "Addon kaže da nije prilagođeno pregledniku";
-  return null;
-}
-
 export function sortStreams<T extends { stream: Stream }>(list: T[]): T[] {
   const kindRank = { direct: 0, youtube: 1, external: 2, torrent: 3 };
   return [...list].sort(

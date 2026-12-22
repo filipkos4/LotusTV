@@ -32,7 +32,6 @@ struct NSettings: Codable, Equatable {
     var accent = "#d4472f"
     var descLang = "hr"
     var heroAutoplay = true
-    var heroTrailer = true
     var haptics = true
     var hiddenRows: [String] = []
     var cwShow = true

@@ -1,20 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AddonResult, Stream, Subtitle } from "@/lib/addons/types";
-import { browserWarning, pickBest, playKind, quality, sortStreams } from "@/lib/streams";
+import { pickBest, playKind, quality, sortStreams } from "@/lib/streams";
 import { getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
 import { tap } from "@/lib/haptics";
-import { hasNativePlayer } from "@/lib/native";
+import { hasNativePlayer, playerWarning } from "@/lib/native";
 import { getSettings, useSettings } from "@/lib/settings";
 import { isWatched, readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
 import { watchHref } from "@/lib/mappers";
 import { forgetStreams, getStreams, getSubtitles } from "@/lib/addons/api";
 import { nearEnd, prepareEpisode } from "@/lib/prefetch";
-import { Backdrop, clock, EpisodeRail, fmtBytes, SourceCard } from "@/components/WatchParts";
 import { useNativeScreen, type ScreenAction } from "@/lib/nativeScreen";
 import { previousIs } from "@/lib/navTrail";
 import { goesNative, launchStream, resumeTime, usesInfuse } from "@/lib/launch";
@@ -40,7 +38,18 @@ export interface WatchProps {
   auto?: boolean;
 }
 
-export type Entry = { stream: Stream; addon: string; key: string };
+type Entry = { stream: Stream; addon: string; key: string };
+
+function clock(t: number) {
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = Math.floor(t % 60);
+  const mm = String(m).padStart(h ? 2 : 1, "0"), ss = String(sec).padStart(2, "0");
+  return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function fmtBytes(b: number) {
+  const gb = b / 1024 ** 3;
+  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`;
+}
 
 export function WatchClient(p: WatchProps) {
   const router = useRouter();
@@ -139,7 +148,9 @@ export function WatchClient(p: WatchProps) {
     }
   }, [entries, choose, wantsAuto, p.metaId, p.auto]);
 
-  const startAt = useMemo(() => resumeTime(p.videoId), [p.videoId]);
+  // selected: pozicija se čita kad se player otvori (i drugi put za istu epizodu)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const startAt = useMemo(() => resumeTime(p.videoId), [p.videoId, selected]);
 
   const onProgress = useCallback(
     (time: number, duration: number) => {
@@ -186,7 +197,7 @@ export function WatchClient(p: WatchProps) {
   const refresh = () => { tap(); forgetStreams(p.type, p.videoId); setFilter("all"); setReload((n) => n + 1); };
   // po addonu (kao u Stremiju), addon s najboljim izvorom prvi
   const grouped = [...shown.reduce((m, e) => m.set(e.addon, [...(m.get(e.addon) ?? []), e]), new Map<string, Entry[]>())];
-  // iOS aplikacija: izvori kao nativni (SwiftUI) ekran; ugrađeni web player i dalje je web
+  // izvore crta nativni (SwiftUI) ekran; ugrađeni player (web) i dalje je ovdje
   const episodes = useMemo(() => {
     if (!native || !p.episodes || p.episodes.length < 2) return [];
     const all = readProgress();
@@ -229,7 +240,7 @@ export function WatchClient(p: WatchProps) {
           best: best?.key === e.key,
           active: nativeEntry?.key === e.key,
           disabled: kind === "torrent",
-          warn: !vlc && kind === "direct" ? browserWarning(e.stream) : null,
+          warn: !vlc && kind === "direct" ? playerWarning(e.stream) : null,
         };
       }),
     })),
@@ -258,168 +269,34 @@ export function WatchClient(p: WatchProps) {
       case "addons": router.push("/settings/?c=izvori"); break;
     }
   };
-  const [nativeWatch] = useNativeScreen("LotusWatch", watchState, onWatchAction);
+  useNativeScreen("LotusWatch", watchState, onWatchAction);
 
-  const sourceList = (
-    <>
-    <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 py-1 md:mx-0 md:px-0">
-      <button onClick={refresh} aria-label="Osvježi izvore" className="glass-lite flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-90">
-        <svg viewBox="0 0 24 24" className={`h-4 w-4 ${groups === null ? "animate-spin" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>
-      </button>
-      {["all", ...addons].map((a) => (
-        <button
-          key={a}
-          onClick={() => { tap(); setFilter(a); }}
-          className={`h-10 shrink-0 rounded-full px-4 text-[14px] font-bold transition active:scale-95 ${filter === a ? "bg-fg text-bg" : "glass-lite text-fg/85"}`}
-        >
-          {a === "all" ? "Sve" : a}
-        </button>
-      ))}
-    </div>
-
-    {groups === null && [0, 1, 2].map((i) => <div key={i} className="h-[150px] animate-pulse rounded-2xl bg-white/[.07]" />)}
-
-    {grouped.map(([addon, list]) => (
-      <section key={addon} className="space-y-2.5">
-        <h3 className="px-2 pt-3 text-[17px] font-extrabold md:text-[15px] md:text-fg/80">{addon}</h3>
-        <ul className="space-y-2.5">
-          {list.map((e) => (
-            <SourceCard
-              key={e.key}
-              e={e}
-              best={best?.key === e.key}
-              active={selected?.key === e.key || nativeEntry?.key === e.key}
-              vlc={native && playKind(e.stream) === "direct" && goesNative(e.stream)}
-              onPlay={() => choose(e)}
-            />
-          ))}
-        </ul>
-      </section>
-    ))}
-
-    {groups && !visible.length && (
-      <div className="rounded-2xl bg-white/[.07] px-4 py-5 text-center backdrop-blur-xl">
-        <p className="text-[15px] font-bold">Nema izvora</p>
-        <Link href="/settings/?c=izvori" className="mt-0.5 inline-block text-[13px] font-semibold text-accent-soft">Provjeri addone ›</Link>
-      </div>
-    )}
-    {failed.length > 0 && (
-      <p className="px-1 text-[12px] text-muted">Nisu odgovorili: {failed.map((f) => `${f.addon} (${f.error})`).join(", ")}</p>
-    )}
-    </>
-  );
-
+  if (!selected) return <div className="min-h-svh" />;
+  // zatvori ugrađeni player: natrag na nativni popis izvora
+  const closePlayer = () => { tap(); setSelected(null); setEpTick((n) => n + 1); };
   return (
-    <div className={selected ? "pb-12" : "pb-28 md:pb-0"}>
-      {selected ? (
-        <div className="mx-auto max-w-[1400px] px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] md:px-10 md:pt-[calc(env(safe-area-inset-top)+1.5rem)]">
-          <div className="mb-3 flex items-center gap-3">
-            <Link href={p.backHref} aria-label="Natrag" className="glass-lite flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-90">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
-            </Link>
-            <div className="min-w-0">
-              <p className="line-clamp-1 text-[17px] font-extrabold leading-tight">{p.name}</p>
-              {sub.length > 0 && <p className="line-clamp-1 text-[13px] font-semibold text-muted">{sub.join(" · ")}</p>}
-            </div>
-          </div>
-          <Player
-            key={selected.key}
-            stream={selected.stream}
-            subtitles={subs}
-            title={`${p.name}${p.label ? ` ${p.label}` : ""}`}
-            startAt={startAt}
-            onProgress={onProgress}
-            onEnded={onEnded}
-            onNativePlay={native && selected.stream.url ? () => launchNative(selected) : undefined}
-            nextLabel={p.next?.label}
-            metaId={p.metaId}
-          />
-          <div className="mx-auto mt-6 max-w-[760px] space-y-2.5">{sourceList}</div>
+    <div className="mx-auto max-w-[1400px] px-4 pb-12 pt-[calc(env(safe-area-inset-top)+0.75rem)] md:px-10 md:pt-[calc(env(safe-area-inset-top)+1.5rem)]">
+      <div className="mb-3 flex items-center gap-3">
+        <button onClick={closePlayer} aria-label="Natrag na izvore" className="glass-lite flex h-10 w-10 shrink-0 items-center justify-center rounded-full active:scale-90">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
+        </button>
+        <div className="min-w-0">
+          <p className="line-clamp-1 text-[17px] font-extrabold leading-tight">{p.name}</p>
+          {sub.length > 0 && <p className="line-clamp-1 text-[13px] font-semibold text-muted">{sub.join(" · ")}</p>}
         </div>
-      ) : nativeWatch ? (
-        <div className="min-h-svh" />
-      ) : (
-        <Backdrop p={p} />
-      )}
-
-      {!selected && !nativeWatch && (
-        <div className="relative md:grid md:h-svh md:grid-cols-[minmax(0,1fr)_minmax(400px,540px)] lg:grid-cols-[minmax(0,1fr)_minmax(440px,600px)]">
-          {/* lijevo: logo / naslov i epizode */}
-          <div className="flex min-w-0 flex-col md:h-svh">
-            <div className="px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] md:px-10 md:pt-[calc(env(safe-area-inset-top)+1.5rem)]">
-              <Link href={p.backHref} onClick={() => tap()} aria-label="Natrag" className="glass flex h-10 w-10 items-center justify-center rounded-full active:scale-90">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5-7 7 7 7" /></svg>
-              </Link>
-            </div>
-            <div className="flex min-h-[22svh] flex-1 flex-col justify-end px-5 pb-5 md:justify-center md:px-12 md:pb-0">
-              {/* mobitel: oznaka, naslov epizode, serija */}
-              <div className="md:hidden">
-                {p.label && <p className="text-[15px] font-extrabold drop-shadow">{p.label}</p>}
-                <h1 className="mt-0.5 text-balance text-[32px] font-black leading-[1.08] tracking-tight drop-shadow-lg">{epTitle ?? p.name}</h1>
-                {epTitle && <Link href={p.backHref} className="mt-0.5 inline-block text-[16px] font-bold text-fg/65 active:opacity-60">{p.name}</Link>}
-              </div>
-              {/* iPad / Mac: logo serije */}
-              <div className="hidden md:block">
-                {p.logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.logo} alt={p.name} className="max-h-[170px] w-auto max-w-[85%] object-contain object-left drop-shadow-[0_4px_24px_rgba(0,0,0,.6)]" />
-                ) : (
-                  <h1 className="text-balance text-[52px] font-black leading-[1.05] tracking-tight drop-shadow-lg">{p.name}</h1>
-                )}
-                {sub.length > 0 && (
-                  <p className="mt-4 text-[17px] font-bold text-fg/85 drop-shadow">
-                    {p.label && <span className="text-accent-soft">{p.label}</span>}
-                    {p.label && epTitle && <span className="px-1.5 text-fg/40">·</span>}
-                    {epTitle}
-                  </p>
-                )}
-              </div>
-              {p.next && (
-                <Link href={watchHref(p.type, p.metaId, p.next.videoId, true)} onClick={() => tap()} className="mt-2 flex w-fit items-center gap-1 text-[14px] font-bold text-fg/70 active:opacity-60">
-                  Sljedeća: {p.next.label}
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="m9 6 6 6-6 6" /></svg>
-                </Link>
-              )}
-            </div>
-            {p.episodes && p.episodes.length > 1 && (
-              <div className="hidden px-10 pb-28 md:block lg:pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-                <EpisodeRail p={p} compact />
-              </div>
-            )}
-          </div>
-
-          {/* desno: izvori */}
-          <div className="no-scrollbar min-w-0 px-3 pb-[calc(env(safe-area-inset-bottom)+2rem)] md:h-svh md:overflow-y-auto md:pt-[calc(env(safe-area-inset-top)+1.25rem)] md:pb-28 md:pr-5 md:pl-0 lg:pb-8">
-            <div className="space-y-2.5">
-              {nativeEntry ? (
-                <button onClick={() => { tap("medium"); launchNative(nativeEntry); }} className="flex w-full items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-left text-bg active:scale-[0.98]">
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                  <span className="min-w-0"><span className="block text-[16px] font-extrabold">Nastavi gledati</span><span className="block text-[12px] font-semibold opacity-60">Reproducira se u VLC-u</span></span>
-                </button>
-              ) : searching ? (
-                <div className="glass-lite flex w-fit items-center gap-2.5 rounded-full px-4 py-2 text-[14px] font-bold">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-                  {groups === null ? (wantsAuto ? "Pokrećem najbolji izvor…" : "Tražim izvore…") : "Pokrećem…"}
-                </div>
-              ) : best && resumeAt > 0 ? (
-                <button onClick={() => choose(best)} className="glass-lite flex w-fit items-center gap-2 rounded-full px-4 py-2 text-[14px] font-bold active:scale-95">
-                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                  Nastavi od {clock(resumeAt)}
-                </button>
-              ) : null}
-
-              {sourceList}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* mobitel / kad se gleda u pregledniku: epizode ispod */}
-      {p.episodes && p.episodes.length > 1 && !(nativeWatch && !selected) && (
-        <div className={`relative mx-auto max-w-[1400px] px-4 pt-7 ${selected ? "md:px-10" : "md:hidden"}`}>
-          <EpisodeRail p={p} />
-        </div>
-      )}
+      </div>
+      <Player
+        key={selected.key}
+        stream={selected.stream}
+        subtitles={subs}
+        title={`${p.name}${p.label ? ` ${p.label}` : ""}`}
+        startAt={startAt}
+        onProgress={onProgress}
+        onEnded={onEnded}
+        onNativePlay={native && selected.stream.url ? () => launchNative(selected) : undefined}
+        nextLabel={p.next?.label}
+        metaId={p.metaId}
+      />
     </div>
   );
 }

@@ -8,15 +8,9 @@ Plan izrade je u [PLAN.md](PLAN.md).
 
 ## Pokretanje
 
-**iPhone:** `npm run ios` otvara Xcode (vidi [docs/IOS.md](docs/IOS.md)).
+`npm run ios` otvara Xcode (vidi [docs/IOS.md](docs/IOS.md)). LotusTV radi samo kao iOS aplikacija (iPhone, iPad i Mac s Apple čipom): sučelje su nativni SwiftUI ekrani, pa se u pregledniku na računalu ne može koristiti.
 
-**Na računalu (za razvoj):**
-```bash
-npm install
-npm run dev        # http://localhost:3000
-```
-
-U aplikaciji otvori **Postavke**: zalijepi TMDB token i manifest URL svog AIOStreamsa.
+U aplikaciji otvori **Profil**: zalijepi TMDB token i manifest URL svog AIOStreamsa.
 Sve se sprema samo na uređaju.
 
 ## Kako radi
@@ -26,10 +20,10 @@ Sve se sprema samo na uređaju.
 | TMDB | Posteri, pozadine, sinopsis (hr ako postoji), glumci s fotografijama, slike epizoda, slične drame |
 | Glumci | Klik na glumca otvara njegovu stranicu sa svim njegovim kineskim dramama (ili svim serijama) |
 | Addoni | Bilo koji Stremio addon: izvori (`stream`), titlovi (`subtitles`), katalozi i podaci (`catalog`, `meta`) |
-| Player | MP4/HLS u web playeru, a MKV/DTS u ugrađenom VLC playeru (VLCKit) u iOS aplikaciji |
+| Player | Ugrađeni VLC player (VLCKit) za sve formate; po želji Infuse ili sustavni player |
 | Titlovi | Sami se uključuju (hr → bs → sr → en), SRT se pretvara u VTT, podešavaju se pomak i veličina |
 | Binge | Sljedeća epizoda automatski koristi isti izvor (`bingeGroup`) |
-| Nastavi gledati | Pamti gdje si stao (lokalno u pregledniku) |
+| Nastavi gledati | Pamti gdje si stao (na uređaju) |
 
 ## Napredak
 

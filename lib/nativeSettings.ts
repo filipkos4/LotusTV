@@ -1,6 +1,6 @@
 "use client";
 
-import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { ACCENTS, DEFAULT_SETTINGS, getSettings, resetSettings, setSettings, SUB_COLORS, SUB_LANG_CHOICES, type Settings } from "./settings";
 import { clearProgress, isWatched, onProgressChange, readProgress, removeSeries } from "./progress";
 import { HOME_ROW_TITLES, hasTmdb, setTmdbKey, testTmdb, tmdbKey } from "./tmdb";
@@ -28,7 +28,6 @@ interface SettingsPlugin {
 }
 
 const Native = registerPlugin<SettingsPlugin>("LotusSettings");
-export const hasNativeSettings = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("LotusSettings");
 
 const RES_LABEL: Record<string, string> = { stream: "Izvori", subtitles: "Titlovi", catalog: "Katalozi", meta: "Podaci" };
 
