@@ -1,29 +1,15 @@
 "use client";
 
-import { stepsBackSkippingWatch } from "@/lib/navTrail";
+import { goBack } from "@/lib/navTrail";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { getSeason, getTv, hasTmdb, img, type Episode, type TvFull as TvDetails } from "@/lib/tmdb";
 import { watchHref } from "@/lib/mappers";
 import { useAsync } from "@/lib/useAsync";
 import { NoTmdb } from "@/components/NoTmdb";
-import type { EpisodeCardData } from "@/components/EpisodeGrid";
 import { DramaSkeleton } from "@/components/Skeleton";
 import { imageTint } from "@/lib/palette";
-import { useNativeDrama, type DramaInput } from "@/lib/nativeDrama";
-
-/** Natrag jednom: dvostruki dodir je prije vraćao dva koraka (npr. na epizodu koja se sama pokrene) */
-let lastBack = 0;
-function goBack(router: { back: () => void; push: (h: string) => void }) {
-  const now = Date.now();
-  if (now - lastBack < 1200) return;
-  lastBack = now;
-  // izvori iste serije nisu "natrag": preskoči ih (serija → izvori → serija → natrag = gdje si bio prije)
-  const k = stepsBackSkippingWatch();
-  if (k === 1) router.back();
-  else if (k > 1) window.history.go(-k);
-  else router.push("/");
-}
+import { useNativeDrama, type DramaInput, type EpisodeCardData } from "@/lib/nativeDrama";
 
 export function DramaClient() {
   const sp = useSearchParams();

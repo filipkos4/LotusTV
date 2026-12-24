@@ -62,13 +62,26 @@ export function installNavTrail() {
 const isWatch = (u: string) => u.startsWith("/watch");
 
 /** Koliko koraka natrag do prve stranice koja nije stranica izvora (0 = nema je) */
-export function stepsBackSkippingWatch(): number {
+function stepsBackSkippingWatch(): number {
   const cur = at(idx);
   for (let k = 1; idx - k >= base; k++) {
     const u = at(idx - k);
     if (u && !isWatch(u) && u !== cur) return k;
   }
   return 0;
+}
+
+let lastBack = 0;
+/** Natrag jednom: dvostruki dodir je prije vraćao dva koraka (npr. na epizodu koja se sama pokrene) */
+export function goBack(router: { back: () => void; push: (h: string) => void }) {
+  const now = Date.now();
+  if (now - lastBack < 1200) return;
+  lastBack = now;
+  // izvori iste serije nisu "natrag": preskoči ih (serija → izvori → serija → natrag = gdje si bio prije)
+  const k = stepsBackSkippingWatch();
+  if (k === 1) router.back();
+  else if (k > 1) window.history.go(-k);
+  else router.push("/");
 }
 
 /** Je li prethodni korak upravo ova adresa */

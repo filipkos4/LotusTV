@@ -63,7 +63,9 @@ final class ScreenModel<S: ScreenState>: ObservableObject, ScreenHostModel {
 typealias DramaModel = ScreenModel<DrState>
 typealias HomeModel = ScreenModel<HmState>
 typealias LibraryModel = ScreenModel<LbState>
+typealias PersonModel = ScreenModel<PsState>
 typealias SearchModel = ScreenModel<SrState>
+typealias StatsModel = ScreenModel<StState>
 typealias WatchModel = ScreenModel<WtState>
 
 /// Postavlja SwiftUI ekran preko web sadržaja (ispod nativne trake s karticama).

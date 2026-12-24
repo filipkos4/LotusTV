@@ -1,6 +1,14 @@
 import { img, TV_GENRES, type TvListItem } from "./tmdb";
-import type { PosterItem } from "@/components/cards";
 import type { MetaPreview } from "./addons/types";
+
+export interface PosterItem {
+  href: string;
+  title: string;
+  poster?: string;
+  year?: string;
+  rating?: number;
+  sub?: string;
+}
 
 // Sve rute koriste ?parametre, pa se aplikacija može izvesti kao statični paket (iOS)
 export const dramaHref = (id: number | string) => `/drama/?id=${id}`;

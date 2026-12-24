@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { openOrPlay } from "./launch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNativeScreen } from "./nativeScreen";
+import { plural } from "./plural";
 import { dramaHref, titleHref, watchHref } from "./mappers";
 import { getSchedule, whenText, type ScheduleItem } from "./notify";
 import { onProgressChange } from "./progress";
@@ -22,13 +23,6 @@ const toTrack = (e: LibEntry): Track => ({
   metaId: e.track?.metaId ?? e.progress?.metaId,
   status: e.status,
 });
-
-function plural(n: number, one: string, few: string, many: string) {
-  const d = n % 10, h = n % 100;
-  if (d === 1 && h !== 11) return one;
-  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few;
-  return many;
-}
 
 function ago(at: number) {
   const m = Math.round((Date.now() - at) / 60000);

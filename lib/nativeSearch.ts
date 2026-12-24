@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PosterItem } from "@/components/cards";
+import type { PosterItem } from "./mappers";
 import { useNativeScreen, type ScreenAction } from "./nativeScreen";
 import { addRecent, CATALOGS, clearRecent, discoverPage, GENRES, genreArt, getRecent, isEmptyResult, loadSuggest, runSearch, TILES, YEARS, type SearchResult, type Suggest } from "./searchData";
 import { dramaHref, personHref } from "./mappers";

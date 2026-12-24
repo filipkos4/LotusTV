@@ -1,4 +1,4 @@
-import type { PosterItem } from "@/components/cards";
+import type { PosterItem } from "./mappers";
 import { search } from "./addons/catalog";
 import { discoverCDramas, hasTmdb, img, searchPeople, searchTv, type TvListItem } from "./tmdb";
 import { metaToPoster, personHref, tvToPoster } from "./mappers";

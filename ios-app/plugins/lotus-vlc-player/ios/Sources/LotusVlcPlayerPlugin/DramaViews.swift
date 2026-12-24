@@ -35,6 +35,7 @@ struct DrSimilar: Codable, Identifiable { var id: Int; var title: String; var po
 struct DrDetail: Codable, Hashable { var k: String; var v: String }
 
 struct DrState: ScreenState {
+    /// TMDB id; 0 = naslov poznat samo addonu (nema praćenja, glumaca ni sličnih)
     var id: Int
     var metaId: String
     var title: String
@@ -111,7 +112,8 @@ struct DramaPage: View {
     private var tabs: [DrTab] {
         DrTab.allCases.filter {
             switch $0 {
-            case .episodes: return true
+            // film iz addona nema epizode
+            case .episodes: return s.id != 0 || !s.episodes.isEmpty
             case .cast: return !s.cast.isEmpty
             case .similar: return !s.similar.isEmpty
             case .details: return !s.details.isEmpty
@@ -138,7 +140,7 @@ struct DramaPage: View {
                     }
                     .ignoresSafeArea(edges: .top)
                     .onScrollPast(heroHeight(geo) - 40) { titleGone = $0 }
-                    .onChange(of: s.id) { _ in
+                    .onChange(of: s.metaId) { _ in
                         tab = .episodes
                         expanded = false
                         withAnimation(nil) { proxy.scrollTo("top", anchor: .top) }
@@ -282,11 +284,13 @@ struct DramaPage: View {
         }
     }
 
-    private var trackButton: some View {
-        Button { showTrack = true } label: {
-            glassLabel(s.track.label ?? "Moja lista", s.track.status == nil ? "plus" : "checkmark")
+    @ViewBuilder private var trackButton: some View {
+        if s.id != 0 {
+            Button { showTrack = true } label: {
+                glassLabel(s.track.label ?? "Moja lista", s.track.status == nil ? "plus" : "checkmark")
+            }
+            .buttonStyle(HmPress())
         }
-        .buttonStyle(HmPress())
     }
 
     @ViewBuilder private var trailerButton: some View {
@@ -312,7 +316,8 @@ struct DramaPage: View {
             if tabs.count > 1 {
                 LtTabs(items: tabs.map { ($0, $0.rawValue) }, selection: $tab)
             }
-            switch tab {
+            switch tabs.contains(tab) ? tab : tabs.first {
+            case .none: EmptyView()
             case .episodes: episodes
             case .cast: castGrid
             case .similar: similarGrid

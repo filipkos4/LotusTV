@@ -6,7 +6,7 @@ import { useNativeScreen, type ScreenAction } from "./nativeScreen";
 import { continueWatching, markWatched, onProgressChange, removeProgress, removeSeries, type ContinueItem } from "./progress";
 import { useSettings } from "./settings";
 import { dramaHref, metaToPoster, titleHref, tvToPoster, watchHref } from "./mappers";
-import type { PosterItem } from "@/components/cards";
+import type { PosterItem } from "./mappers";
 import { findByImdb, getTv, hasTmdb, img, type TvListItem } from "./tmdb";
 import { prefetchStreams } from "./addons/api";
 import type { MetaPreview } from "./addons/types";

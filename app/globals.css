@@ -42,9 +42,7 @@ body { background: var(--color-bg); color: var(--color-fg); }
 /* slike se pojavljuju postupno */
 .fade-img { opacity: 0; transition: opacity 0.5s ease, transform 0.5s ease; }
 .fade-img.loaded { opacity: 1; }
-@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 /* mirna podloga ispod slike (animirana podloga iza svakog plakata usporavala je skrolanje) */
-.shimmer { background: #19191c; }
 
 /* staklo bez zamućenja pozadine: za male oznake na karticama (jeftino za GPU) */
 .glass-lite {
@@ -58,11 +56,6 @@ body { background: var(--color-bg); color: var(--color-fg); }
 }
 
 /* mikroanimacije */
-@keyframes check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
-@keyframes check-in { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
-.check-in { animation: check-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
-.check-in path { stroke-dasharray: 24; animation: check-draw 0.4s 0.12s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .check-in, .check-in path { animation: none; } }
 
 /* tipografija: uravnoteženi naslovi, ljepše brojke, glađi font */
 h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }

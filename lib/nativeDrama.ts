@@ -9,13 +9,23 @@ import { onSimklChange, simklHref, simklState } from "./simkl";
 import { prefetchStreams } from "./addons/api";
 import { watchHref } from "./mappers";
 import { getSettings } from "./settings";
-import type { EpisodeCardData } from "@/components/EpisodeGrid";
 import { useNativeScreen } from "./nativeScreen";
 
 // Stranica serije kao pravi iOS (SwiftUI) ekran. JS učitava podatke (TMDB, povijest,
 // praćenje) i radi sve promjene; nativni ekran prikazuje stanje i javlja radnje.
 
 const STATUS: Record<string, string> = { "Returning Series": "U emitiranju", Ended: "Završena", Canceled: "Otkazana", "In Production": "U produkciji" };
+
+export interface EpisodeCardData {
+  videoId: string;
+  href: string;
+  number: number;
+  title: string;
+  still?: string;
+  overview?: string;
+  runtime?: number;
+  airDate?: string;
+}
 
 export interface DramaInput {
   tv: TvFull;
@@ -48,11 +58,48 @@ function hslHex(tint: string | null): string | null {
   return `#${[f(0), f(8), f(4)].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function resumeFor(metaId: string, first?: EpisodeCardData) {
+/** Gumb "Pusti": nastavak, sljedeća ili prva epizoda */
+export function resumeFor(metaId: string, first?: EpisodeCardData) {
   const last = continueWatching().find((e) => e.metaId === metaId);
   if (last) return { label: last.isNext ? `Pusti ${last.label ?? ""}`.trim() : `Nastavi${last.label ? ` ${last.label}` : ""}`, href: watchHref(last.type, last.metaId, last.videoId, true) };
   if (first) return { label: "Pusti E1", href: `${first.href}&auto=1` };
   return null;
+}
+
+/** Epizode za nativni popis, s napretkom iz povijesti */
+export function episodeStates(list: EpisodeCardData[]) {
+  const progress = readProgress();
+  const today = new Date();
+  return list.map((e) => {
+    const p = progress[e.videoId];
+    const upcoming = !!e.airDate && new Date(e.airDate) > today;
+    const date = e.airDate ? new Date(e.airDate).toLocaleDateString("hr-HR", { day: "numeric", month: "short" }) : null;
+    return {
+      videoId: e.videoId,
+      number: e.number,
+      title: e.title,
+      still: e.still ?? null,
+      overview: e.overview ?? "",
+      info: upcoming ? `Izlazi ${date}` : [e.runtime ? `${e.runtime} min` : null, date].filter(Boolean).join(" · "),
+      upcoming,
+      watched: p ? isWatched(p) : false,
+      progress: p?.duration ? Math.min(1, p.time / p.duration) : 0,
+    };
+  });
+}
+
+/** Ručno označi epizodu kao pogledanu (i kad još nije u povijesti) */
+export function markEpisode(videoId: string, s: { metaId: string; type: string; name: string; seriesPoster?: string; seasonNo: number; episodes: EpisodeCardData[] }) {
+  if (readProgress()[videoId]) return markWatched(videoId);
+  const i = s.episodes.findIndex((x) => x.videoId === videoId);
+  const e = s.episodes[i], n = s.episodes[i + 1];
+  if (!e) return;
+  const dur = (e.runtime || 45) * 60;
+  saveProgress({
+    videoId, metaId: s.metaId, type: s.type, name: s.name, poster: e.still, seriesPoster: s.seriesPoster,
+    label: `S${s.seasonNo} E${e.number}`, episodeTitle: e.title, next: n ? { videoId: n.videoId, label: `S${s.seasonNo} E${n.number}` } : undefined,
+    time: dur, duration: dur, updatedAt: Date.now(),
+  });
 }
 
 function buildState(d: DramaInput) {
@@ -63,8 +110,6 @@ function buildState(d: DramaInput) {
     backdrop: img(tv.backdrop_path, "w780"), year, total: tv.number_of_episodes || undefined,
   });
   const st = statusInfo(r.status);
-  const progress = readProgress();
-  const today = new Date();
   const genre = tv.genres[0] ? TV_GENRES[tv.genres[0].id] ?? tv.genres[0].name : null;
   const sk = simklState();
   return {
@@ -100,22 +145,7 @@ function buildState(d: DramaInput) {
     season: d.seasonNo,
     seasonLoading: d.seasonLoading,
     seasonFailed: d.seasonFailed,
-    episodes: d.episodes.map((e) => {
-      const p = progress[e.videoId];
-      const upcoming = !!e.airDate && new Date(e.airDate) > today;
-      const date = e.airDate ? new Date(e.airDate).toLocaleDateString("hr-HR", { day: "numeric", month: "short" }) : null;
-      return {
-        videoId: e.videoId,
-        number: e.number,
-        title: e.title,
-        still: e.still ?? null,
-        overview: e.overview ?? "",
-        info: upcoming ? `Izlazi ${date}` : [e.runtime ? `${e.runtime} min` : null, date].filter(Boolean).join(" · "),
-        upcoming,
-        watched: p ? isWatched(p) : false,
-        progress: p?.duration ? Math.min(1, p.time / p.duration) : 0,
-      };
-    }),
+    episodes: episodeStates(d.episodes),
     cast: d.cast.map((c) => ({ id: c.id, name: c.name, role: c.roles?.[0]?.character || c.character || "", photo: img(c.profile_path, "w185") ?? null })),
     similar: d.similar.map((t) => ({ id: t.id, title: t.name, poster: img(t.poster_path, "w342") ?? null, year: t.first_air_date?.slice(0, 4) ?? "", rating: t.vote_count && t.vote_count >= 5 && t.vote_average ? t.vote_average.toFixed(1) : null })),
     accent: getSettings().accent,
@@ -144,17 +174,9 @@ function handle(name: string, value: string | undefined, d: DramaInput, nav: Dra
     case "person": if (value) nav.go(`/person/?id=${value}`); break;
     case "drama": if (value) nav.go(`/drama/?id=${value}`); break;
     case "genre": if (value) nav.go(`/search/?g=${value}`); break;
-    case "markWatched": {
-      if (!value) break;
-      const e = d.episodes.find((x) => x.videoId === value);
-      if (readProgress()[value]) markWatched(value);
-      else if (e) {
-        const dur = (e.runtime || 45) * 60;
-        const n = d.episodes[d.episodes.indexOf(e) + 1];
-        saveProgress({ videoId: value, metaId, type: "series", name: tv.name, poster: e.still, seriesPoster: img(tv.poster_path, "w342"), label: `S${d.seasonNo} E${e.number}`, episodeTitle: e.title, next: n ? { videoId: n.videoId, label: `S${d.seasonNo} E${n.number}` } : undefined, time: dur, duration: dur, updatedAt: Date.now() });
-      }
+    case "markWatched":
+      if (value) markEpisode(value, { metaId, type: "series", name: tv.name, seriesPoster: img(tv.poster_path, "w342"), seasonNo: d.seasonNo, episodes: d.episodes });
       break;
-    }
     case "unmarkWatched": if (value) removeProgress(value); break;
     case "trackStatus": {
       const r = tr();
