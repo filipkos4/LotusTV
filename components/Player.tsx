@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHideTabBar } from "@/lib/tabbar";
-import type { Stream, Subtitle } from "@/lib/addons/types";
-import { langName, langPriority, pickSubtitle, setSubPref } from "@/lib/streams";
+import type { Stream } from "@/lib/addons/types";
+import type { RankedSub } from "@/lib/subtitleRank";
+import { rememberSubtitle } from "@/lib/launch";
+import { langKey, langName, pickSubtitle } from "@/lib/streams";
 import { useSettings } from "@/lib/settings";
 import { getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
 import { tap } from "@/lib/haptics";
@@ -12,7 +14,7 @@ import { subtitleBlobUrl } from "@/lib/subtitles";
 
 interface Props {
   stream: Stream;
-  subtitles: Subtitle[];
+  subtitles: RankedSub[];
   title: string;
   startAt?: number;
   onProgress?: (time: number, duration: number) => void;
@@ -37,7 +39,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   const lastSave = useRef(0);
 
   const [error, setError] = useState<string | null>(null);
-  const [sub, setSub] = useState<Subtitle | null>(null);
+  const [sub, setSub] = useState<RankedSub | null>(null);
   const [userPicked, setUserPicked] = useState(false);
   const [offset, setOffsetState] = useState(() => (series.subDelayMs ?? 0) / 1000);
   const setOffset = (f: (o: number) => number) =>
@@ -126,20 +128,20 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
   useEffect(() => applyOffset(offset), [offset]);
 
   const grouped = useMemo(() => {
-    const m = new Map<string, Subtitle[]>();
+    // već su poredani: jezici iz Postavki, unutar jezika najbolji prvi
+    const m = new Map<string, RankedSub[]>();
     for (const s of subtitles) {
-      const k = s.lang?.toLowerCase() ?? "?";
+      const k = langKey(s.lang);
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(s);
     }
-    return [...m.entries()].sort((a, b) => langPriority(a[0]) - langPriority(b[0]) || langName(a[0]).localeCompare(langName(b[0])));
+    return [...m.entries()];
   }, [subtitles]);
 
-  function chooseSub(s: Subtitle | null) {
+  function chooseSub(s: RankedSub | null) {
     setUserPicked(true);
     setSub(s);
-    setSubPref(s ? s.lang : null);
-    if (metaId) setSeriesPrefs(metaId, { subLang: s ? s.lang.toLowerCase() : "off" });
+    rememberSubtitle(metaId, s);
     setShowSubMenu(false);
   }
 
@@ -324,9 +326,13 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
               {grouped.map(([lang, list]) => (
                 <div key={lang}>
                   <p className="bg-black/20 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{langName(lang)}</p>
-                  {list.map((s, i) => (
-                    <button key={s.url} onClick={() => chooseSub(s)} className="flex w-full justify-between border-b border-white/5 px-4 py-3 text-left last:border-0">
-                      {langName(lang)} #{i + 1} {sub?.url === s.url && <span className="text-accent">✓</span>}
+                  {list.map((s) => (
+                    <button key={s.url} onClick={() => chooseSub(s)} className="flex w-full items-center justify-between gap-3 border-b border-white/5 px-4 py-3 text-left last:border-0">
+                      <span className="min-w-0">
+                        <span className="block">{s.label}</span>
+                        {s.detail && <span className="line-clamp-2 block break-all text-xs text-muted">{s.detail}</span>}
+                      </span>
+                      {sub?.url === s.url && <span className="text-accent">✓</span>}
                     </button>
                   ))}
                 </div>

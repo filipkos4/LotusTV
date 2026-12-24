@@ -11,7 +11,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     var onProgress: ((Double, Double) -> Void)?
     var onClose: ((Double, Double, Bool) -> Void)?
     var onNext: (() -> Void)?
-    var onSubtitleChosen: ((String?) -> Void)?
+    /// mjesto u config.subtitles (nil = isključeni)
+    var onSubtitleChosen: ((Int?) -> Void)?
     /// pamćenje po seriji: ključevi subDelayMs, audioName, introStart, introEnd (-1 = zaboravi)
     var onSeries: (([String: Any]) -> Void)?
     /// prebaci na sistemski player (PiP) od zadanog trenutka
@@ -98,6 +99,8 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     var series: VlcSeries
     var introSkipped = false
     var startedOnce = false
+    /// reprodukcija teče (vidi playing())
+    var running = false
 
     init(config: VlcPlayerConfig) {
         self.config = config
@@ -267,22 +270,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             case .buffering:
                 if !self.player.isPlaying { self.spinner.startAnimating() }
             case .playing:
-                self.hidePauseScreen()
-                // dok video ide, zaslon se ne gasi; na pauzi smije (štedi bateriju)
-                UIApplication.shared.isIdleTimerDisabled = true
-                self.spinner.stopAnimating()
-                self.messageLabel.isHidden = true
-                self.scheduleHide()
-                self.updateNowPlaying()
-                if !self.startedOnce {
-                    self.startedOnce = true
-                    // brzina postavljena prije početka reprodukcije VLC zna zanemariti
-                    if self.prefs.speed != 1 && abs(self.player.rate - self.prefs.speed) > 0.01 { self.player.rate = self.prefs.speed }
-                    self.showRestartHint()
-                    self.restoreSeriesState()
-                    if let f = self.pendingSlave { self.pendingSlave = nil; self.attachSubtitle(f) }
-                }
+                self.playing()
             case .paused:
+                self.running = false
                 UIApplication.shared.isIdleTimerDisabled = false
                 self.reportProgress()
                 self.setControls(visible: true)
@@ -302,6 +292,27 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 break
             }
         }
+    }
+
+    /// Reprodukcija je krenula ili se nastavila. VLC stanje .playing ne javi uvijek (umjesto njega
+    /// stigne .buffering ili .esAdded), pa se poziva i čim vrijeme počne teći.
+    func playing() {
+        guard !running else { return }
+        running = true
+        hidePauseScreen()
+        // dok video ide, zaslon se ne gasi; na pauzi smije (štedi bateriju)
+        UIApplication.shared.isIdleTimerDisabled = true
+        spinner.stopAnimating()
+        messageLabel.isHidden = true
+        scheduleHide()
+        updateNowPlaying()
+        guard !startedOnce else { return }
+        startedOnce = true
+        // brzina postavljena prije početka reprodukcije VLC zna zanemariti
+        if prefs.speed != 1 && abs(player.rate - prefs.speed) > 0.01 { player.rate = prefs.speed }
+        showRestartHint()
+        restoreSeriesState()
+        if let f = pendingSlave { pendingSlave = nil; attachSubtitle(f) }
     }
 
     /// Vrati zapamćeni zvučni zapis i pronađi uvod u poglavljima
@@ -329,7 +340,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     func mediaPlayerTimeChanged(_ aNotification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            if self.spinner.isAnimating && self.player.isPlaying { self.spinner.stopAnimating() }
+            if self.player.isPlaying {
+                self.playing()
+                if self.spinner.isAnimating { self.spinner.stopAnimating() }
+            }
             let vs = self.player.videoSize
             if vs != self.lastVideoSize {
                 self.lastVideoSize = vs

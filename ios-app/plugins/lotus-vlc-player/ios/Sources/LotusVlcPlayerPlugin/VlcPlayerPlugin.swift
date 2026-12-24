@@ -84,7 +84,7 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
         let rawSubs = call.getArray("subtitles", JSObject.self) ?? []
         let subtitles: [VlcSubtitle] = rawSubs.compactMap { obj in
             guard let s = obj["url"] as? String, let u = URL(string: s) else { return nil }
-            return VlcSubtitle(url: u, lang: obj["lang"] as? String ?? "", label: obj["label"] as? String ?? "Titl")
+            return VlcSubtitle(url: u, lang: obj["lang"] as? String ?? "", label: obj["label"] as? String ?? "Titl", detail: obj["detail"] as? String ?? "")
         }
         var prefs = VlcPrefs()
         if let o = call.getObject("prefs") {
@@ -163,8 +163,10 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             vc.onNext = { [weak self] in
                 self?.notifyListeners("next", data: [:])
             }
-            vc.onSubtitleChosen = { [weak self] lang in
-                self?.notifyListeners("subtitle", data: ["lang": lang ?? "off"])
+            vc.onSubtitleChosen = { [weak self] i in
+                var d: [String: Any] = ["lang": i.map { config.subtitles[$0].lang } ?? "off"]
+                if let i = i { d["index"] = i }
+                self?.notifyListeners("subtitle", data: d)
             }
             vc.onSeries = { [weak self] data in
                 self?.notifyListeners("series", data: data)

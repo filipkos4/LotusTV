@@ -43,46 +43,43 @@ const LANGS: Record<string, string> = {
   ara: "Arapski", pol: "Poljski", hun: "Mađarski", rum: "Rumunjski", ron: "Rumunjski", vie: "Vijetnamski",
   tha: "Tajlandski", ind: "Indonezijski", may: "Malajski", msa: "Malajski", mac: "Makedonski", mkd: "Makedonski",
 };
-export const langName = (code: string) => LANGS[code?.toLowerCase()] ?? code;
+/** Engleski nazivi koje neki addoni šalju umjesto koda */
+const LANG_WORDS: Record<string, string> = { english: "eng", croatian: "hrv", bosnian: "bos", serbian: "srp", slovenian: "slv", chinese: "chi" };
 
-/** Redoslijed jezika titlova iz postavki (s 2- i 3-slovnim kodovima) */
-function subLangOrder(): string[] {
-  return getSettings().subLangs.flatMap((l) => LANG_ALIASES[l] ?? [l]);
+/** Jedan ključ po jeziku: "en", "eng", "en-US" i "English" su isto */
+export function langKey(code: string | undefined): string {
+  const c = (code ?? "").toLowerCase().trim();
+  const short = c.split(/[-_ ]/)[0];
+  for (const x of [c, short]) {
+    if (LANG_WORDS[x]) return LANG_WORDS[x];
+    const k = Object.keys(LANG_ALIASES).find((a) => LANG_ALIASES[a].includes(x));
+    // "Spanish (LA)", "Make English"… nisu kod jezika, pa se ne smiju skratiti
+    if (k && (x === c || /^[a-z]{2,3}[-_]/.test(c))) return k;
+  }
+  return c;
 }
-/** Zadani redoslijed (za grupiranje) */
+export const langName = (code: string) => LANGS[code?.toLowerCase()] ?? LANGS[langKey(code)] ?? code;
+
 const SUB_PREF_KEY = "lotus:subLang";
 const getSubPref = () => (typeof window !== "undefined" ? localStorage.getItem(SUB_PREF_KEY) : null);
 export const setSubPref = (lang: string | null) => localStorage.setItem(SUB_PREF_KEY, lang ? lang.toLowerCase() : "off");
 
-/** Odaberi titl: zadnji jezik koji si koristio, zatim redoslijed iz Postavki */
-export function pickSubtitle<T extends Subtitle>(subs: T[], seriesLang?: string): T | null {
+/** Odaberi titl: zadnji jezik koji si koristio, zatim redoslijed iz Postavki; unutar jezika prvi je najbolji */
+export function pickSubtitle<T extends Subtitle & { manual?: boolean }>(subs: T[], seriesLang?: string): T | null {
   if (!getSettings().subAuto) return null;
   const saved = seriesLang ?? getSubPref();
   if (saved === "off") return null;
-  const base = subLangOrder();
-  const order = saved ? [saved, ...base] : base;
-  for (const lang of order) {
-    const s = subs.find((x) => x.lang?.toLowerCase() === lang);
+  for (const lang of [...(saved ? [langKey(saved)] : []), ...getSettings().subLangs]) {
+    const s = subs.find((x) => !x.manual && langKey(x.lang) === lang);
     if (s) return s;
   }
   return null;
 }
 
+/** Mjesto jezika u redoslijedu iz Postavki (99: nije u njemu) */
 export function langPriority(l: string | undefined) {
-  const i = subLangOrder().indexOf((l ?? "").toLowerCase());
+  const i = getSettings().subLangs.indexOf(langKey(l));
   return i < 0 ? 99 : i;
-}
-
-/** Titlovi poredani po jeziku (redoslijed iz Postavki, pa ostali) s oznakama "Hrvatski #1" */
-export function labelSubtitles<T extends Subtitle>(subs: T[]): (T & { label: string })[] {
-  const counts: Record<string, number> = {};
-  return [...subs]
-    .sort((a, b) => langPriority(a.lang) - langPriority(b.lang) || langName(a.lang).localeCompare(langName(b.lang)))
-    .map((s) => {
-      const k = s.lang?.toLowerCase() ?? "?";
-      counts[k] = (counts[k] ?? 0) + 1;
-      return { ...s, label: `${langName(s.lang)} #${counts[k]}` };
-    });
 }
 
 /** Najbolji izvor za "Pusti jednim dodirom": isti addon i kvaliteta kao zadnji put za ovu seriju, inače željena kvaliteta */

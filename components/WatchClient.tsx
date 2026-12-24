@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AddonResult, Stream, Subtitle } from "@/lib/addons/types";
+import type { AddonResult, Stream } from "@/lib/addons/types";
+import type { RankedSub } from "@/lib/subtitleRank";
 import { pickBest, playKind, quality, sortStreams } from "@/lib/streams";
 import { getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
 import { tap } from "@/lib/haptics";
@@ -11,11 +12,11 @@ import { getSettings, useSettings } from "@/lib/settings";
 import { isWatched, readProgress, saveProgress } from "@/lib/progress";
 import { Player } from "@/components/Player";
 import { watchHref } from "@/lib/mappers";
-import { forgetStreams, getStreams, getSubtitles } from "@/lib/addons/api";
+import { forgetStreams, getStreams } from "@/lib/addons/api";
 import { nearEnd, prepareEpisode } from "@/lib/prefetch";
 import { useNativeScreen, type ScreenAction } from "@/lib/nativeScreen";
 import { previousIs } from "@/lib/navTrail";
-import { goesNative, launchStream, resumeTime, usesInfuse } from "@/lib/launch";
+import { goesNative, launchStream, resumeTime, subtitlesFor, usesInfuse } from "@/lib/launch";
 
 export interface WatchProps {
   type: string;
@@ -55,7 +56,7 @@ export function WatchClient(p: WatchProps) {
   const router = useRouter();
   const [groups, setGroups] = useState<AddonResult<Stream>[] | null>(null);
   const [selected, setSelected] = useState<Entry | null>(null);
-  const [subs, setSubs] = useState<Subtitle[]>([]);
+  const [subs, setSubs] = useState<RankedSub[]>([]);
   const [filter, setFilter] = useState<string>("all");
   const [reload, setReload] = useState(0);
   const [nativeEntry, setNativeEntry] = useState<Entry | null>(null);
@@ -93,17 +94,10 @@ export function WatchClient(p: WatchProps) {
   useEffect(() => {
     // trebaju samo ugrađenom playeru, tek kad je izvor odabran (VLC ih traži sam)
     if (!selected) return void setSubs([]);
-    const extra: Record<string, string> = {};
-    const bh = selected?.stream.behaviorHints;
-    if (bh?.filename) extra.filename = bh.filename;
-    if (bh?.videoSize) extra.videoSize = String(bh.videoSize);
-    getSubtitles(p.type, p.videoId, extra)
-      .then((g: AddonResult<Subtitle>[]) => {
-        const fromAddons = Array.isArray(g) ? g.flatMap((x) => x.items) : [];
-        setSubs([...(selected?.stream.subtitles ?? []), ...fromAddons]);
-      })
-      .catch(() => setSubs(selected?.stream.subtitles ?? []));
-  }, [p.type, p.videoId, selected]);
+    let alive = true;
+    void subtitlesFor(p.type, p.metaId, p.videoId, selected.stream).then((s) => { if (alive) setSubs(s); });
+    return () => { alive = false; };
+  }, [p.type, p.metaId, p.videoId, selected]);
 
   /** iOS aplikacija: pusti u VLC-u ili Infuseu (lib/launch.ts) */
   const launchNative = useCallback(

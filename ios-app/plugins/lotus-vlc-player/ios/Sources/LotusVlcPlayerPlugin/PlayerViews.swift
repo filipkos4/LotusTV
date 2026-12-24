@@ -18,6 +18,8 @@ struct VlcSubtitle {
     let url: URL
     let lang: String
     let label: String
+    /// podudaranje s datotekom, izvor i izdanje
+    let detail: String
 }
 
 /// Postavke iz aplikacije (Profil → Reprodukcija / Titlovi / Zvuk)

@@ -30,12 +30,12 @@ extension VlcPlayerViewController {
             items.append(UIMenu(title: "U videu", options: .displayInline, children: tracks))
         }
 
-        // Titlovi iz addona (OpenSubtitles…): preuzimaju se na zahtjev
+        // Titlovi iz addona, najbolji za ovu datoteku prvi: preuzimaju se na zahtjev
         if !config.subtitles.isEmpty {
             let external: [UIMenuElement] = config.subtitles.enumerated().map { i, s in
-                UIAction(title: s.label, state: activeExternal == i ? .on : .off) { [weak self] _ in
+                UIAction(title: s.label, subtitle: s.detail.isEmpty ? nil : s.detail, state: activeExternal == i ? .on : .off) { [weak self] _ in
                     self?.loadExternalSubtitle(i)
-                    self?.onSubtitleChosen?(s.lang)
+                    self?.onSubtitleChosen?(i)
                 }
             }
             items.append(UIMenu(title: "Iz addona", options: .displayInline, children: external))

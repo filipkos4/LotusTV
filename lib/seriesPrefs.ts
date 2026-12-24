@@ -6,6 +6,7 @@ interface SeriesPrefs {
   quality?: string;
   bingeGroup?: string;
   subLang?: string; // "off" = bez titla
+  subFrom?: string; // izvor odabranog titla: "addon|izvor|grupa"
   subDelayMs?: number;
   audioName?: string; // naziv zvučnog zapisa u VLC-u
   introStart?: number; // s

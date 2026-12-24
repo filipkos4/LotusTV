@@ -4,7 +4,8 @@ import type { Stream } from "./addons/types";
 import { getStreams, getSubtitles } from "./addons/api";
 import { hasNativePlayer, needsVlc, setPlayerOpen, showHud, VlcPlayer, vlcPrefs } from "./native";
 import { resolveWatch, type WatchInfo } from "./resolve";
-import { labelSubtitles, pickBest, pickSubtitle, quality, setSubPref, sortStreams } from "./streams";
+import { pickBest, pickSubtitle, quality, setSubPref, sortStreams } from "./streams";
+import { rankSubtitles, type RankedSub } from "./subtitleRank";
 import { forgetIntro, getSeriesPrefs, setSeriesPrefs } from "./seriesPrefs";
 import { getSettings } from "./settings";
 import { continueWatching, isWatched, readProgress, saveProgress } from "./progress";
@@ -35,13 +36,20 @@ export const usesInfuse = () => hasNativePlayer() && getSettings().player === "i
 const within = <T,>(p: Promise<T>, ms: number, fallback: T) =>
   Promise.race([p.catch(() => fallback), new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
 
-async function subtitlesFor(type: string, videoId: string, stream: Stream) {
+/** Titlovi iz addona i samog izvora, najbolji za ovu datoteku prvi */
+export async function subtitlesFor(type: string, metaId: string, videoId: string, stream: Stream): Promise<RankedSub[]> {
   const extra: Record<string, string> = {};
   const bh = stream.behaviorHints;
   if (bh?.filename) extra.filename = bh.filename;
   if (bh?.videoSize) extra.videoSize = String(bh.videoSize);
-  const fromAddons = await getSubtitles(type, videoId, extra).then((g) => g.flatMap((x) => x.items)).catch(() => []);
-  return labelSubtitles([...(stream.subtitles ?? []), ...fromAddons]).slice(0, 40);
+  const groups = await getSubtitles(type, videoId, extra).catch(() => []);
+  return rankSubtitles(groups, stream, videoId, getSeriesPrefs(metaId).subFrom);
+}
+
+/** Odabrani titl: zapamti jezik i izvor, pa ga dobije i sljedeća epizoda */
+export function rememberSubtitle(metaId: string | undefined, sub: RankedSub | null) {
+  setSubPref(sub ? sub.lang : null);
+  if (metaId) setSeriesPrefs(metaId, sub ? { subLang: sub.lang.toLowerCase(), subFrom: sub.from } : { subLang: "off" });
 }
 
 async function bestStream(type: string, metaId: string, videoId: string) {
@@ -56,11 +64,12 @@ const durationOf = (videoId: string, fallback?: number) => readProgress()[videoI
 export async function launchStream(c: PlayCtx, stream: Stream) {
   if (!stream.url) return;
   if (usesInfuse()) return launchInfuse(c, stream);
-  const labeled = await subtitlesFor(c.type, c.videoId, stream);
+  const labeled = await subtitlesFor(c.type, c.metaId, c.videoId, stream);
   const sp = getSeriesPrefs(c.metaId);
   const pick = pickSubtitle(labeled, sp.subLang);
   const all = readProgress();
   session = c;
+  sessionSubs = labeled;
   nextPrepared = false;
   setPlayerOpen(true);
   try {
@@ -69,7 +78,7 @@ export async function launchStream(c: PlayCtx, stream: Stream) {
       title: c.name,
       subtitle: [c.label, c.episodeTitle].filter(Boolean).join(" · "),
       startTime: resumeTime(c.videoId),
-      subtitles: labeled.map(({ url, lang, label }) => ({ url, lang, label })),
+      subtitles: labeled.map(({ url, lang, label, detail }) => ({ url, lang, label, detail })),
       selectedSubtitle: pick ? labeled.indexOf(pick) : undefined,
       nextLabel: c.next?.label,
       prefs: vlcPrefs(getSettings()),
@@ -105,11 +114,11 @@ async function launchInfuse(c: PlayCtx, stream: Stream) {
 
   const base = { metaId: c.metaId, type: c.type, name: c.name, seriesPoster: c.seriesPoster };
   const [labeled, ...more] = await Promise.all([
-    subtitlesFor(c.type, c.videoId, stream),
+    subtitlesFor(c.type, c.metaId, c.videoId, stream),
     ...upcoming.map(async (u) => {
       const best = await within(bestStream(c.type, c.metaId, u.videoId), 6000, null);
       if (!best?.stream.url) return null;
-      const subs = await within(subtitlesFor(c.type, u.videoId, best.stream), 4000, []);
+      const subs = await within(subtitlesFor(c.type, c.metaId, u.videoId, best.stream), 4000, []);
       return { stream: best.stream, subs };
     }),
   ]);
@@ -132,6 +141,7 @@ async function launchInfuse(c: PlayCtx, stream: Stream) {
 // --- događaji iz VLC playera (vrijede i kad je pokrenut izravno, bez stranice izvora) ---
 
 let session: PlayCtx | null = null;
+let sessionSubs: RankedSub[] = [];
 let nextPrepared = false;
 
 function onProgress(time: number, duration: number) {
@@ -218,8 +228,7 @@ export function installPlayerEvents(go: (href: string) => void) {
   void VlcPlayer.addListener("next", () => { if (session?.next) play(session.next.videoId); });
   void VlcPlayer.addListener("episode", (d) => play(d.videoId));
   void VlcPlayer.addListener("subtitle", (d) => {
-    setSubPref(d.lang === "off" ? null : d.lang);
-    if (session) setSeriesPrefs(session.metaId, { subLang: d.lang === "off" ? "off" : d.lang.toLowerCase() });
+    rememberSubtitle(session?.metaId, d.lang === "off" ? null : sessionSubs[d.index ?? -1] ?? null);
   });
   void VlcPlayer.addListener("series", (d) => {
     if (!session) return;

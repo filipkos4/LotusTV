@@ -100,6 +100,15 @@ export interface Subtitle {
   id?: string;
   url: string;
   lang: string;
+  // neobavezno, ovisi o addonu: po ovome se titl uspoređuje s datotekom (lib/subtitleRank.ts)
+  label?: string;
+  title?: string;
+  name?: string;
+  fileName?: string;
+  releaseName?: string;
+  releases?: string[];
+  /** izvor unutar addona (npr. subdl) */
+  source?: string;
 }
 
 /** Rezultat jednog addona: koristi se za streamove i titlove */

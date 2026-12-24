@@ -6,7 +6,7 @@ import { streamText } from "./streams";
 import { LANG_ALIASES, type Settings } from "./settings";
 
 // Nativni VLC player (VLCKit) u iOS aplikaciji: ios-app/plugins/lotus-vlc-player
-interface VlcSubtitleInput { url: string; lang: string; label: string }
+interface VlcSubtitleInput { url: string; lang: string; label: string; detail?: string }
 interface VlcPlayOptions {
   url: string;
   title: string;
@@ -55,7 +55,8 @@ interface VlcPlayerPlugin {
   addListener(event: "next", cb: () => void): Promise<PluginListenerHandle>;
   /** odabrana druga epizoda u popisu unutar playera */
   addListener(event: "episode", cb: (d: { videoId: string }) => void): Promise<PluginListenerHandle>;
-  addListener(event: "subtitle", cb: (d: { lang: string }) => void): Promise<PluginListenerHandle>;
+  /** index: mjesto u poslanom popisu titlova */
+  addListener(event: "subtitle", cb: (d: { lang: string; index?: number }) => void): Promise<PluginListenerHandle>;
   /** pamćenje po seriji: pomak titla, zvuk, uvod */
   addListener(event: "series", cb: (d: { subDelayMs?: number; audioName?: string; introStart?: number; introEnd?: number; outroFromEnd?: number }) => void): Promise<PluginListenerHandle>;
 }
