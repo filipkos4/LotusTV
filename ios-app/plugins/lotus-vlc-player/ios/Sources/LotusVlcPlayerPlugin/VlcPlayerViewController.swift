@@ -321,10 +321,12 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     // MARK: VLCMediaPlayerDelegate
 
     func mediaPlayerStateChanged(_ aNotification: Notification) {
+        // odmah nakon greške stigne .stopped, pa se stanje mora pročitati prije prelaska na glavnu nit
+        let state = player.state
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.playButton.configuration?.image = self.symbol(self.player.isPlaying ? "pause.fill" : "play.fill", 40, weight: .semibold)
-            switch self.player.state {
+            switch state {
             case .opening:
                 self.spinner.startAnimating()
             case .buffering:

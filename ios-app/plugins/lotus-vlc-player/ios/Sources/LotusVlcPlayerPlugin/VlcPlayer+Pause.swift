@@ -344,7 +344,8 @@ extension VlcPlayerViewController {
         if finished { return }
         teardownNowPlaying()
         finished = true
-        let t = lostAt ?? currentSeconds()
+        // zatvoren prije nego je slika krenula: ne pregazi zapamćeno mjesto nulom
+        let t = lostAt ?? (startedOnce ? currentSeconds() : max(currentSeconds(), config.startTime))
         let d = durationSeconds()
         reconnectTimer?.invalidate()
         hideTimer?.invalidate()
