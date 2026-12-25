@@ -183,7 +183,27 @@ extension VlcPlayerViewController {
         return [
             UIMenu(title: "Uvod (pamti se za cijelu seriju)", options: .displayInline, children: items),
             UIMenu(title: "Kraj epizode", options: .displayInline, children: outro),
+            UIMenu(title: "Reprodukcija", options: .displayInline, children: playbackInfo()),
         ]
+    }
+
+    /// Što se pušta i koliko je slika preskočeno: puno preskočenih znači da uređaj ne stiže
+    /// dekodirati izvor, a zastoji bez preskočenih da kasni mreža.
+    func playbackInfo() -> [UIMenuElement] {
+        guard let media = player.media else { return [] }
+        var items: [UIMenuElement] = []
+        let tracks = (media.tracksInformation as? [[AnyHashable: Any]]) ?? []
+        if let v = tracks.first(where: { $0[VLCMediaTracksInformationType] as? String == VLCMediaTracksInformationTypeVideo }) {
+            func num(_ k: String) -> Int { (v[k] as? NSNumber)?.intValue ?? 0 }
+            var title = "\(num(VLCMediaTracksInformationVideoWidth))×\(num(VLCMediaTracksInformationVideoHeight))"
+            let den = num(VLCMediaTracksInformationFrameRateDenominator)
+            if den > 0 { title += " · \(Int((Double(num(VLCMediaTracksInformationFrameRate)) / Double(den)).rounded())) sl/s" }
+            let codec = VLCMedia.codecName(forFourCC: UInt32(truncatingIfNeeded: num(VLCMediaTracksInformationCodec)), trackType: VLCMediaTracksInformationTypeVideo)
+            items.append(UIAction(title: title, subtitle: codec, attributes: .disabled) { _ in })
+        }
+        let s = media.statistics
+        items.append(UIAction(title: "Preskočeno slika: \(s.lostPictures) od \(s.lostPictures + s.displayedPictures)", attributes: .disabled) { _ in })
+        return items
     }
 
     @objc func nextTapped() {

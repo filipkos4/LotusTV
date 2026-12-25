@@ -350,6 +350,7 @@ extension VlcPlayerViewController {
         unlockTimer?.invalidate()
         countdownTimer?.invalidate()
         outroTimer?.invalidate()
+        stallTimer?.invalidate()
         player.delegate = nil
         player.stop()
         UIApplication.shared.isIdleTimerDisabled = false

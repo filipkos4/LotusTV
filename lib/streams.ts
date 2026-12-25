@@ -25,12 +25,16 @@ export function playKind(s: Stream): "direct" | "youtube" | "external" | "torren
   return "torrent";
 }
 
+/** AV1 VLC dekodira samo procesorom, pa kod visokih razlučivosti zna preskakati slike */
+const isAv1 = (s: Stream) => (/\bav1\b/i.test(streamText(s)) ? 1 : 0);
+
 export function sortStreams<T extends { stream: Stream }>(list: T[]): T[] {
   const kindRank = { direct: 0, youtube: 1, external: 2, torrent: 3 };
   return [...list].sort(
     (a, b) =>
       kindRank[playKind(a.stream)] - kindRank[playKind(b.stream)] ||
-      ORDER.indexOf(quality(a.stream)) - ORDER.indexOf(quality(b.stream)),
+      ORDER.indexOf(quality(a.stream)) - ORDER.indexOf(quality(b.stream)) ||
+      isAv1(a.stream) - isAv1(b.stream),
   );
 }
 

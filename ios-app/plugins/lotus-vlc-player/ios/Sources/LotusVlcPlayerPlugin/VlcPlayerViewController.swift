@@ -101,6 +101,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     var startedOnce = false
     /// reprodukcija teče (vidi playing())
     var running = false
+    /// kad se vrijeme zadnji put pomaknulo (vidi checkStall())
+    var lastTick = Date()
+    var lastTickTime = -1.0
+    var stallTimer: Timer?
 
     init(config: VlcPlayerConfig) {
         self.config = config
@@ -129,6 +133,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         unlockTimer?.invalidate()
         countdownTimer?.invalidate()
         slaveTimer?.invalidate()
+        stallTimer?.invalidate()
         outroTimer?.invalidate()
         pauseTimer?.invalidate()
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
@@ -165,6 +170,9 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
 
         let media = VLCMedia(url: config.url)
         media.addOption(":network-caching=\(prefs.networkCache)")
+        // Unaprijed učitano s mreže (KiB). VLC-ovih 16 MB je kod 4K-a samo nekoliko sekundi: kad mreža
+        // zastane duže od toga, slika se smrzne, a VLC odbaci učitano i preskoči naprijed.
+        media.addOption(":prefetch-buffer-size=\(96 * 1024)")
         if !prefs.audioLang.isEmpty {
             media.addOption(":audio-language=\(prefs.audioLang)")
         }
@@ -299,6 +307,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     func playing() {
         guard !running else { return }
         running = true
+        lastTick = Date()
         hidePauseScreen()
         // dok video ide, zaslon se ne gasi; na pauzi smije (štedi bateriju)
         UIApplication.shared.isIdleTimerDisabled = true
@@ -308,11 +317,19 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         updateNowPlaying()
         guard !startedOnce else { return }
         startedOnce = true
+        stallTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.checkStall() }
         // brzina postavljena prije početka reprodukcije VLC zna zanemariti
         if prefs.speed != 1 && abs(player.rate - prefs.speed) > 0.01 { player.rate = prefs.speed }
         showRestartHint()
         restoreSeriesState()
         if let f = pendingSlave { pendingSlave = nil; attachSubtitle(f) }
+    }
+
+    /// Vrijeme stane čim podaci prestanu stizati, a slika tek kad se potroši međuspremnik:
+    /// tada pokaži kotačić, da se vidi da se čeka mreža.
+    func checkStall() {
+        guard running, !finished, !spinner.isAnimating else { return }
+        if Date().timeIntervalSince(lastTick) > Double(prefs.networkCache) / 1000 + 0.5 { spinner.startAnimating() }
     }
 
     /// Vrati zapamćeni zvučni zapis i pronađi uvod u poglavljima
@@ -340,7 +357,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     func mediaPlayerTimeChanged(_ aNotification: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
-            if self.player.isPlaying {
+            let now = self.currentSeconds()
+            if self.player.isPlaying && now != self.lastTickTime {
+                self.lastTick = Date()
+                self.lastTickTime = now
                 self.playing()
                 if self.spinner.isAnimating { self.spinner.stopAnimating() }
             }
