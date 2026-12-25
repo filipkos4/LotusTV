@@ -369,7 +369,7 @@ extension VlcPlayerViewController {
             spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             messageLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            messageLabel.topAnchor.constraint(equalTo: center.bottomAnchor, constant: 24),
+            messageLabel.bottomAnchor.constraint(equalTo: center.topAnchor, constant: -16),
             messageLabel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.8),
 
             seekHud.centerYAnchor.constraint(equalTo: view.centerYAnchor),

@@ -231,6 +231,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         messageLabel.text = "Veza s izvorom se prekinula. Dodirni ▶ za novi pokušaj ili zatvori player i odaberi drugi izvor."
         messageLabel.isHidden = false
         setControls(visible: true)
+        timeLabel.text = format(at)
         hideTimer?.invalidate()
     }
 
