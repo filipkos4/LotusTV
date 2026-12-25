@@ -86,10 +86,14 @@ export const DEFAULT_SETTINGS: Settings = {
 const KEY = "lotus:settings";
 const EVENT = "lotus:settings";
 
+/** Mac aplikacija: nema VLC playera, pa se umjesto njega koristi Infuse */
+export const isMacApp = () => typeof window !== "undefined" && !!(window as unknown as { __lotusMac?: boolean }).__lotusMac;
+
 export function getSettings(): Settings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   const s = { ...DEFAULT_SETTINGS, ...readCached<Partial<Settings>>(KEY, () => ({})) };
-  return { ...s, accent: normAccent(s.accent) };
+  const player = isMacApp() && s.player !== "web" ? "infuse" : s.player;
+  return { ...s, player, accent: normAccent(s.accent) };
 }
 
 export function setSettings(patch: Partial<Settings>) {

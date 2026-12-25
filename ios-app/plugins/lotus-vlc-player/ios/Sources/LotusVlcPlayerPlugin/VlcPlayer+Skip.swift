@@ -1,3 +1,5 @@
+// VLCKit nema izvedbu za Mac (Catalyst): tamo se pušta u Infuseu
+#if canImport(VLCKitSPM)
 import UIKit
 import AVFoundation
 import AVKit
@@ -223,3 +225,4 @@ extension VlcPlayerViewController {
         finish(ended: false, report: false) { [weak self] in self?.onSystemPlayer?(t) }
     }
 }
+#endif

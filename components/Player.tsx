@@ -5,12 +5,15 @@ import { createPortal } from "react-dom";
 import { useHideTabBar } from "@/lib/tabbar";
 import type { Stream } from "@/lib/addons/types";
 import type { RankedSub } from "@/lib/subtitleRank";
-import { rememberSubtitle } from "@/lib/launch";
+import { rememberSubtitle, usesInfuse } from "@/lib/launch";
 import { langKey, langName, pickSubtitle } from "@/lib/streams";
 import { useSettings } from "@/lib/settings";
 import { getSeriesPrefs, setSeriesPrefs } from "@/lib/seriesPrefs";
 import { tap } from "@/lib/haptics";
 import { subtitleBlobUrl } from "@/lib/subtitles";
+
+/** Player u koji vodi gumb za izvore koje ugrađeni ne može pustiti */
+const nativeName = () => (usesInfuse() ? "Infuse" : "VLC player");
 
 interface Props {
   stream: Stream;
@@ -195,7 +198,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             if (nextLabel && settings.autoplayNext) setCountdown(settings.nextCountdown);
           }}
           onError={() =>
-            setError("Ugrađeni player ne može pustiti ovaj izvor (najčešće MKV ili DTS zvuk). Probaj drugi izvor ili ga otvori u VLC playeru.")
+            setError(`Ugrađeni player ne može pustiti ovaj izvor (najčešće MKV ili DTS zvuk). Probaj drugi izvor ili ga otvori u ${nativeName()}u.`)
           }
         >
           {sub && subSrc && (
@@ -270,7 +273,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
             <p className="max-w-md">{error}</p>
             <div className="flex flex-wrap justify-center gap-2">
               {onNativePlay && (
-                <button onClick={onNativePlay} className="rounded-full bg-fg px-5 py-2 font-bold text-bg">▶ Pusti u VLC playeru</button>
+                <button onClick={onNativePlay} className="rounded-full bg-fg px-5 py-2 font-bold text-bg">▶ Pusti u {nativeName()}u</button>
               )}
               {infuse && <a href={infuse} className="rounded-full bg-accent px-5 py-2 font-semibold">Otvori u: Infuse</a>}
             </div>
@@ -306,7 +309,7 @@ export function Player({ stream, subtitles, title, startAt = 0, onProgress, onEn
         {url && (
           <>
             {onNativePlay && (
-              <button onClick={onNativePlay} className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 font-bold active:scale-95">▶ VLC player</button>
+              <button onClick={onNativePlay} className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 font-bold active:scale-95">▶ {nativeName()}</button>
             )}
             {infuse && <a href={infuse} className={btn}>Infuse</a>}
             <button onClick={() => navigator.clipboard.writeText(url!)} className={btn}>Kopiraj link</button>

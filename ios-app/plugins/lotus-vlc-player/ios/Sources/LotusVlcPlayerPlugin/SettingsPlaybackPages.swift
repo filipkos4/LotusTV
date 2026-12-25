@@ -171,9 +171,13 @@ struct PlaybackPage: View {
         LtList {
             Section {
                 Picker("Player", selection: model.bind(\.player, "player")) {
+                    #if targetEnvironment(macCatalyst)
+                    Text("Infuse").tag("infuse")
+                    #else
                     Text("Uvijek VLC player").tag("vlc")
                     Text("Infuse").tag("infuse")
                     Text("Automatski").tag("auto")
+                    #endif
                     Text("Ugrađeni player").tag("web")
                 }
                 .pickerStyle(.inline)
@@ -253,6 +257,7 @@ struct PlaybackPage: View {
                 Text("Automatski odabir pušta najbolji izvor u željenoj kvaliteti čim se epizoda otvori.")
             }
 
+            #if !targetEnvironment(macCatalyst)
             Section {
                 segmented("Međuspremnik", model.bindInt(\.networkCache, "networkCache"), [1000, 3000, 6000, 10000]) { "\($0 / 1000) s" }
             } header: {
@@ -260,6 +265,7 @@ struct PlaybackPage: View {
             } footer: {
                 Text("Veći međuspremnik: manje zastajkivanja na sporoj mreži, ali sporiji početak i premotavanje.")
             }
+            #endif
         }
     }
 

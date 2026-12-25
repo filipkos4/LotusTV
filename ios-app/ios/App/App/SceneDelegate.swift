@@ -9,6 +9,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         // pokrenuta povratnim linkom (npr. iz Infusea): stranica ga pročita čim se učita
         MainViewController.launchCallback = connectionOptions.urlContexts.first { $0.url.scheme == "lotustv" }?.url.absoluteString
+        #if targetEnvironment(macCatalyst)
+        windowScene.title = "LotusTV"
+        windowScene.titlebar?.titleVisibility = .hidden
+        windowScene.sizeRestrictions?.minimumSize = CGSize(width: 900, height: 620)
+        #endif
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = MainViewController()
         window?.makeKeyAndVisible()

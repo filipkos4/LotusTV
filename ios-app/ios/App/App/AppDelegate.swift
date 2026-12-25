@@ -69,6 +69,11 @@ class MainViewController: CAPBridgeViewController {
             webView?.configuration.userContentController.addUserScript(
                 WKUserScript(source: "window.__lotusCallback=\(Self.js(u))", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
+        #if targetEnvironment(macCatalyst)
+        // Mac nema VLC player: stranica zna da pušta u Infuseu
+        webView?.configuration.userContentController.addUserScript(
+            WKUserScript(source: "window.__lotusMac=true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #endif
         bridge?.registerPluginInstance(ExternalAppsPlugin())
         bridge?.registerPluginInstance(TabBarPlugin())
         webView?.allowsBackForwardNavigationGestures = true

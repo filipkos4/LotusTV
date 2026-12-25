@@ -18,7 +18,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
                 .product(name: "Cordova", package: "capacitor-swift-pm"),
-                .product(name: "VLCKitSPM", package: "vlckit-spm")
+                .product(name: "VLCKitSPM", package: "vlckit-spm", condition: .when(platforms: [.iOS]))
             ],
             path: "ios/Sources/LotusVlcPlayerPlugin"
         )

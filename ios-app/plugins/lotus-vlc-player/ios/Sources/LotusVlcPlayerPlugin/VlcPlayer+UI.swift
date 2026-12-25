@@ -1,3 +1,5 @@
+// VLCKit nema izvedbu za Mac (Catalyst): tamo se pušta u Infuseu
+#if canImport(VLCKitSPM)
 import UIKit
 import AVFoundation
 import AVKit
@@ -411,3 +413,4 @@ extension VlcPlayerViewController {
         gestureView.addGestureRecognizer(pan)
     }
 }
+#endif

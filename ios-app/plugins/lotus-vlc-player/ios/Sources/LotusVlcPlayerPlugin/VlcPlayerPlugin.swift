@@ -148,6 +148,7 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
 
+        #if canImport(VLCKitSPM)
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let presenter = self.bridge?.viewController else {
                 call.reject("Player se ne može otvoriti")
@@ -181,6 +182,9 @@ public class VlcPlayerPlugin: CAPPlugin, CAPBridgedPlugin {
             presenter.present(vc, animated: true)
             call.resolve()
         }
+        #else
+        call.reject("VLC player ne postoji na Macu")
+        #endif
     }
 
     // MARK: Sistemski player (slika u slici, AirPlay) za MP4/HLS izvore

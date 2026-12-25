@@ -7,7 +7,7 @@ import { resolveWatch, type WatchInfo } from "./resolve";
 import { pickBest, pickSubtitle, quality, setSubPref, sortStreams } from "./streams";
 import { rankSubtitles, type RankedSub } from "./subtitleRank";
 import { forgetIntro, getSeriesPrefs, setSeriesPrefs } from "./seriesPrefs";
-import { getSettings } from "./settings";
+import { getSettings, isMacApp } from "./settings";
 import { continueWatching, isWatched, readProgress, saveProgress } from "./progress";
 import { nearEnd, prepareEpisode } from "./prefetch";
 import { infuseLink, type InfuseItem } from "./infuse";
@@ -31,7 +31,7 @@ export function goesNative(stream: Stream) {
   const mode = getSettings().player;
   return mode === "vlc" || mode === "infuse" || (mode === "auto" && needsVlc(stream));
 }
-export const usesInfuse = () => hasNativePlayer() && getSettings().player === "infuse";
+export const usesInfuse = () => hasNativePlayer() && (isMacApp() || getSettings().player === "infuse");
 
 const within = <T,>(p: Promise<T>, ms: number, fallback: T) =>
   Promise.race([p.catch(() => fallback), new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
