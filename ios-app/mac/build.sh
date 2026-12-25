@@ -45,10 +45,11 @@ for p in "$W/ios-app/ios/App/CapApp-SPM" "$W/ios-app/plugins/lotus-vlc-player" "
   sed -i '' -E "s#\.package\(url: \"https://github.com/ionic-team/capacitor-swift-pm.git\"[^)]*\)#.package(name: \"capacitor-swift-pm\", path: \"$PKG\")#" "$p/Package.swift"
   grep -q "$PKG" "$p/Package.swift" || { echo "Nije zamijenjen Capacitor u $p"; exit 1; }
 done
+sed -i '' -E 's/^([[:space:]]*)TARGETED_DEVICE_FAMILY = .*/\1TARGETED_DEVICE_FAMILY = "1,2,6"; SUPPORTS_MACCATALYST = YES; DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;/' "$W/ios-app/ios/App/App.xcodeproj/project.pbxproj"
 
 # 3. Aplikacija
 run -project "$W/ios-app/ios/App/App.xcodeproj" -scheme App -configuration Release -destination "$DEST" \
-  -derivedDataPath "$W/build" SUPPORTS_MACCATALYST=YES DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER=NO \
+  -derivedDataPath "$W/build" \
   MACOSX_DEPLOYMENT_TARGET=13.0 CODE_SIGNING_ALLOWED=NO build
 rm -rf "$W/LotusTV.app" "$W/LotusTV-Mac.zip"
 cp -R "$W/build/Build/Products/Release-maccatalyst/App.app" "$W/LotusTV.app"
