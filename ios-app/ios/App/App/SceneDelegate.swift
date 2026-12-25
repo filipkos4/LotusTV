@@ -12,6 +12,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #if targetEnvironment(macCatalyst)
         windowScene.title = "LotusTV"
         windowScene.titlebar?.titleVisibility = .hidden
+        windowScene.titlebar?.toolbar = nil
+        windowScene.titlebar?.separatorStyle = .none
         windowScene.sizeRestrictions?.minimumSize = CGSize(width: 900, height: 620)
         #endif
         window = UIWindow(windowScene: windowScene)
