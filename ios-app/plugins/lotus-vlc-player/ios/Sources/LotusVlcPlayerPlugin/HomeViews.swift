@@ -81,7 +81,7 @@ struct HmPress: ButtonStyle {
 /// Sadržaj završi iznad donjeg izbornika: iza njega je čista podloga, pa se ništa ne nazire napola
 struct BottomFade: ViewModifier {
     func body(content: Content) -> some View {
-        content.overlay(
+        content.ltPlainTop().overlay(
             GeometryReader { g in
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)

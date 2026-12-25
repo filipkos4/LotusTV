@@ -89,6 +89,19 @@ jobs:
           { ls Payload/LotusTV.app/Frameworks | grep -qi vlc; } || { nm -U Payload/LotusTV.app/App | grep -qi VLCMediaPlayer; }
           echo "VLC player i nativni ekrani (Početna, Pretraga, Biblioteka, Postavke, serija, izvori) su u IPA ✓"
 
+      - name: Capacitor za Mac (cache)
+        uses: actions/cache@v4
+        with:
+          path: mac-build/capacitor-swift-pm
+          key: cap-mac-${{ hashFiles('ios-app/package-lock.json', 'ios-app/mac/build.sh') }}
+
+      # ako Mac izvedba zapne, IPA se svejedno objavi
+      - name: Mac aplikacija
+        continue-on-error: true
+        run: |
+          ios-app/mac/build.sh mac-build
+          cp mac-build/LotusTV-Mac.zip .
+
       - uses: actions/upload-artifact@v4
         with:
           name: LotusTV-ipa
@@ -99,7 +112,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest LotusTV.ipa \
+          FILES=(LotusTV.ipa); [ -f LotusTV-Mac.zip ] && FILES+=(LotusTV-Mac.zip)
+          gh release create latest "${FILES[@]}" \
             --title "LotusTV (zadnja verzija)" \
-            --notes "Nepotpisani IPA, izgrađen iz ${GITHUB_SHA::7}. Potpiši ga u Featheru." \
+            --notes "Nepotpisani IPA, izgrađen iz ${GITHUB_SHA::7}. Potpiši ga u Featheru. LotusTV-Mac.zip je aplikacija za Mac." \
             --latest

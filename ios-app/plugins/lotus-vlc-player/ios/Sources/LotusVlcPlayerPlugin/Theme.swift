@@ -223,6 +223,15 @@ extension View {
         #endif
     }
 
+    /// Mac pod naslovnom trakom zamuti vrh popisa i povuče crtu; slika treba ići do vrha
+    @ViewBuilder func ltPlainTop() -> some View {
+        #if targetEnvironment(macCatalyst) && compiler(>=6.2)
+        if #available(iOS 26.0, *) { scrollEdgeEffectHidden(true, for: .top) } else { self }
+        #else
+        self
+        #endif
+    }
+
     /// Slika kao kartica: zaobljeni kut i tanki odsjaj po rubu
     func ltCard(_ radius: CGFloat = Lt.radius) -> some View {
         clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))

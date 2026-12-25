@@ -16,6 +16,13 @@ GitHub sam gradi **nepotpisani `LotusTV.ipa`** nakon svake promjene koda (Action
 
 Ručna izrada nove verzije: GitHub → **Actions** → **iOS IPA** → **Run workflow** (oko 3–5 minuta).
 
+## Mac aplikacija
+1. Preuzmi [LotusTV-Mac.zip](https://github.com/filipkos4/LotusTV/releases/download/latest/LotusTV-Mac.zip), raspakiraj i prebaci **LotusTV** u Applications.
+2. Prvo otvaranje macOS zaustavi jer aplikacija nije iz App Storea: **System Settings → Privacy & Security → Open Anyway**.
+3. Upiši TMDB ključ i addone kao na iPhoneu. Povijest i liste stižu ako uključiš sinkronizaciju.
+
+Video se pušta u **Infuseu** (mora biti instaliran), jer VLCKit nema izvedbu za ovakve Mac aplikacije. Izrada lokalno: `ios-app/mac/build.sh <mapa>`.
+
 ## Instalacija s Maca (Xcode)
 
 ### Što treba
