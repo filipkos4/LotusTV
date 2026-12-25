@@ -105,6 +105,10 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
     var lastTick = Date()
     var lastTickTime = -1.0
     var stallTimer: Timer?
+    /// veza s izvorom prekinuta prije kraja: mjesto s kojeg se nastavlja (vidi connectionLost())
+    var lostAt: Double?
+    var lastReconnectAt = -1.0
+    var reconnectTimer: Timer?
 
     init(config: VlcPlayerConfig) {
         self.config = config
@@ -134,6 +138,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         countdownTimer?.invalidate()
         slaveTimer?.invalidate()
         stallTimer?.invalidate()
+        reconnectTimer?.invalidate()
         outroTimer?.invalidate()
         pauseTimer?.invalidate()
         lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
@@ -168,6 +173,20 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         player.delegate = self
         player.drawable = videoView
 
+        openMedia(at: config.startTime)
+
+        if let i = config.selectedSubtitle, i >= 0, i < config.subtitles.count {
+            loadExternalSubtitle(i)
+        }
+        if series.subDelayMs != 0 { setDelay(series.subDelayMs, report: false) }
+        spinner.startAnimating()
+        setControls(visible: true)
+        haptic.prepare()
+        setupNowPlaying()
+        observeLifecycle()
+    }
+
+    func openMedia(at start: Double) {
         let media = VLCMedia(url: config.url)
         media.addOption(":network-caching=\(prefs.networkCache)")
         // Unaprijed učitano s mreže (KiB). VLC-ovih 16 MB je kod 4K-a samo nekoliko sekundi: kad mreža
@@ -180,22 +199,55 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             // ugrađeni titlovi (MKV) na željenom jeziku biraju se sami
             media.addOption(":sub-language=\(prefs.subLang)")
         }
-        if config.startTime > 5 {
-            media.addOption(":start-time=\(Int(config.startTime))")
+        if start > 5 {
+            media.addOption(":start-time=\(Int(start))")
         }
         player.media = media
         player.play()
         if prefs.speed != 1 { player.rate = prefs.speed }
+    }
 
-        if let i = config.selectedSubtitle, i >= 0, i < config.subtitles.count {
-            loadExternalSubtitle(i)
+    /// VLC i prekid veze javi kao kraj epizode. Bez ove provjere epizoda bi se označila
+    /// kao pogledana i krenula bi sljedeća.
+    var endedEarly: Bool {
+        let d = durationSeconds()
+        return d > 0 && lastTickTime < min(d - 60, d * 0.95)
+    }
+
+    /// Jednom pokušaj sam nastaviti s istog mjesta; ako opet pukne, ponudi ručni pokušaj
+    func connectionLost() {
+        let at = max(0, lostAt ?? (lastTickTime >= 0 ? lastTickTime : config.startTime))
+        lostAt = at
+        running = false
+        if lastReconnectAt < 0 || abs(at - lastReconnectAt) > 30 {
+            lastReconnectAt = at
+            spinner.startAnimating()
+            reconnectTimer?.invalidate()
+            reconnectTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in self?.reconnect() }
+            return
         }
-        if series.subDelayMs != 0 { setDelay(series.subDelayMs, report: false) }
-        spinner.startAnimating()
+        UIApplication.shared.isIdleTimerDisabled = false
+        spinner.stopAnimating()
+        messageLabel.text = "Veza s izvorom se prekinula. Dodirni ▶ za novi pokušaj ili zatvori player i odaberi drugi izvor."
+        messageLabel.isHidden = false
         setControls(visible: true)
-        haptic.prepare()
-        setupNowPlaying()
-        observeLifecycle()
+        hideTimer?.invalidate()
+    }
+
+    func reconnect() {
+        guard !finished, let at = lostAt else { return }
+        reconnectTimer?.invalidate()
+        messageLabel.isHidden = true
+        spinner.startAnimating()
+        // titl, zvuk i brzina vraćaju se kad slika krene (vidi playing())
+        startedOnce = false
+        if activeExternal != nil { pendingSlave = tempFiles.last }
+        openMedia(at: at)
+    }
+
+    /// Nastavi reprodukciju; nakon prekida veze otvori izvor iznova
+    func resumePlayback() {
+        if lostAt != nil { reconnect() } else { player.play() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -287,12 +339,16 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
                 self.hideTimer?.invalidate()
                 self.updateNowPlaying()
                 self.schedulePauseScreen()
+            case .error where self.lostAt != nil || self.startedOnce:
+                self.connectionLost()
             case .error:
                 UIApplication.shared.isIdleTimerDisabled = false
                 self.spinner.stopAnimating()
                 self.messageLabel.text = "Ovaj izvor se ne može pustiti. Zatvori player i probaj drugi izvor."
                 self.messageLabel.isHidden = false
                 self.setControls(visible: true)
+            case .ended where self.lostAt != nil || self.endedEarly:
+                self.connectionLost()
             case .ended:
                 self.spinner.stopAnimating()
                 self.episodeEnded()
@@ -317,6 +373,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
         updateNowPlaying()
         guard !startedOnce else { return }
         startedOnce = true
+        stallTimer?.invalidate()
         stallTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.checkStall() }
         // brzina postavljena prije početka reprodukcije VLC zna zanemariti
         if prefs.speed != 1 && abs(player.rate - prefs.speed) > 0.01 { player.rate = prefs.speed }
@@ -361,6 +418,7 @@ final class VlcPlayerViewController: UIViewController, VLCMediaPlayerDelegate {
             if self.player.isPlaying && now != self.lastTickTime {
                 self.lastTick = Date()
                 self.lastTickTime = now
+                self.lostAt = nil
                 self.playing()
                 if self.spinner.isAnimating { self.spinner.stopAnimating() }
             }

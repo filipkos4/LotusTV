@@ -16,11 +16,11 @@ extension VlcPlayerViewController {
             cmd.isEnabled = true
             remoteTargets.append((cmd, cmd.addTarget(handler: handler)))
         }
-        add(c.playCommand) { [weak self] _ in self?.player.play(); return .success }
+        add(c.playCommand) { [weak self] _ in self?.resumePlayback(); return .success }
         add(c.pauseCommand) { [weak self] _ in self?.player.pause(); return .success }
         add(c.togglePlayPauseCommand) { [weak self] _ in
             guard let s = self else { return .commandFailed }
-            if s.player.isPlaying { s.player.pause() } else { s.player.play() }
+            if s.player.isPlaying { s.player.pause() } else { s.resumePlayback() }
             return .success
         }
         let step = NSNumber(value: prefs.seekStep)

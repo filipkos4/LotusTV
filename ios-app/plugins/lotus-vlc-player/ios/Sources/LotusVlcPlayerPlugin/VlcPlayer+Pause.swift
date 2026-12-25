@@ -116,7 +116,7 @@ extension VlcPlayerViewController {
     }
 
     func showPauseScreen() {
-        guard !player.isPlaying, startedOnce, !locked, countdownView.isHidden, !pauseShown else { return }
+        guard !player.isPlaying, startedOnce, lostAt == nil, !locked, countdownView.isHidden, !pauseShown else { return }
         // otvoren izbornik ili popis epizoda, ili povlačiš traku: pokušaj kasnije
         if isScrubbing || presentedViewController != nil { schedulePauseScreen(); return }
         loadCastImages()
@@ -344,8 +344,9 @@ extension VlcPlayerViewController {
         if finished { return }
         teardownNowPlaying()
         finished = true
-        let t = currentSeconds()
+        let t = lostAt ?? currentSeconds()
         let d = durationSeconds()
+        reconnectTimer?.invalidate()
         hideTimer?.invalidate()
         unlockTimer?.invalidate()
         countdownTimer?.invalidate()

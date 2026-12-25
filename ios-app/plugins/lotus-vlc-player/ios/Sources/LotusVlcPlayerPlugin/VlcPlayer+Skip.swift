@@ -10,6 +10,7 @@ extension VlcPlayerViewController {
 
     func jump(to seconds: Double) {
         player.time = VLCTime(int: Int32(max(0, seconds) * 1000))
+        lastTickTime = max(0, seconds)
     }
 
     func flash(_ text: String) {

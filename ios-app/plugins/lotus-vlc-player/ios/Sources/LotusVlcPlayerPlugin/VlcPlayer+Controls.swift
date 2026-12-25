@@ -91,7 +91,7 @@ extension VlcPlayerViewController {
 
     @objc func playTapped() {
         haptic.impactOccurred()
-        if player.isPlaying { player.pause() } else { player.play() }
+        if player.isPlaying { player.pause() } else { resumePlayback() }
         scheduleHide()
     }
 
@@ -160,6 +160,7 @@ extension VlcPlayerViewController {
 
     @objc func sliderReleased() {
         player.position = slider.value
+        lastTickTime = Double(slider.value) * durationSeconds()
         isScrubbing = false
         UIView.transition(with: slider, duration: 0.2, options: .transitionCrossDissolve) { self.setTrack(thick: false) }
         UIView.animate(withDuration: 0.2) { self.scrubBubble.alpha = 0 }
